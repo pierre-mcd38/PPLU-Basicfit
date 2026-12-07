@@ -10,7 +10,8 @@ import {
     importDatabaseFromJSONString,
     handleJSONFileInput,
     copyBackupToClipboard,
-    isCapacitorNative
+    isCapacitorNative,
+    getAutoBackupPath
 } from "../store/storage.js";
 import {
     hapticTap,
@@ -487,12 +488,12 @@ export function render() {
             <div class="sys-grid">
                 <!-- CARTE 1 : SAUVEGARDE HYBRIDE & PARTAGE NATIF ANDROID -->
                 <div class="sys-card">
-                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
                         <h3 style="font-size:14px; font-weight:900; color:var(--accent);">💾 Sauvegarde & Transfert Android</h3>
-                        <span style="font-size:10px; font-weight:800; padding:2px 8px; border-radius:99px; background:rgba(16,185,129,0.15); color:#34d399;">LocalStorage + IndexedDB</span>
+                        <span style="font-size:10px; font-weight:800; padding:2px 8px; border-radius:99px; background:rgba(16,185,129,0.15); color:#34d399;">LocalStorage + IDB + Documents</span>
                     </div>
                     <p style="font-size:11.5px; color:var(--text-muted);">
-                        Vos performances sont doublement sauvegardées hors-ligne en temps réel dans la mémoire de l'application.
+                        Vos performances sont doublement sauvegardées hors-ligne en temps réel dans l'app, avec une copie automatique dans <code style="color:#7dd3fc;">${getAutoBackupPath()}</code> (survit même à une désinstallation).
                     </p>
 
                     <div class="sys-block">

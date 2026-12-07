@@ -8,6 +8,12 @@ import { WORKOUTS } from "../data/program.js";
 const DB_KEY = "pplu_tracker_v4_db";
 const IDB_NAME = "pplu_native_idb";
 const IDB_STORE = "app_state";
+const AUTO_BACKUP_DIR = "PPLU-BasicFit";
+const AUTO_BACKUP_FILE = `${AUTO_BACKUP_DIR}/pplu-autobackup.json`;
+
+let autoBackupTimer = null;
+let lastAutoBackupPath = AUTO_BACKUP_FILE;
+let lastAutoBackupOk = false;
 
 export function getDefaultOrder(wIdx) {
     return WORKOUTS[wIdx].exercises.map((_, i) => i);
@@ -198,6 +204,7 @@ export function saveDatabase(silent = true, showToastFn = null) {
         localStorage.setItem(DB_KEY, JSON.stringify(db));
     } catch (e) {}
     saveToIndexedDB(db);
+    scheduleAutoBackup(false);
 
     const dot = document.getElementById("save-dot");
     if (dot) {
@@ -209,6 +216,105 @@ export function saveDatabase(silent = true, showToastFn = null) {
     if (!silent && typeof showToastFn === "function") {
         showToastFn("💾 Données enregistrées !");
     }
+}
+
+async function writeAutoBackupNow() {
+    const capPlugins = window.Capacitor?.Plugins;
+    if (!isCapacitorNative() || !capPlugins?.Filesystem) return false;
+
+    const jsonStr = JSON.stringify(db, null, 2);
+    try {
+        await capPlugins.Filesystem.writeFile({
+            path: AUTO_BACKUP_FILE,
+            data: jsonStr,
+            directory: "DOCUMENTS",
+            encoding: "utf8",
+            recursive: true
+        });
+        lastAutoBackupPath = AUTO_BACKUP_FILE;
+        lastAutoBackupOk = true;
+        return true;
+    } catch (err) {
+        // Fallback si un ancien fichier verrouille par Scoped Storage bloque l'ecriture directe
+        const dateTag = new Date().toISOString().slice(0, 10);
+        const fallbackPath = `${AUTO_BACKUP_DIR}/pplu-backup-${dateTag}.json`;
+        try {
+            await capPlugins.Filesystem.writeFile({
+                path: fallbackPath,
+                data: jsonStr,
+                directory: "DOCUMENTS",
+                encoding: "utf8",
+                recursive: true
+            });
+            lastAutoBackupPath = fallbackPath;
+            lastAutoBackupOk = true;
+            return true;
+        } catch (fallbackErr) {
+            lastAutoBackupOk = false;
+            return false;
+        }
+    }
+}
+
+function scheduleAutoBackup(immediate = false) {
+    if (!isCapacitorNative()) return;
+    if (autoBackupTimer) {
+        clearTimeout(autoBackupTimer);
+        autoBackupTimer = null;
+    }
+    if (immediate) {
+        writeAutoBackupNow();
+    } else {
+        autoBackupTimer = setTimeout(() => {
+            autoBackupTimer = null;
+            writeAutoBackupNow();
+        }, 1500);
+    }
+}
+
+export async function flushAutoBackup() {
+    if (!isCapacitorNative() || !db || !(db.updatedAt > 0)) return false;
+    if (autoBackupTimer) {
+        clearTimeout(autoBackupTimer);
+        autoBackupTimer = null;
+    }
+    return writeAutoBackupNow();
+}
+
+export async function restoreFromAutoBackupIfNewer(onRestored) {
+    const capPlugins = window.Capacitor?.Plugins;
+    if (!isCapacitorNative() || !capPlugins?.Filesystem) return false;
+    try {
+        const res = await capPlugins.Filesystem.readFile({
+            path: AUTO_BACKUP_FILE,
+            directory: "DOCUMENTS",
+            encoding: "utf8"
+        });
+        const raw = res?.data;
+        if (!raw || typeof raw !== "string") return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && (parsed.updatedAt || 0) > (db.updatedAt || 0)) {
+            db = normalizeDB(parsed);
+            try {
+                localStorage.setItem(DB_KEY, JSON.stringify(db));
+            } catch (e) {}
+            saveToIndexedDB(db);
+            lastAutoBackupOk = true;
+            if (typeof onRestored === "function") onRestored(db);
+            return true;
+        }
+    } catch (e) {
+        // Ignorer silencieusement (fichier inexistant ou inaccessible sous Scoped Storage)
+    }
+    return false;
+}
+
+export function getAutoBackupPath() {
+    return `Documents/${lastAutoBackupPath}`;
+}
+
+export function isAutoBackupActive() {
+    return lastAutoBackupOk;
 }
 
 /**

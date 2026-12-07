@@ -3,7 +3,7 @@
    Initialisation DOM, IndexedDB, Chronomètre & Événements
    ========================================================================= */
 
-import { restoreFromIndexedDBIfNewer } from "./store/storage.js";
+import { restoreFromIndexedDBIfNewer, restoreFromAutoBackupIfNewer, flushAutoBackup } from "./store/storage.js";
 import { setTimerToastCallback, initTimerListeners } from "./features/timer.js";
 import { updateWorkoutProgressDOM } from "./features/workout.js";
 import { render, bindDOMEvents, showToast, getActiveTab } from "./ui/render.js";
@@ -15,6 +15,15 @@ function initApp() {
     render();
     restoreFromIndexedDBIfNewer(() => {
         render();
+    });
+    restoreFromAutoBackupIfNewer(() => {
+        render();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            flushAutoBackup();
+        }
     });
 
     // Mise à jour périodique de la durée écoulée de la séance en cours
