@@ -68,12 +68,45 @@ import {
     downloadSinglePNG,
     downloadAllPNGs
 } from "../features/shareCard.js";
+import {
+    getUpdateState,
+    dismissUpdateBanner,
+    checkForAppUpdate,
+    startInAppUpdate
+} from "../features/updater.js";
 
 let activeTab = 0;
 let toastTimeout = null;
 
 export function getActiveTab() {
     return activeTab;
+}
+
+export function renderUpdateBanner() {
+    const slot = document.getElementById("update-banner-slot");
+    if (!slot) return;
+    const st = getUpdateState();
+    if (!st.available || st.dismissed) {
+        slot.innerHTML = "";
+        return;
+    }
+
+    const btnLabel = st.downloading
+        ? `⏳ ${st.progress}%`
+        : `⬇️ Mettre à jour`;
+
+    slot.innerHTML = `
+        <div class="update-banner">
+            <div class="update-banner-info">
+                🚀 Nouvelle version <strong>v${st.latestVersion}</strong> prête
+                <span style="color:var(--text-muted); font-weight:700;">(actuelle : v${st.currentVersion})</span>
+            </div>
+            <div class="update-banner-actions">
+                <button type="button" data-action="install-app-update" class="btn-update-install" ${st.downloading ? "disabled" : ""}>${btnLabel}</button>
+                <button type="button" data-action="dismiss-update-banner" class="btn-update-close" aria-label="Masquer">✕</button>
+            </div>
+        </div>
+    `;
 }
 
 export function showToast(msg) {
@@ -533,6 +566,37 @@ export function render() {
                             <button data-action="request-notif-perm" id="btn-request-notif-perm" class="btn-block emerald hidden">🔔 Autoriser les Notifications</button>
                             <button data-action="open-promoted-settings" id="btn-open-promoted-settings" class="btn-block sky">⚙️ Réglages Now Bar / Live Updates</button>
                         </div>
+                    </div>
+
+                    <div class="sys-block">
+                        ${(() => {
+                            const up = getUpdateState();
+                            const verTxt = up.currentVersion ? `v${up.currentVersion}` : (isCapacitorNative() ? "APK Android" : "Navigateur Web");
+                            const statusMsg = up.downloading
+                                ? `⏳ Téléchargement en cours : ${up.progress}%`
+                                : up.available
+                                    ? `🚀 Nouvelle version v${up.latestVersion} disponible !`
+                                    : up.checked && !up.webOnly && !up.error
+                                        ? "✅ Vous avez la dernière version"
+                                        : "Vérifie les nouvelles versions publiées sur GitHub Releases.";
+                            return `
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;">
+                                    <div style="font-size:12px; font-weight:800; color:#fdba74;">🚀 Mises à jour de l'application</div>
+                                    <span style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:99px; background:var(--surface2); color:#e5e7eb; border:1px solid var(--border);">${verTxt}</span>
+                                </div>
+                                <p style="font-size:11px; color:${up.available ? "#34d399" : "var(--text-muted)"}; margin-bottom:8px; font-weight:${up.available ? "800" : "400"};">${statusMsg}</p>
+                                <div style="display:grid; grid-template-columns:${up.available ? "1fr 1fr" : "1fr"}; gap:6px;">
+                                    <button data-action="check-app-update" class="btn-block" ${up.checking || up.downloading ? "disabled" : ""}>
+                                        ${up.checking ? "⏳ Vérification..." : "🔍 Vérifier MAJ"}
+                                    </button>
+                                    ${up.available ? `
+                                        <button data-action="install-app-update" class="btn-block emerald" ${up.downloading ? "disabled" : ""}>
+                                            ${up.downloading ? `⏳ ${up.progress}%` : `⬇️ Installer v${up.latestVersion}`}
+                                        </button>
+                                    ` : ""}
+                                </div>
+                            `;
+                        })()}
                     </div>
                 </div>
 
@@ -1116,6 +1180,33 @@ export function bindDOMEvents() {
                 break;
             case "open-promoted-settings":
                 openNativePromotedSettings();
+                break;
+            case "check-app-update":
+                checkForAppUpdate({
+                    silent: false,
+                    showToastFn: showToast,
+                    onUpdate: () => {
+                        renderUpdateBanner();
+                        if (activeTab === 4) render();
+                    }
+                });
+                break;
+            case "install-app-update":
+                startInAppUpdate({
+                    showToastFn: showToast,
+                    onProgress: () => {
+                        renderUpdateBanner();
+                        if (activeTab === 4) render();
+                    },
+                    onUpdate: () => {
+                        renderUpdateBanner();
+                        if (activeTab === 4) render();
+                    }
+                });
+                break;
+            case "dismiss-update-banner":
+                dismissUpdateBanner();
+                renderUpdateBanner();
                 break;
             default:
                 break;

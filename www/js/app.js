@@ -6,7 +6,8 @@
 import { restoreFromIndexedDBIfNewer, restoreFromAutoBackupIfNewer, flushAutoBackup } from "./store/storage.js";
 import { setTimerToastCallback, initTimerListeners } from "./features/timer.js";
 import { updateWorkoutProgressDOM } from "./features/workout.js";
-import { render, bindDOMEvents, showToast, getActiveTab } from "./ui/render.js";
+import { checkForAppUpdate } from "./features/updater.js";
+import { render, renderUpdateBanner, bindDOMEvents, showToast, getActiveTab } from "./ui/render.js";
 
 function initApp() {
     setTimerToastCallback(showToast);
@@ -19,6 +20,16 @@ function initApp() {
     restoreFromAutoBackupIfNewer(() => {
         render();
     });
+
+    setTimeout(() => {
+        checkForAppUpdate({
+            silent: true,
+            onUpdate: () => {
+                renderUpdateBanner();
+                if (getActiveTab() === 4) render();
+            }
+        });
+    }, 2000);
 
     document.addEventListener("visibilitychange", () => {
         if (document.hidden) {

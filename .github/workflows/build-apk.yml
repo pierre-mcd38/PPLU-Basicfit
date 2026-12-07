@@ -61,9 +61,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         continue-on-error: true
         with:
-          tag_name: latest-apk
-          name: "📱 PPLU Basic-Fit Android APK (Dernière Version)"
+          tag_name: v2.0.${{ github.run_number }}
+          name: "📱 PPLU Basic-Fit v2.0.${{ github.run_number }}"
+          make_latest: true
           body: |
-            Téléchargez directement **`app-debug.apk`** ci-dessous sur votre smartphone Android pour installer l'application **PPLU Basic-Fit Hypertrophie & Tracker** (100 % hors-ligne).
+            Téléchargez directement **`app-debug.apk`** ci-dessous sur votre smartphone Android pour installer ou mettre à jour **PPLU Basic-Fit Hypertrophie & Tracker** (100 % hors-ligne).
           files: android/app/build/outputs/apk/debug/app-debug.apk
           prerelease: false
