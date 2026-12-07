@@ -16,6 +16,63 @@ function roundGymWeight(val) {
     return Math.round(val / 2.5) * 2.5;
 }
 
+/* =========================================================================
+   GESTION DES POULIES SIMPLE (1:1) / DOUBLE (2:1) & CONVERSION AUTO ×2 / ÷2
+   ========================================================================= */
+export function isPulleyVariant(wIdx, origIdx, vIdx) {
+    const ex = WORKOUTS[wIdx]?.exercises?.[origIdx];
+    const variant = ex?.variants?.[vIdx];
+    if (!variant) return false;
+    return /poulie|tirage vertical|câble/i.test(`${variant.name} ${variant.grip}`);
+}
+
+export function getPulleyRatio(wIdx, origIdx, vIdx) {
+    const rec = getRecord(wIdx, origIdx, vIdx);
+    return rec.pulleyRatio === 2 ? 2 : 1;
+}
+
+export function getLastPulleyRatio(wIdx, origIdx, vIdx) {
+    const rec = getRecord(wIdx, origIdx, vIdx);
+    return rec.lastPulleyRatio === 2 ? 2 : 1;
+}
+
+export function convertPulleyWeight(kgStr, fromRatio, toRatio) {
+    const raw = String(kgStr ?? "").trim();
+    if (!raw || fromRatio === toRatio) return raw;
+    const val = parseFloat(raw.replace(",", "."));
+    if (isNaN(val) || val <= 0) return raw;
+    const converted = (val * toRatio) / fromRatio;
+    const rounded = Math.round(converted * 2) / 2;
+    return String(rounded);
+}
+
+export function formatConvertedSetsSummary(setsArray, fromRatio, toRatio) {
+    if (!setsArray || !setsArray.length) return "";
+    if (fromRatio === toRatio) return formatSetsSummary(setsArray);
+    const mapped = setsArray.map(s => ({
+        kg: convertPulleyWeight(s.kg, fromRatio, toRatio),
+        reps: s.reps
+    }));
+    return formatSetsSummary(mapped);
+}
+
+export function setPulleyRatio(wIdx, origIdx, vIdx, ratio, onRender, showToastFn) {
+    hapticTap(8);
+    const rec = getRecord(wIdx, origIdx, vIdx);
+    const normalized = ratio === 2 ? 2 : 1;
+    if (rec.pulleyRatio === normalized) return;
+    rec.pulleyRatio = normalized;
+    saveDatabase(true);
+    if (typeof onRender === "function") onRender();
+    if (typeof showToastFn === "function") {
+        showToastFn(
+            normalized === 2
+                ? "⚙️ Poulie Double (2:1) • Charges adaptées ×2"
+                : "⚙️ Poulie Simple (1:1) • Charge directe"
+        );
+    }
+}
+
 export function isWarmupDrawerOpen(wIdx, origIdx, vIdx) {
     return Boolean(openWarmupDrawers[`${wIdx}_${origIdx}_${vIdx}`]);
 }
@@ -34,8 +91,16 @@ export function toggleWarmupDrawer(wIdx, origIdx, vIdx, onRender) {
  */
 export function getWarmupPlan(wIdx, origIdx, vIdx, posIdx) {
     const rec = getRecord(wIdx, origIdx, vIdx);
+    const isPulley = isPulleyVariant(wIdx, origIdx, vIdx);
+    const curRatio = isPulley ? getPulleyRatio(wIdx, origIdx, vIdx) : 1;
+    const lastRatio = isPulley ? getLastPulleyRatio(wIdx, origIdx, vIdx) : 1;
+
     const curKgStr = String(rec.currentSets[0]?.kg || "").replace(",", ".").trim();
-    const lastKgStr = String(rec.lastSets[0]?.kg || "").replace(",", ".").trim();
+    const rawLastKg = String(rec.lastSets[0]?.kg || "").trim();
+    const convertedLastKg = isPulley
+        ? convertPulleyWeight(rawLastKg, lastRatio, curRatio)
+        : rawLastKg;
+    const lastKgStr = String(convertedLastKg || "").replace(",", ".").trim();
     const refKg = parseFloat(curKgStr) || parseFloat(lastKgStr) || 0;
 
     // Groupe musculaire froid : 1er exo de la séance, ou 1er exo Ischios (Legs pos 1), ou 1er exo Dos en Upper (origIdx 1)
@@ -286,11 +351,20 @@ export function getProgressionAdvice(wIdx, origIdx, vIdx) {
         validSets.length >= ex.numSets &&
         validSets.every(s => parseInt(String(s.reps).trim(), 10) >= repMax);
 
-    const firstKgRaw = String(activeLastSets[0]?.kg || "").replace(",", ".").trim();
-    const firstKg = parseFloat(firstKgRaw);
+    const firstKgRaw = isPulleyVariant(wIdx, origIdx, vIdx)
+        ? convertPulleyWeight(
+              activeLastSets[0]?.kg,
+              getLastPulleyRatio(wIdx, origIdx, vIdx),
+              getPulleyRatio(wIdx, origIdx, vIdx)
+          )
+        : String(activeLastSets[0]?.kg || "");
+    const firstKg = parseFloat(String(firstKgRaw || "").replace(",", ".").trim());
+    const curRatio = isPulleyVariant(wIdx, origIdx, vIdx) ? getPulleyRatio(wIdx, origIdx, vIdx) : 1;
+    const stepKg = curRatio === 2 ? 5 : 2.5;
 
     if (allHitMax) {
-        const nextKgStr = !isNaN(firstKg) && firstKg > 0 ? `${firstKg + 2.5} kg` : "+2.5 kg";
+        const nextKgVal = !isNaN(firstKg) && firstKg > 0 ? Math.round((firstKg + stepKg) * 2) / 2 : null;
+        const nextKgStr = nextKgVal !== null ? `${nextKgVal} kg` : `+${stepKg} kg`;
         return {
             type: "up_weight",
             text: `🚀 Objectif : Monte à ${nextKgStr} (vise ${repMin} reps)`
@@ -308,7 +382,17 @@ export function getScreenModePerfString(wIdx, origIdx, vIdx) {
     const curStr = formatSetsSummary(rec.currentSets);
     if (curStr) return `🔥 Aujourd'hui : ${curStr}`;
     const lastStr = formatSetsSummary(rec.lastSets);
-    if (lastStr) return `🎯 Dernière (${rec.lastDate || "Archivée"}) : ${lastStr}`;
+    if (lastStr) {
+        const isPulley = isPulleyVariant(wIdx, origIdx, vIdx);
+        const curRatio = isPulley ? getPulleyRatio(wIdx, origIdx, vIdx) : 1;
+        const lastRatio = isPulley ? getLastPulleyRatio(wIdx, origIdx, vIdx) : 1;
+        if (isPulley && curRatio !== lastRatio) {
+            const convStr = formatConvertedSetsSummary(rec.lastSets, lastRatio, curRatio);
+            return `🎯 Équiv. ${curRatio}:1 (${lastRatio}:1→${curRatio}:1) : ${convStr}`;
+        }
+        const ratioTag = isPulley ? ` • ${lastRatio}:1` : "";
+        return `🎯 Dernière (${rec.lastDate || "Archivée"}${ratioTag}) : ${lastStr}`;
+    }
     return "🎯 Aucune série enregistrée";
 }
 
@@ -324,10 +408,18 @@ export function handleSetInput(wIdx, origIdx, vIdx, sIdx, field, value) {
     // Si l'utilisateur modifie les KG de S1, on met à jour le placeholder des séries suivantes si elles sont vides
     if (field === "kg" && sIdx === 0) {
         const cleanVal = value.trim();
+        const isPulley = isPulleyVariant(wIdx, origIdx, vIdx);
+        const curRatio = isPulley ? getPulleyRatio(wIdx, origIdx, vIdx) : 1;
+        const lastRatio = isPulley ? getLastPulleyRatio(wIdx, origIdx, vIdx) : 1;
         for (let i = 1; i < ex.numSets; i++) {
             const nextInp = document.getElementById(`inp-kg-${wIdx}-${origIdx}-${i}`);
             if (nextInp && !rec.currentSets[i].kg) {
-                const fallbackPh = rec.lastSets[i]?.kg || "kg";
+                const rawLast = rec.lastSets[i]?.kg || "";
+                const fallbackPh = rawLast
+                    ? isPulley
+                        ? convertPulleyWeight(rawLast, lastRatio, curRatio)
+                        : rawLast
+                    : "kg";
                 nextInp.placeholder = cleanVal || fallbackPh;
             }
         }
@@ -361,7 +453,11 @@ export function toggleSetDone(wIdx, origIdx, vIdx, sIdx, onRender, showToastFn) 
         // Auto-complétion intelligente si le champ KG est vide
         if (!String(curSet.kg || "").trim()) {
             const prevSetKg = sIdx > 0 ? String(rec.currentSets[sIdx - 1]?.kg || "").trim() : "";
-            const lastSetKg = String(rec.lastSets[sIdx]?.kg || rec.lastSets[0]?.kg || "").trim();
+            const rawLastKg = String(rec.lastSets[sIdx]?.kg || rec.lastSets[0]?.kg || "").trim();
+            const isPulley = isPulleyVariant(wIdx, origIdx, vIdx);
+            const lastSetKg = isPulley
+                ? convertPulleyWeight(rawLastKg, getLastPulleyRatio(wIdx, origIdx, vIdx), getPulleyRatio(wIdx, origIdx, vIdx))
+                : rawLastKg;
             if (prevSetKg) {
                 curSet.kg = prevSetKg;
             } else if (lastSetKg) {
@@ -421,17 +517,28 @@ export function prefillFromLastSession(wIdx, origIdx, vIdx, onRender, showToastF
         return;
     }
     hapticTap(15);
+    const isPulley = isPulleyVariant(wIdx, origIdx, vIdx);
+    const curRatio = isPulley ? getPulleyRatio(wIdx, origIdx, vIdx) : 1;
+    const lastRatio = isPulley ? getLastPulleyRatio(wIdx, origIdx, vIdx) : 1;
+    const converted = isPulley && curRatio !== lastRatio;
+
     for (let idx = 0; idx < ex.numSets; idx++) {
         const s = rec.lastSets[idx] || { kg: "", reps: "" };
         rec.currentSets[idx] = {
-            kg: s.kg || "",
+            kg: isPulley ? convertPulleyWeight(s.kg || "", lastRatio, curRatio) : s.kg || "",
             reps: s.reps || "",
             done: rec.currentSets[idx]?.done || false
         };
     }
     saveDatabase(true);
     if (typeof onRender === "function") onRender();
-    if (typeof showToastFn === "function") showToastFn("⚡ Charges pré-remplies !");
+    if (typeof showToastFn === "function") {
+        showToastFn(
+            converted
+                ? `⚡ Charges pré-remplies (converties ${lastRatio}:1 → ${curRatio}:1) !`
+                : "⚡ Charges pré-remplies !"
+        );
+    }
 }
 
 export function clearCurrentExerciseSets(wIdx, origIdx, vIdx, onRender, showToastFn) {
@@ -458,10 +565,15 @@ export function restoreHistoryEntry(wIdx, origIdx, vIdx, hIdx, onRender, showToa
     const entry = rec.history[hIdx];
     if (!entry || !Array.isArray(entry.sets)) return;
     hapticTap(15);
+    const isPulley = isPulleyVariant(wIdx, origIdx, vIdx);
+    const curRatio = isPulley ? getPulleyRatio(wIdx, origIdx, vIdx) : 1;
+    const entryRatio = entry.pulleyRatio === 2 ? 2 : 1;
+    const converted = isPulley && curRatio !== entryRatio;
+
     entry.sets.forEach((s, idx) => {
         if (rec.currentSets[idx]) {
             rec.currentSets[idx] = {
-                kg: s.kg || "",
+                kg: isPulley ? convertPulleyWeight(s.kg || "", entryRatio, curRatio) : s.kg || "",
                 reps: s.reps || "",
                 done: false
             };
@@ -469,7 +581,13 @@ export function restoreHistoryEntry(wIdx, origIdx, vIdx, hIdx, onRender, showToa
     });
     saveDatabase(true);
     if (typeof onRender === "function") onRender();
-    if (typeof showToastFn === "function") showToastFn(`⚡ Séance du ${entry.date} copiée`);
+    if (typeof showToastFn === "function") {
+        showToastFn(
+            converted
+                ? `⚡ Séance du ${entry.date} copiée (${entryRatio}:1 → ${curRatio}:1)`
+                : `⚡ Séance du ${entry.date} copiée`
+        );
+    }
 }
 
 export function deleteHistoryEntry(wIdx, origIdx, vIdx, hIdx, onRender, showToastFn) {
@@ -509,8 +627,18 @@ export function archiveWorkoutSession(wIdx, onRender, showToastFn) {
                     }
                 });
 
+                const isPulley = isPulleyVariant(wIdx, origIdx, vIdx);
+                const curRatio = isPulley ? getPulleyRatio(wIdx, origIdx, vIdx) : undefined;
+                if (isPulley) {
+                    rec.lastPulleyRatio = curRatio;
+                }
+
                 rec.lastDate = todayStr;
-                rec.history.unshift({ date: todayStr, sets: snapshotSets });
+                const historyItem = { date: todayStr, sets: snapshotSets };
+                if (isPulley) {
+                    historyItem.pulleyRatio = curRatio;
+                }
+                rec.history.unshift(historyItem);
                 if (rec.history.length > 15) rec.history = rec.history.slice(0, 15);
                 rec.currentSets = Array.from({ length: ex.numSets }, () => ({
                     kg: "",

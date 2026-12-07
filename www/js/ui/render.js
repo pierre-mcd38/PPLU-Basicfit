@@ -32,7 +32,13 @@ import {
     resetWorkoutOrder,
     getRecord,
     formatSetsSummary,
+    formatConvertedSetsSummary,
     hasAnySetData,
+    isPulleyVariant,
+    getPulleyRatio,
+    getLastPulleyRatio,
+    setPulleyRatio,
+    convertPulleyWeight,
     getProgressionAdvice,
     getScreenModePerfString,
     handleSetInput,
@@ -635,7 +641,14 @@ export function render() {
                     const vIdx = getVarIdx(activeTab, origIdx);
                     const curVar = ex.variants[vIdx];
                     const rec = getRecord(activeTab, origIdx, vIdx);
+                    const isPulley = isPulleyVariant(activeTab, origIdx, vIdx);
+                    const curRatio = isPulley ? getPulleyRatio(activeTab, origIdx, vIdx) : 1;
+                    const lastRatio = isPulley ? getLastPulleyRatio(activeTab, origIdx, vIdx) : 1;
+                    const isConverted = isPulley && curRatio !== lastRatio;
                     const lastSummary = formatSetsSummary(rec.lastSets);
+                    const convertedSummary = isConverted
+                        ? formatConvertedSetsSummary(rec.lastSets, lastRatio, curRatio)
+                        : lastSummary;
                     const progAdvice = getProgressionAdvice(activeTab, origIdx, vIdx);
                     const hasCurData = hasAnySetData(rec.currentSets);
                     const screenPerfStr = getScreenModePerfString(activeTab, origIdx, vIdx);
@@ -682,6 +695,17 @@ export function render() {
                             <button data-action="toggle-warmup" data-widx="${activeTab}" data-orig="${origIdx}" data-vidx="${vIdx}" class="spec-warmup-btn hide-on-screen ${isWarmupOpen ? "active" : ""}">
                                 🔥 Chauffe
                             </button>
+                            ${
+                                isPulley
+                                    ? `
+                                <div class="pulley-toggle hide-on-screen" title="Type de poulie utilisé aujourd'hui : Simple (1:1) ou Double (2:1)">
+                                    <span class="pulley-lbl">Poulie</span>
+                                    <button type="button" data-action="set-pulley" data-widx="${activeTab}" data-orig="${origIdx}" data-vidx="${vIdx}" data-ratio="1" class="btn-pulley ${curRatio === 1 ? "active" : ""}">1:1</button>
+                                    <button type="button" data-action="set-pulley" data-widx="${activeTab}" data-orig="${origIdx}" data-vidx="${vIdx}" data-ratio="2" class="btn-pulley ${curRatio === 2 ? "active" : ""}">2:1</button>
+                                </div>
+                            `
+                                    : ""
+                            }
                         </div>
 
                         <!-- ENCADRÉ BLEU : PRISE EXACTE -->
@@ -725,7 +749,11 @@ export function render() {
                                 <div class="perf-ref">
                                     ${
                                         lastSummary
-                                            ? `🎯 <span style="color:var(--text-muted);">Dernière (${rec.lastDate || "Arch."}) :</span> <span class="perf-ref-mono">${lastSummary}</span>`
+                                            ? `🎯 <span style="color:var(--text-muted);">Dernière (${rec.lastDate || "Arch."}${isPulley ? ` • <span class="pulley-tag">${lastRatio}:1</span>` : ""}) :</span> <span class="perf-ref-mono">${lastSummary}</span>${
+                                                isConverted
+                                                    ? ` <span style="color:#34d399; font-weight:800;">🔄 Équiv. ${curRatio}:1 : ${convertedSummary}</span>`
+                                                    : ""
+                                            }`
                                             : `🎯 <span style="color:var(--text-dim);">Aucune séance archivée (${iLabel(vIdx)})</span>`
                                     }
                                 </div>
@@ -760,15 +788,19 @@ export function render() {
                                     .map((_, sIdx) => {
                                         const curSet = rec.currentSets[sIdx] || { kg: "", reps: "", done: false };
                                         const lastSet = rec.lastSets[sIdx] || { kg: "", reps: "" };
+                                        const dispLastKg = isPulley
+                                            ? convertPulleyWeight(lastSet.kg, lastRatio, curRatio)
+                                            : lastSet.kg;
+                                        const setConverted = isConverted && Boolean(lastSet.kg);
                                         const s1Kg = sIdx > 0 ? String(rec.currentSets[0]?.kg || "").trim() : "";
-                                        const kgPh = s1Kg ? s1Kg : lastSet.kg ? `${lastSet.kg}` : "kg";
+                                        const kgPh = s1Kg ? s1Kg : dispLastKg ? `${dispLastKg}` : "kg";
                                         const repsPh = lastSet.reps ? `${lastSet.reps}` : "reps";
                                         const isDone = Boolean(curSet.done);
                                         return `
                                         <div class="set-box ${isDone ? "done" : ""}">
                                             <div class="set-box-top">
                                                 <span>S${sIdx + 1}</span>
-                                                ${lastSet.kg || lastSet.reps ? `<span class="set-last-hint">${lastSet.kg || 0}×${lastSet.reps || 0}</span>` : ""}
+                                                ${dispLastKg || lastSet.reps ? `<span class="set-last-hint">${setConverted ? "≈" : ""}${dispLastKg || 0}×${lastSet.reps || 0}</span>` : ""}
                                                 <button
                                                     type="button"
                                                     data-action="toggle-set-done"
@@ -848,7 +880,7 @@ export function render() {
                                             (h, hIdx) => `
                                         <div class="history-row">
                                             <div>
-                                                <strong style="color:var(--amber); font-family:var(--font-mono);">${h.date}</strong> :
+                                                <strong style="color:var(--amber); font-family:var(--font-mono);">${h.date}</strong>${isPulley ? ` <span class="pulley-tag">${h.pulleyRatio === 2 ? "2:1" : "1:1"}</span>` : ""} :
                                                 <span style="color:#e2e8f0; font-family:var(--font-mono);">${formatSetsSummary(h.sets)}</span>
                                             </div>
                                             <div style="display:flex; gap:4px;">
@@ -969,6 +1001,16 @@ export function bindDOMEvents() {
                     Number(btn.dataset.orig),
                     Number(btn.dataset.vidx),
                     render
+                );
+                break;
+            case "set-pulley":
+                setPulleyRatio(
+                    Number(btn.dataset.widx),
+                    Number(btn.dataset.orig),
+                    Number(btn.dataset.vidx),
+                    Number(btn.dataset.ratio),
+                    render,
+                    showToast
                 );
                 break;
             case "move-order":

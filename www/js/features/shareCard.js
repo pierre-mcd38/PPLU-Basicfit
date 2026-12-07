@@ -6,7 +6,16 @@
 import { WORKOUTS } from "../data/program.js";
 import { isCapacitorNative } from "../store/storage.js";
 import { hapticTap } from "./timer.js";
-import { getWorkoutOrder, getVarIdx, getRecord, formatSetsSummary } from "./workout.js";
+import {
+    getWorkoutOrder,
+    getVarIdx,
+    getRecord,
+    formatSetsSummary,
+    formatConvertedSetsSummary,
+    isPulleyVariant,
+    getPulleyRatio,
+    getLastPulleyRatio
+} from "./workout.js";
 
 let currentStoryIdx = 0;
 
@@ -93,7 +102,11 @@ export function createWorkoutCanvas(wIdx) {
         ctx.font = `bold ${titleFont}px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`;
         ctx.fillText(`${posIdx + 1}. ${cur.name}`, 62, yTitle, 780);
 
-        const vTag = vIdx === 0 ? "PRINCIPAL" : `VARIANTE V${vIdx}`;
+        const isPulley = isPulleyVariant(idx, origIdx, vIdx);
+        const curRatio = isPulley ? getPulleyRatio(idx, origIdx, vIdx) : 1;
+        const lastRatio = isPulley ? getLastPulleyRatio(idx, origIdx, vIdx) : 1;
+        const pulleyTag = isPulley ? ` [${curRatio}:1]` : "";
+        const vTag = (vIdx === 0 ? "PRINCIPAL" : `VARIANTE V${vIdx}`) + pulleyTag;
         ctx.fillStyle = "#9ca3af";
         ctx.font = "bold 17px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
         const tagW = ctx.measureText(vTag).width;
@@ -108,14 +121,17 @@ export function createWorkoutCanvas(wIdx) {
         ctx.fillText(`✋ Prise : ${cur.grip}`, 62, yGrip, 960);
 
         const curPerf = formatSetsSummary(rec.currentSets);
-        const lastPerf = formatSetsSummary(rec.lastSets);
+        const lastPerf = isPulley && curRatio !== lastRatio
+            ? formatConvertedSetsSummary(rec.lastSets, lastRatio, curRatio)
+            : formatSetsSummary(rec.lastSets);
         let perfLine = "🎯 Perf : Aucune série enregistrée";
         ctx.fillStyle = "#10b981";
         if (curPerf) {
             perfLine = `🔥 Aujourd'hui : ${curPerf}`;
             ctx.fillStyle = "#10b981";
         } else if (lastPerf) {
-            perfLine = `🎯 Dernière (${rec.lastDate || "Archivée"}) : ${lastPerf}`;
+            const ratioNote = isPulley && curRatio !== lastRatio ? ` • ${lastRatio}:1→${curRatio}:1` : "";
+            perfLine = `🎯 Dernière (${rec.lastDate || "Archivée"}${ratioNote}) : ${lastPerf}`;
             ctx.fillStyle = "#fbbf24";
         }
         if (rec.note && rec.note.trim()) {
