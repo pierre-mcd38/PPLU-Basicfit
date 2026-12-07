@@ -1,6 +1,9 @@
 /* =========================================================================
-   CHRONOMÈTRE DE REPOS FLOTTANT, WAKE LOCK API, AUDIO WEBAPI & VIBRATION
+   CHRONOMÈTRE DE REPOS FLOTTANT, SERVICE NATIF ANDROID & SAMSUNG NOW BAR,
+   WAKE LOCK API, AUDIO WEBAPI & VIBRATION
    ========================================================================= */
+
+import { isCapacitorNative } from "../store/storage.js";
 
 let wakeLockSentinel = null;
 let wakeLockEnabled = false;
@@ -10,7 +13,65 @@ let timerEndTime = 0;
 let timerRem = 0;
 let timerTot = 0;
 let isRunning = false;
+let isPaused = false;
 let toastCallback = null;
+let notifPermissionRequested = false;
+let nativeListenerBound = false;
+let lastFinishedNoticeAt = 0;
+
+function getNativeTimerPlugin() {
+    if (!isCapacitorNative()) return null;
+    return window.Capacitor?.Plugins?.RestTimer || null;
+}
+
+async function ensureNotificationPermission() {
+    const plugin = getNativeTimerPlugin();
+    if (!plugin || notifPermissionRequested) return;
+    notifPermissionRequested = true;
+    try {
+        await plugin.requestNotificationPermission();
+    } catch (e) {}
+}
+
+export async function getNativeNotificationStatus() {
+    const plugin = getNativeTimerPlugin();
+    if (!plugin) {
+        return { available: false };
+    }
+    try {
+        const status = await plugin.getNotificationStatus();
+        return {
+            available: true,
+            notificationsEnabled: Boolean(status?.notificationsEnabled),
+            canPostPromoted: Boolean(status?.canPostPromoted),
+            sdkInt: Number(status?.sdkInt || 0)
+        };
+    } catch (e) {
+        return { available: false };
+    }
+}
+
+export async function requestNativeNotificationPermission() {
+    const plugin = getNativeTimerPlugin();
+    if (!plugin) return false;
+    try {
+        const res = await plugin.requestNotificationPermission();
+        return Boolean(res?.granted);
+    } catch (e) {
+        return false;
+    }
+}
+
+export async function openNativePromotedSettings() {
+    const plugin = getNativeTimerPlugin();
+    if (!plugin) return false;
+    try {
+        await plugin.openPromotedSettings();
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
 
 export function setTimerToastCallback(fn) {
     toastCallback = fn;
@@ -77,7 +138,7 @@ export function updateWakeLockUI() {
 }
 
 /* =========================================================================
-   CHRONOMÈTRE DE REPOS (TIMESTAMP DELTA + AUDIO WEBAPI + VIBRATION)
+   CHRONOMÈTRE DE REPOS (TIMESTAMP DELTA + SERVICE NATIF + AUDIO WEBAPI)
    ========================================================================= */
 export function playBeepAlert() {
     try {
@@ -125,6 +186,84 @@ export function updateTimerUI() {
     }
 }
 
+function triggerFinishedNotice(withWebBeep) {
+    const now = Date.now();
+    if (now - lastFinishedNoticeAt < 2500) {
+        return;
+    }
+    lastFinishedNoticeAt = now;
+    if (withWebBeep) {
+        playBeepAlert();
+    }
+    notify("⏱️ Temps de repos terminé !");
+}
+
+function applyNativeTimerState(state) {
+    if (!state) return;
+    const lbl = document.getElementById("timer-label");
+
+    if (state.finished) {
+        clearInterval(timerInterval);
+        isRunning = false;
+        isPaused = false;
+        timerRem = 0;
+        timerTot = 0;
+        timerEndTime = 0;
+        updateTimerUI();
+        if (lbl) lbl.textContent = "🔥 Prêt !";
+        triggerFinishedNotice(false);
+        return;
+    }
+
+    if (state.isRunning) {
+        clearInterval(timerInterval);
+        timerTot = state.totalSec || state.remainingSec || timerTot;
+        timerEndTime = state.endTimeMs > 0
+            ? state.endTimeMs
+            : Date.now() + (state.remainingSec || 0) * 1000;
+        timerRem = Math.max(0, Math.ceil((timerEndTime - Date.now()) / 1000));
+        isRunning = true;
+        isPaused = false;
+        if (lbl) lbl.textContent = "Repos actif";
+        updateTimerUI();
+        timerInterval = setInterval(tickTimer, 250);
+        return;
+    }
+
+    if (state.isPaused) {
+        clearInterval(timerInterval);
+        isRunning = false;
+        isPaused = true;
+        timerTot = state.totalSec || timerTot;
+        timerRem = Math.max(0, state.remainingSec || 0);
+        timerEndTime = 0;
+        if (lbl) lbl.textContent = "En pause";
+        updateTimerUI();
+        return;
+    }
+
+    // Etat inactif
+    if (isRunning || isPaused || timerRem > 0) {
+        clearInterval(timerInterval);
+        isRunning = false;
+        isPaused = false;
+        timerRem = 0;
+        timerTot = 0;
+        timerEndTime = 0;
+        if (lbl) lbl.textContent = "Chrono Repos";
+        updateTimerUI();
+    }
+}
+
+async function syncNativeTimerState() {
+    const plugin = getNativeTimerPlugin();
+    if (!plugin) return;
+    try {
+        const state = await plugin.getState();
+        applyNativeTimerState(state);
+    } catch (e) {}
+}
+
 export function tickTimer() {
     if (!isRunning) return;
     const diffSec = Math.ceil((timerEndTime - Date.now()) / 1000);
@@ -134,11 +273,12 @@ export function tickTimer() {
     if (timerRem <= 0) {
         clearInterval(timerInterval);
         isRunning = false;
+        isPaused = false;
         updateTimerUI();
         const lbl = document.getElementById("timer-label");
         if (lbl) lbl.textContent = "🔥 Prêt !";
-        playBeepAlert();
-        notify("⏱️ Temps de repos terminé !");
+        const hasNative = Boolean(getNativeTimerPlugin());
+        triggerFinishedNotice(!hasNative);
     }
 }
 
@@ -149,24 +289,41 @@ export function startRestTimer(secs) {
     timerRem = secs;
     timerEndTime = Date.now() + secs * 1000;
     isRunning = true;
+    isPaused = false;
     const lbl = document.getElementById("timer-label");
     if (lbl) lbl.textContent = "Repos actif";
     updateTimerUI();
     timerInterval = setInterval(tickTimer, 250);
+
+    const plugin = getNativeTimerPlugin();
+    if (plugin) {
+        ensureNotificationPermission().then(() => {
+            plugin.start({ durationSec: secs }).catch(() => {});
+        });
+    }
 }
 
 export function adjustRestTimer(deltaSecs) {
     hapticTap(8);
-    if (timerTot <= 0 && !isRunning) {
+    if (timerTot <= 0 && !isRunning && !isPaused) {
         if (deltaSecs > 0) startRestTimer(deltaSecs);
         return;
     }
     timerRem = Math.max(0, timerRem + deltaSecs);
     timerTot = Math.max(timerTot, timerRem);
+    if (timerRem <= 0) {
+        resetRestTimer();
+        return;
+    }
     if (isRunning) {
         timerEndTime = Date.now() + timerRem * 1000;
     }
     updateTimerUI();
+
+    const plugin = getNativeTimerPlugin();
+    if (plugin) {
+        plugin.adjust({ deltaSec: deltaSecs }).catch(() => {});
+    }
 }
 
 export function toggleTimerPlayPause() {
@@ -176,33 +333,66 @@ export function toggleTimerPlayPause() {
         return;
     }
     const lbl = document.getElementById("timer-label");
+    const plugin = getNativeTimerPlugin();
     if (isRunning) {
+        clearInterval(timerInterval);
         isRunning = false;
+        isPaused = true;
         if (lbl) lbl.textContent = "En pause";
+        updateTimerUI();
+        if (plugin) {
+            plugin.pause().catch(() => {});
+        }
     } else {
         isRunning = true;
+        isPaused = false;
         timerEndTime = Date.now() + timerRem * 1000;
         if (lbl) lbl.textContent = "Repos actif";
+        updateTimerUI();
+        timerInterval = setInterval(tickTimer, 250);
+        if (plugin) {
+            plugin.resume().catch(() => {});
+        }
     }
-    updateTimerUI();
 }
 
 export function resetRestTimer() {
     hapticTap(10);
     clearInterval(timerInterval);
     isRunning = false;
+    isPaused = false;
     timerRem = 0;
     timerTot = 0;
     timerEndTime = 0;
     const lbl = document.getElementById("timer-label");
     if (lbl) lbl.textContent = "Chrono Repos";
     updateTimerUI();
+
+    const plugin = getNativeTimerPlugin();
+    if (plugin) {
+        plugin.stop().catch(() => {});
+    }
 }
 
 export function initTimerListeners() {
+    const plugin = getNativeTimerPlugin();
+    if (plugin && !nativeListenerBound) {
+        nativeListenerBound = true;
+        try {
+            plugin.addListener("timerStateChanged", state => {
+                applyNativeTimerState(state);
+            });
+        } catch (e) {}
+        syncNativeTimerState();
+    }
+
     document.addEventListener("visibilitychange", async () => {
         if (!document.hidden) {
-            if (isRunning) tickTimer();
+            if (getNativeTimerPlugin()) {
+                await syncNativeTimerState();
+            } else if (isRunning) {
+                tickTimer();
+            }
             if (wakeLockEnabled && "wakeLock" in navigator) {
                 try {
                     wakeLockSentinel = await navigator.wakeLock.request("screen");

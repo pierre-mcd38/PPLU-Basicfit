@@ -29,10 +29,10 @@ Contrairement aux applications commerciales lourdes qui imposent une création d
 - **Notes de réglages par machine** : Chaque exercice dispose d'un champ de note persistant pour mémoriser ses réglages personnels (hauteur du siège, cran du boudin, position de la poulie) et ses consignes d'exécution.
 - **Historique multi-dates** : À la fin de l'entraînement, le bouton **Valider & Archiver** enregistre la séance dans l'historique daté de chaque exercice (avec possibilité de consulter, recopier ou supprimer une ancienne entrée).
 
-### 3. Un chronomètre de repos et une gestion d'écran intégrés
+### 3. Un chronomètre de repos natif, Now Bar & gestion d'écran intégrés
 - **Pilule chronomètre flottante** : Toujours visible au-dessus de la barre de navigation, quel que soit l'endroit où l'on se trouve sur la page.
-- **Précision par horloge système** : Le décompte repose sur un calcul de différence de *timestamp* (`Date.now()`). Même si le téléphone est verrouillé ou si l'on change d'application pendant 2 minutes, le chronomètre ne prend aucun retard.
-- **Alertes sonores & haptiques** : Émet un triple bip synthétisé (via *Web Audio API*, sans fichier audio externe) accompagné d'une vibration du téléphone à la fin du temps de repos.
+- **Notification persistante Android & Samsung Now Bar (One UI 8 / Android 16)** : Un service natif dédié (`RestTimerService`) affiche le compte à rebours temps réel (`MM:SS`) directement dans la barre d'état, sur l'écran de verrouillage et dans la **Now Bar**, avec 3 boutons d'action directs (**`Pause / Reprendre`**, **`+15s`**, **`Arrêter`**) synchronisés dans les deux sens avec l'application.
+- **Précision en arrière-plan & Alerte compatible musique** : Le décompte fonctionne même écran verrouillé ou lorsque l'on bascule sur une autre application, et déclenche à `00:00` une notification prioritaire accompagnée d'un bip court et d'une vibration qui ne coupe pas Spotify / la musique.
 - **Maintien de l'écran allumé (`🔒 Écran actif`)** : Intègre l'API *Screen Wake Lock* pour empêcher l'écran du smartphone de s'éteindre entre deux séries.
 
 ### 4. Partage visuel & Générateur de Fiches HD 9:16

@@ -18,7 +18,10 @@ import {
     startRestTimer,
     adjustRestTimer,
     toggleTimerPlayPause,
-    resetRestTimer
+    resetRestTimer,
+    getNativeNotificationStatus,
+    requestNativeNotificationPermission,
+    openNativePromotedSettings
 } from "../features/timer.js";
 import {
     getVarIdx,
@@ -94,6 +97,43 @@ function iLabel(vIdx) {
 function escapeAttr(str) {
     if (!str) return "";
     return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+}
+
+async function refreshSystemNotifStatusUI() {
+    const statusBox = document.getElementById("native-notif-status");
+    const permBtn = document.getElementById("btn-request-notif-perm");
+    const settingsBtn = document.getElementById("btn-open-promoted-settings");
+    if (!statusBox) return;
+
+    const status = await getNativeNotificationStatus();
+    if (!status.available) {
+        statusBox.innerHTML = `<span style="padding:3px 8px; border-radius:999px; background:var(--surface2); color:var(--text-muted); border:1px solid var(--border);">🌐 Mode navigateur Web (Android natif requis pour la Now Bar)</span>`;
+        if (permBtn) permBtn.classList.add("hidden");
+        if (settingsBtn) settingsBtn.classList.add("hidden");
+        return;
+    }
+
+    const notifBadge = status.notificationsEnabled
+        ? `<span style="padding:3px 9px; border-radius:999px; background:rgba(16,185,129,0.15); color:#34d399; border:1px solid rgba(16,185,129,0.4);">✅ Notifications autorisées</span>`
+        : `<span style="padding:3px 9px; border-radius:999px; background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.4);">⚠️ Notifications désactivées</span>`;
+
+    let promotedBadge = "";
+    if (status.sdkInt >= 36) {
+        promotedBadge = status.canPostPromoted
+            ? `<span style="padding:3px 9px; border-radius:999px; background:rgba(16,185,129,0.15); color:#34d399; border:1px solid rgba(16,185,129,0.4);">✅ Now Bar / Live Updates actif</span>`
+            : `<span style="padding:3px 9px; border-radius:999px; background:rgba(251,191,36,0.15); color:#fcd34d; border:1px solid rgba(251,191,36,0.4);">⚙️ Now Bar à activer dans Samsung</span>`;
+    } else {
+        promotedBadge = `<span style="padding:3px 9px; border-radius:999px; background:rgba(56,189,248,0.14); color:#7dd3fc; border:1px solid rgba(56,189,248,0.36);">🔔 Notification écran verrouillé active</span>`;
+    }
+
+    statusBox.innerHTML = `${notifBadge}${promotedBadge}`;
+
+    if (permBtn) {
+        permBtn.classList.toggle("hidden", status.notificationsEnabled);
+    }
+    if (settingsBtn) {
+        settingsBtn.classList.remove("hidden");
+    }
 }
 
 /* =========================================================================
@@ -471,6 +511,22 @@ export function render() {
                         <p style="font-size:11px; color:var(--text-muted); margin-bottom:8px;">Génère une archive .ZIP contenant votre base JSON et les fichiers de configuration Capacitor/GitHub.</p>
                         <button data-action="download-zip" class="btn-block amber">📦 Exporter l'Archive .ZIP</button>
                     </div>
+
+                    <div class="sys-block">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px;">
+                            <div style="font-size:12px; font-weight:800; color:#34d399;">🔔 Chrono Notification &amp; Samsung Now Bar</div>
+                        </div>
+                        <p style="font-size:11px; color:var(--text-muted); margin-bottom:8px;">
+                            Affiche le compte à rebours temps réel sur l'écran verrouillé et dans la Now Bar (One UI 8 / Android 16) avec Pause, +15s et Arrêter.
+                        </p>
+                        <div id="native-notif-status" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; font-size:11px; font-weight:800;">
+                            <span style="padding:3px 8px; border-radius:999px; background:var(--surface2); color:var(--text-muted); border:1px solid var(--border);">⏳ Vérification Android...</span>
+                        </div>
+                        <div id="native-notif-actions" style="display:grid; grid-template-columns:1fr; gap:6px;">
+                            <button data-action="request-notif-perm" id="btn-request-notif-perm" class="btn-block emerald hidden">🔔 Autoriser les Notifications</button>
+                            <button data-action="open-promoted-settings" id="btn-open-promoted-settings" class="btn-block sky">⚙️ Réglages Now Bar / Live Updates</button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- CARTE 2 : VOLUME HEBDOMADAIRE & RÈGLES BIOMÉCANIQUES -->
@@ -522,6 +578,7 @@ export function render() {
                 </div>
             </div>
         `;
+        refreshSystemNotifStatusUI();
         return;
     }
 
@@ -1008,6 +1065,15 @@ export function bindDOMEvents() {
             case "reset-timer":
                 resetRestTimer();
                 break;
+            case "request-notif-perm":
+                requestNativeNotificationPermission().then(granted => {
+                    showToast(granted ? "✅ Notifications autorisées !" : "⚠️ Autorisation refusée");
+                    refreshSystemNotifStatusUI();
+                });
+                break;
+            case "open-promoted-settings":
+                openNativePromotedSettings();
+                break;
             default:
                 break;
         }
@@ -1043,4 +1109,11 @@ export function bindDOMEvents() {
             handleJSONFileInput(e, () => render(), showToast);
         });
     }
+
+    // Rafraichit l'etat des permissions au retour depuis les reglages Samsung
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && activeTab === 4) {
+            refreshSystemNotifStatusUI();
+        }
+    });
 }
