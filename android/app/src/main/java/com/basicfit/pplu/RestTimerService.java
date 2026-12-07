@@ -50,7 +50,6 @@ public class RestTimerService extends Service {
 
     private static final int REQ_OPEN_APP = 100;
     private static final int REQ_ACTION_PAUSE = 101;
-    private static final int REQ_ACTION_PLUS15 = 102;
     private static final int REQ_ACTION_STOP = 103;
     private static final int REQ_ALARM = 104;
 
@@ -582,6 +581,9 @@ public class RestTimerService extends Service {
                 .setColor(Color.parseColor("#FF6B00"))
                 .setContentTitle(formatted)
                 .setContentText(paused ? "Repos en pause" : "Temps de repos")
+                .setShortCriticalText(formatted)
+                .setShowWhen(false)
+                .setUsesChronometer(false)
                 .setStyle(progressStyle)
                 .setOngoing(true)
                 .setRequestPromotedOngoing(true)
@@ -592,33 +594,9 @@ public class RestTimerService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setContentIntent(createOpenAppIntent(context));
 
-        if (running) {
-            builder.setWhen(endMs)
-                    .setShowWhen(true)
-                    .setUsesChronometer(true);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                builder.setChronometerCountDown(true);
-            }
-        } else {
-            builder.setShowWhen(false)
-                    .setUsesChronometer(false)
-                    .setShortCriticalText(formatted);
-        }
-
         int pauseIcon = paused ? R.drawable.ic_notif_play : R.drawable.ic_notif_pause;
         String pauseLabel = paused ? "Reprendre" : "Pause";
         builder.addAction(pauseIcon, pauseLabel, createServiceActionIntent(context, ACTION_TOGGLE_PAUSE, REQ_ACTION_PAUSE, 0));
-
-        Intent plus15 = new Intent(context, RestTimerService.class);
-        plus15.setAction(ACTION_ADJUST);
-        plus15.putExtra(EXTRA_DELTA_SEC, 15);
-        PendingIntent plus15Pi = PendingIntent.getService(
-                context,
-                REQ_ACTION_PLUS15,
-                plus15,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        builder.addAction(R.drawable.ic_notif_add, "+15s", plus15Pi);
 
         builder.addAction(R.drawable.ic_notif_stop, "Arrêter", createServiceActionIntent(context, ACTION_STOP, REQ_ACTION_STOP, 0));
 

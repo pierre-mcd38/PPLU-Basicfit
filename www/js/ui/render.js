@@ -517,7 +517,7 @@ export function render() {
                             <div style="font-size:12px; font-weight:800; color:#34d399;">🔔 Chrono Notification &amp; Samsung Now Bar</div>
                         </div>
                         <p style="font-size:11px; color:var(--text-muted); margin-bottom:8px;">
-                            Affiche le compte à rebours temps réel sur l'écran verrouillé et dans la Now Bar (One UI 8 / Android 16) avec Pause, +15s et Arrêter.
+                            Affiche le compte à rebours temps réel sur l'écran verrouillé et dans la Now Bar (One UI 8 / Android 16) avec Pause et Arrêter.
                         </p>
                         <div id="native-notif-status" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; font-size:11px; font-weight:800;">
                             <span style="padding:3px 8px; border-radius:999px; background:var(--surface2); color:var(--text-muted); border:1px solid var(--border);">⏳ Vérification Android...</span>
