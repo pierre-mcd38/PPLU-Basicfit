@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
@@ -98,6 +99,7 @@ public class RestTimerService extends Service {
     private static StateListener sStateListener = null;
     private static RestTimerService sInstance = null;
     private static Runnable sFinishRunnable = null;
+    private static Runnable sTickRunnable = null;
 
     private boolean isForeground = false;
 
@@ -217,8 +219,9 @@ public class RestTimerService extends Service {
         }
 
         cancelDoneNotification(this);
-        promoteToForeground(buildOngoingNotification(this, true, false, durationSec, endMs));
+        promoteToForeground(buildOngoingNotification(this, true, false, durationSec, durationSec, endMs));
         scheduleFinish(this, endMs, token);
+        scheduleUiTick(this, token);
         emitState(snapshot);
     }
 
@@ -240,7 +243,7 @@ public class RestTimerService extends Service {
         }
 
         if (snapshot != null) {
-            updateOrPromoteNotification(buildOngoingNotification(this, false, true, snapshot.remainingSec, 0L));
+            updateOrPromoteNotification(buildOngoingNotification(this, false, true, snapshot.remainingSec, snapshot.totalSec, 0L));
             emitState(snapshot);
         }
     }
@@ -264,8 +267,9 @@ public class RestTimerService extends Service {
         }
 
         if (snapshot != null) {
-            updateOrPromoteNotification(buildOngoingNotification(this, true, false, snapshot.remainingSec, endMs));
+            updateOrPromoteNotification(buildOngoingNotification(this, true, false, snapshot.remainingSec, snapshot.totalSec, endMs));
             scheduleFinish(this, endMs, token);
+            scheduleUiTick(this, token);
             emitState(snapshot);
         }
     }
@@ -330,10 +334,11 @@ public class RestTimerService extends Service {
 
         if (snapshot.isRunning) {
             cancelDoneNotification(this);
-            updateOrPromoteNotification(buildOngoingNotification(this, true, false, snapshot.remainingSec, endMs));
+            updateOrPromoteNotification(buildOngoingNotification(this, true, false, snapshot.remainingSec, snapshot.totalSec, endMs));
             scheduleFinish(this, endMs, token);
+            scheduleUiTick(this, token);
         } else {
-            updateOrPromoteNotification(buildOngoingNotification(this, false, true, snapshot.remainingSec, 0L));
+            updateOrPromoteNotification(buildOngoingNotification(this, false, true, snapshot.remainingSec, snapshot.totalSec, 0L));
         }
         emitState(snapshot);
     }
@@ -407,10 +412,61 @@ public class RestTimerService extends Service {
         }
     }
 
+    private static void scheduleUiTick(Context context, long token) {
+        final Context appCtx = context.getApplicationContext();
+        synchronized (LOCK) {
+            if (sTickRunnable != null) {
+                MAIN_HANDLER.removeCallbacks(sTickRunnable);
+            }
+            sTickRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    int rem;
+                    int tot;
+                    long endMs;
+                    synchronized (LOCK) {
+                        if (!sIsRunning || token != sSessionToken) {
+                            return;
+                        }
+                        long diff = sEndTimeMs - System.currentTimeMillis();
+                        rem = Math.max(0, (int) Math.ceil(diff / 1000.0));
+                        sRemainingSec = rem;
+                        tot = sTotalSec;
+                        endMs = sEndTimeMs;
+                    }
+
+                    if (rem <= 0) {
+                        handleTimerFinished(appCtx, token);
+                        return;
+                    }
+
+                    Notification notif = buildOngoingNotification(appCtx, true, false, rem, tot, endMs);
+                    try {
+                        NotificationManagerCompat.from(appCtx).notify(ONGOING_NOTIF_ID, notif);
+                    } catch (SecurityException ignored) {
+                    }
+
+                    synchronized (LOCK) {
+                        if (sIsRunning && token == sSessionToken && sTickRunnable == this) {
+                            MAIN_HANDLER.postDelayed(this, 1000L);
+                        }
+                    }
+                }
+            };
+            if (sIsRunning && token == sSessionToken) {
+                MAIN_HANDLER.postDelayed(sTickRunnable, 1000L);
+            }
+        }
+    }
+
     private static void cancelScheduledFinishLocked(Context context) {
         if (sFinishRunnable != null) {
             MAIN_HANDLER.removeCallbacks(sFinishRunnable);
             sFinishRunnable = null;
+        }
+        if (sTickRunnable != null) {
+            MAIN_HANDLER.removeCallbacks(sTickRunnable);
+            sTickRunnable = null;
         }
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager != null) {
@@ -506,10 +562,27 @@ public class RestTimerService extends Service {
             boolean running,
             boolean paused,
             int remSec,
+            int totalSec,
             long endMs
     ) {
+        String formatted = formatMMSS(remSec);
+        int safeTotal = Math.max(1, totalSec);
+        int safeRem = Math.max(0, Math.min(safeTotal, remSec));
+        int barColor = paused ? Color.parseColor("#FBBF24") : Color.parseColor("#FF6B00");
+
+        NotificationCompat.ProgressStyle progressStyle = new NotificationCompat.ProgressStyle()
+                .setStyledByProgress(true)
+                .setProgress(safeRem)
+                .addProgressSegment(
+                        new NotificationCompat.ProgressStyle.Segment(safeTotal).setColor(barColor)
+                );
+
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_LIVE)
                 .setSmallIcon(R.drawable.ic_stat_timer)
+                .setColor(Color.parseColor("#FF6B00"))
+                .setContentTitle(formatted)
+                .setContentText(paused ? "Repos en pause" : "Temps de repos")
+                .setStyle(progressStyle)
                 .setOngoing(true)
                 .setRequestPromotedOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -520,25 +593,21 @@ public class RestTimerService extends Service {
                 .setContentIntent(createOpenAppIntent(context));
 
         if (running) {
-            builder.setContentTitle("Temps de repos")
-                    .setContentText("En cours")
-                    .setWhen(endMs)
+            builder.setWhen(endMs)
                     .setShowWhen(true)
                     .setUsesChronometer(true);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 builder.setChronometerCountDown(true);
             }
         } else {
-            String formatted = formatMMSS(remSec);
-            builder.setContentTitle("Repos en pause")
-                    .setContentText(formatted + " restant")
-                    .setShowWhen(false)
+            builder.setShowWhen(false)
                     .setUsesChronometer(false)
                     .setShortCriticalText(formatted);
         }
 
+        int pauseIcon = paused ? R.drawable.ic_notif_play : R.drawable.ic_notif_pause;
         String pauseLabel = paused ? "Reprendre" : "Pause";
-        builder.addAction(0, pauseLabel, createServiceActionIntent(context, ACTION_TOGGLE_PAUSE, REQ_ACTION_PAUSE, 0));
+        builder.addAction(pauseIcon, pauseLabel, createServiceActionIntent(context, ACTION_TOGGLE_PAUSE, REQ_ACTION_PAUSE, 0));
 
         Intent plus15 = new Intent(context, RestTimerService.class);
         plus15.setAction(ACTION_ADJUST);
@@ -549,9 +618,9 @@ public class RestTimerService extends Service {
                 plus15,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        builder.addAction(0, "+15s", plus15Pi);
+        builder.addAction(R.drawable.ic_notif_add, "+15s", plus15Pi);
 
-        builder.addAction(0, "Arrêter", createServiceActionIntent(context, ACTION_STOP, REQ_ACTION_STOP, 0));
+        builder.addAction(R.drawable.ic_notif_stop, "Arrêter", createServiceActionIntent(context, ACTION_STOP, REQ_ACTION_STOP, 0));
 
         return builder.build();
     }
@@ -560,6 +629,7 @@ public class RestTimerService extends Service {
         Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
         return new NotificationCompat.Builder(context, CHANNEL_DONE)
                 .setSmallIcon(R.drawable.ic_stat_timer)
+                .setColor(Color.parseColor("#10B981"))
                 .setContentTitle("🔥 Temps de repos terminé !")
                 .setContentText("Prêt pour la série suivante")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
