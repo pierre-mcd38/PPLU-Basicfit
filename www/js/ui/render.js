@@ -95,7 +95,9 @@ export function renderUpdateBanner() {
 
     const btnLabel = st.downloading
         ? `⏳ ${st.progress}%`
-        : `⬇️ Mettre à jour`;
+        : st.pendingBackgroundInstall
+            ? `📦 Installer maintenant`
+            : `⬇️ Mettre à jour`;
 
     slot.innerHTML = `
         <div class="update-banner">
@@ -286,40 +288,91 @@ function getConfigFileContent(type) {
     } else if (type === "build-apk.yml") {
         return [
             "name: Build Android APK",
+            "",
             "on:",
             "  push:",
             "    branches: [ main, master ]",
             "  workflow_dispatch:",
+            "",
+            "permissions:",
+            "  contents: write",
+            "",
             "jobs:",
             "  build:",
             "    runs-on: ubuntu-latest",
+            "",
             "    steps:",
-            "      - name: Checkout code",
+            "      - name: Checkout repository",
             "        uses: actions/checkout@v4",
-            "      - name: Setup Node.js",
+            "",
+            "      - name: Setup Node.js v20",
             "        uses: actions/setup-node@v4",
             "        with:",
             "          node-version: 20",
-            "      - name: Setup Java 17",
+            "",
+            "      - name: Setup Java JDK 17",
             "        uses: actions/setup-java@v4",
             "        with:",
             "          distribution: 'temurin'",
             "          java-version: 17",
-            "      - name: Install Dependencies & Sync Capacitor",
+            "",
+            "      - name: Install dependencies & Sync Capacitor Android",
             "        run: |",
             "          npm install",
-            "          if [ ! -d \"android\" ]; then npx cap add android; fi",
+            "          if [ ! -d \"android\" ]; then",
+            "            npx cap add android",
+            "          fi",
             "          npx cap sync android",
+            "",
+            "      - name: Ensure AndroidManifest permissions (WAKE_LOCK & VIBRATE)",
+            "        run: |",
+            "          MANIFEST=\"android/app/src/main/AndroidManifest.xml\"",
+            "          if [ -f \"$MANIFEST\" ]; then",
+            "            grep -q \"android.permission.WAKE_LOCK\" \"$MANIFEST\" || sed -i 's|<application|    <uses-permission android:name=\"android.permission.WAKE_LOCK\" />\\n    <application|' \"$MANIFEST\"",
+            "            grep -q \"android.permission.VIBRATE\" \"$MANIFEST\" || sed -i 's|<application|    <uses-permission android:name=\"android.permission.VIBRATE\" />\\n    <application|' \"$MANIFEST\"",
+            "          fi",
+            "",
+            "      - name: Configure signing keystore from secrets (if provided)",
+            "        env:",
+            "          PPLU_KEYSTORE_BASE64: ${{ secrets.PPLU_KEYSTORE_BASE64 }}",
+            "          PPLU_STORE_PASSWORD: ${{ secrets.PPLU_STORE_PASSWORD }}",
+            "          PPLU_KEY_ALIAS: ${{ secrets.PPLU_KEY_ALIAS }}",
+            "          PPLU_KEY_PASSWORD: ${{ secrets.PPLU_KEY_PASSWORD }}",
+            "        run: |",
+            "          if [ -n \"$PPLU_KEYSTORE_BASE64\" ]; then",
+            "            if [ -z \"$PPLU_STORE_PASSWORD\" ] || [ -z \"$PPLU_KEY_ALIAS\" ] || [ -z \"$PPLU_KEY_PASSWORD\" ]; then",
+            "              echo \"❌ Secrets de signature incomplets\"",
+            "              exit 1",
+            "            fi",
+            "            printf '%s' \"$PPLU_KEYSTORE_BASE64\" | base64 --decode > /tmp/pplu-release.keystore",
+            "            echo \"PPLU_KEYSTORE_PATH=/tmp/pplu-release.keystore\" >> \"$GITHUB_ENV\"",
+            "            echo \"PPLU_STORE_PASSWORD=$PPLU_STORE_PASSWORD\" >> \"$GITHUB_ENV\"",
+            "            echo \"PPLU_KEY_ALIAS=$PPLU_KEY_ALIAS\" >> \"$GITHUB_ENV\"",
+            "            echo \"PPLU_KEY_PASSWORD=$PPLU_KEY_PASSWORD\" >> \"$GITHUB_ENV\"",
+            "          fi",
+            "",
             "      - name: Compile Debug APK with Gradle",
             "        run: |",
             "          cd android",
             "          chmod +x gradlew",
             "          ./gradlew assembleDebug",
-            "      - name: Upload Ready-to-Install APK",
+            "",
+            "      - name: Upload APK to GitHub Actions Artifacts",
             "        uses: actions/upload-artifact@v4",
             "        with:",
             "          name: PPLU-BasicFit-APK",
-            "          path: android/app/build/outputs/apk/debug/app-debug.apk"
+            "          path: android/app/build/outputs/apk/debug/app-debug.apk",
+            "          if-no-files-found: error",
+            "",
+            "      - name: Publish Ready-to-Install APK to GitHub Releases",
+            "        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'",
+            "        uses: softprops/action-gh-release@v2",
+            "        with:",
+            "          tag_name: v2.0.${{ github.run_number }}",
+            "          name: \"📱 PPLU Basic-Fit v2.0.${{ github.run_number }}\"",
+            "          make_latest: true",
+            "          files: android/app/build/outputs/apk/debug/app-debug.apk",
+            "          prerelease: false"
         ].join("\n");
     }
     return "";
@@ -611,22 +664,31 @@ export function render() {
                                 ? `⏳ Téléchargement en cours : ${up.progress}%`
                                 : up.available
                                     ? `🚀 Nouvelle version v${escapeHTML(up.latestVersion)} disponible !`
-                                    : up.checked && !up.webOnly && !up.error
-                                        ? "✅ Vous avez la dernière version"
-                                        : "Vérifie les nouvelles versions publiées sur GitHub Releases.";
+                                    : up.error
+                                        ? `⚠️ Vérification échouée (${escapeHTML(up.error)})`
+                                        : up.checked && !up.webOnly
+                                            ? "✅ Vous avez la dernière version"
+                                            : "Vérifie les nouvelles versions publiées sur GitHub Releases.";
+                            const statusColor = up.available ? "#34d399" : (up.error ? "#fca5a5" : "var(--text-muted)");
+                            const statusWeight = up.available || up.error ? "800" : "400";
+                            const installBtnLabel = up.downloading
+                                ? `⏳ ${up.progress}%`
+                                : up.pendingBackgroundInstall
+                                    ? "📦 APK prêt à installer"
+                                    : `⬇️ Installer v${escapeHTML(up.latestVersion)}`;
                             return `
                                 <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;">
                                     <div style="font-size:12px; font-weight:800; color:#fdba74;">🚀 Mises à jour de l'application</div>
                                     <span style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:99px; background:var(--surface2); color:#e5e7eb; border:1px solid var(--border);">${escapeHTML(verTxt)}</span>
                                 </div>
-                                <p style="font-size:11px; color:${up.available ? "#34d399" : "var(--text-muted)"}; margin-bottom:8px; font-weight:${up.available ? "800" : "400"};">${statusMsg}</p>
+                                <p style="font-size:11px; color:${statusColor}; margin-bottom:8px; font-weight:${statusWeight};">${statusMsg}</p>
                                 <div style="display:grid; grid-template-columns:${up.available ? "1fr 1fr" : "1fr"}; gap:6px;">
                                     <button data-action="check-app-update" class="btn-block" ${up.checking || up.downloading ? "disabled" : ""}>
                                         ${up.checking ? "⏳ Vérification..." : "🔍 Vérifier MAJ"}
                                     </button>
                                     ${up.available ? `
                                         <button data-action="install-app-update" class="btn-block emerald" ${up.downloading ? "disabled" : ""}>
-                                            ${up.downloading ? `⏳ ${up.progress}%` : `⬇️ Installer v${escapeHTML(up.latestVersion)}`}
+                                            ${installBtnLabel}
                                         </button>
                                     ` : ""}
                                 </div>

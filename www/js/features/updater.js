@@ -5,15 +5,21 @@
 import { isCapacitorNative } from "../store/storage.js";
 
 const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/pierre-mcd38/PPLU-Basicfit/releases/latest";
+const RECHECK_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 
-function isTrustedUpdateUrl(url) {
+export function isTrustedUpdateUrl(url) {
     if (!url || typeof url !== "string") return false;
-    const trimmed = url.trim();
-    return (
-        trimmed.startsWith("https://github.com/pierre-mcd38/PPLU-Basicfit/") ||
-        trimmed.startsWith("https://objects.githubusercontent.com/") ||
-        trimmed.startsWith("https://release-assets.githubusercontent.com/")
-    );
+    try {
+        const parsed = new URL(url.trim());
+        if (parsed.protocol !== "https:") return false;
+        const host = parsed.hostname.toLowerCase();
+        if (host === "github.com") {
+            return parsed.pathname.toLowerCase().startsWith("/pierre-mcd38/pplu-basicfit/");
+        }
+        return host === "objects.githubusercontent.com" || host === "release-assets.githubusercontent.com";
+    } catch (e) {
+        return false;
+    }
 }
 
 const updateState = {
@@ -28,7 +34,10 @@ const updateState = {
     downloadUrl: null,
     releaseUrl: null,
     error: null,
-    webOnly: false
+    webOnly: false,
+    lastCheckedAt: 0,
+    pendingInstallAfterPermission: false,
+    pendingBackgroundInstall: false
 };
 
 function getNativeUpdaterPlugin() {
@@ -118,10 +127,16 @@ export async function checkForAppUpdate({ silent = true, onUpdate, showToastFn }
         const apkAsset = assets.find(a => /\.apk$/i.test(String(a?.name || "")));
 
         const rawDownloadUrl = apkAsset?.browser_download_url || null;
+        const trustedUrl = isTrustedUpdateUrl(rawDownloadUrl) ? rawDownloadUrl : null;
         updateState.latestVersion = isVersionString(tag) ? cleanLatest : null;
-        updateState.downloadUrl = isTrustedUpdateUrl(rawDownloadUrl) ? rawDownloadUrl : null;
+        updateState.downloadUrl = trustedUrl;
         updateState.releaseUrl = release?.html_url || null;
         updateState.checked = true;
+        updateState.lastCheckedAt = Date.now();
+
+        if (rawDownloadUrl && !trustedUrl) {
+            updateState.error = "URL de téléchargement non reconnue";
+        }
 
         const isNewer = Boolean(
             updateState.latestVersion &&
@@ -131,14 +146,23 @@ export async function checkForAppUpdate({ silent = true, onUpdate, showToastFn }
         updateState.available = isNewer;
         if (isNewer) {
             updateState.dismissed = false;
+        } else {
+            updateState.pendingBackgroundInstall = false;
+            if (typeof plugin.cleanupUpdateCache === "function") {
+                plugin.cleanupUpdateCache().catch(() => {});
+            }
         }
 
         if (!silent && typeof showToastFn === "function") {
-            showToastFn(
-                isNewer
-                    ? `🚀 Mise à jour v${updateState.latestVersion} disponible !`
-                    : `✅ Application à jour (v${updateState.currentVersion})`
-            );
+            if (rawDownloadUrl && !trustedUrl) {
+                showToastFn("⚠️ URL de téléchargement GitHub non reconnue");
+            } else {
+                showToastFn(
+                    isNewer
+                        ? `🚀 Mise à jour v${updateState.latestVersion} disponible !`
+                        : `✅ Application à jour (v${updateState.currentVersion})`
+                );
+            }
         }
     } catch (err) {
         updateState.error = String(err?.message || err);
@@ -157,6 +181,35 @@ export async function startInAppUpdate({ onProgress, onUpdate, showToastFn } = {
     const plugin = getNativeUpdaterPlugin();
     if (!plugin) return false;
     if (updateState.downloading) return false;
+
+    if (updateState.pendingBackgroundInstall && typeof plugin.installDownloadedApk === "function") {
+        try {
+            const cachedRes = await plugin.installDownloadedApk();
+            if (cachedRes?.needsPermission) {
+                updateState.pendingInstallAfterPermission = true;
+                if (typeof showToastFn === "function") {
+                    showToastFn("⚙️ Autorise « Installer des applis inconnues » puis reviens sur l'app");
+                }
+                await plugin.openInstallPermissionSettings();
+                return false;
+            }
+            if (cachedRes?.started) {
+                updateState.pendingBackgroundInstall = false;
+                updateState.pendingInstallAfterPermission = false;
+                if (typeof showToastFn === "function") {
+                    showToastFn("📦 Ouverture de l'installeur Android...");
+                }
+                if (typeof onUpdate === "function") onUpdate(getUpdateState());
+                return true;
+            }
+            if (cachedRes?.missingFile) {
+                updateState.pendingBackgroundInstall = false;
+            }
+        } catch (e) {
+            updateState.pendingBackgroundInstall = false;
+        }
+    }
+
     if (!updateState.downloadUrl || !isTrustedUpdateUrl(updateState.downloadUrl)) {
         if (typeof showToastFn === "function") {
             showToastFn("⚠️ Aucun APK de mise à jour valide trouvé");
@@ -178,13 +231,24 @@ export async function startInAppUpdate({ onProgress, onUpdate, showToastFn } = {
 
         const res = await plugin.downloadAndInstall({ url: updateState.downloadUrl });
         if (res?.needsPermission) {
+            updateState.pendingInstallAfterPermission = true;
             if (typeof showToastFn === "function") {
-                showToastFn("⚙️ Autorise « Installer des applis inconnues » puis relance la MAJ");
+                showToastFn("⚙️ Autorise « Installer des applis inconnues » puis reviens sur l'app");
             }
             await plugin.openInstallPermissionSettings();
             return false;
         }
+        if (res?.pendingInBackground) {
+            updateState.pendingBackgroundInstall = true;
+            updateState.pendingInstallAfterPermission = false;
+            if (typeof showToastFn === "function") {
+                showToastFn("📥 APK prêt — touche la notification ou reviens sur l'app");
+            }
+            return true;
+        }
         if (res?.started) {
+            updateState.pendingBackgroundInstall = false;
+            updateState.pendingInstallAfterPermission = false;
             if (typeof showToastFn === "function") {
                 showToastFn("📦 Ouverture de l'installeur Android...");
             }
@@ -206,4 +270,47 @@ export async function startInAppUpdate({ onProgress, onUpdate, showToastFn } = {
         }
         if (typeof onUpdate === "function") onUpdate(getUpdateState());
     }
+}
+
+export async function maybeRecheckForAppUpdate({ onUpdate } = {}) {
+    if (updateState.checking || updateState.downloading || updateState.available) {
+        return getUpdateState();
+    }
+    if (!updateState.error && updateState.lastCheckedAt > 0 && (Date.now() - updateState.lastCheckedAt) < RECHECK_COOLDOWN_MS) {
+        return getUpdateState();
+    }
+    return checkForAppUpdate({ silent: true, onUpdate });
+}
+
+export async function handleAppResumeForUpdater({ onProgress, onUpdate, showToastFn } = {}) {
+    const plugin = getNativeUpdaterPlugin();
+    if (!plugin) return;
+
+    if (updateState.pendingBackgroundInstall && typeof plugin.installDownloadedApk === "function") {
+        updateState.pendingBackgroundInstall = false;
+        try {
+            const res = await plugin.installDownloadedApk();
+            if (res?.started) {
+                if (typeof showToastFn === "function") {
+                    showToastFn("📦 Ouverture de l'installeur Android...");
+                }
+                if (typeof onUpdate === "function") onUpdate(getUpdateState());
+                return;
+            }
+        } catch (e) {}
+        if (typeof onUpdate === "function") onUpdate(getUpdateState());
+    }
+
+    if (updateState.pendingInstallAfterPermission && !updateState.downloading) {
+        updateState.pendingInstallAfterPermission = false;
+        try {
+            const info = await plugin.getAppInfo();
+            if (info?.canRequestPackageInstalls) {
+                await startInAppUpdate({ onProgress, onUpdate, showToastFn });
+                return;
+            }
+        } catch (e) {}
+    }
+
+    await maybeRecheckForAppUpdate({ onUpdate });
 }

@@ -52,7 +52,7 @@ Dernière mise à jour : 2026-12-09 (`HEAD` : `12550d7`)
 - **Now Bar sur APK sideloadé (One UI 8/9)** : Samsung exige toujours d'activer *« Notifications en direct pour toutes les applis »* dans les Options de développement (whitelist constructeur non contournable hors Play Store/partenariat Samsung).
 - **Scoped Storage après désinstallation** : un nouvel APK réinstallé après désinstallation ne peut pas lire silencieusement un `pplu-autobackup.json` créé par une installation précédente (import manuel en 1 clic via `📥 Importer .JSON`).
 - **Compilation locale** : seul Java 8 (`java.exe`) est présent sur le poste Windows ; les builds APK s'exécutent uniquement sur GitHub Actions (JDK 17).
-- **Dette mineure** : `render.js` contient encore `getConfigFileContent("build-apk.yml")` avec l'ancien template `latest-apk` (cosmétique, n'affecte pas le workflow CI réel).
+- **Auto-Updater In-App** : vérification au boot + au retour au premier plan / reconnexion réseau (cooldown 6 h), reprise auto après autorisation *« Sources inconnues »*, gestion du téléchargement en arrière-plan sous Android 14–16 via notification cliquable, nettoyage auto du cache APK.
 
 ---
 
