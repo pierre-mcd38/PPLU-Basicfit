@@ -142,7 +142,8 @@ export function createWorkoutCanvas(wIdx) {
 
         ctx.fillStyle = "#d1d5db";
         ctx.font = `${bioFont}px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`;
-        const words = ex.bio.split(" ");
+        const bioText = cur.bio || ex.bio || "";
+        const words = bioText.split(" ");
         let line = "";
         const maxW = 955;
         words.forEach(word => {

@@ -6,6 +6,16 @@ import { isCapacitorNative } from "../store/storage.js";
 
 const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/pierre-mcd38/PPLU-Basicfit/releases/latest";
 
+function isTrustedUpdateUrl(url) {
+    if (!url || typeof url !== "string") return false;
+    const trimmed = url.trim();
+    return (
+        trimmed.startsWith("https://github.com/pierre-mcd38/PPLU-Basicfit/") ||
+        trimmed.startsWith("https://objects.githubusercontent.com/") ||
+        trimmed.startsWith("https://release-assets.githubusercontent.com/")
+    );
+}
+
 const updateState = {
     checked: false,
     checking: false,
@@ -107,8 +117,9 @@ export async function checkForAppUpdate({ silent = true, onUpdate, showToastFn }
         const assets = Array.isArray(release?.assets) ? release.assets : [];
         const apkAsset = assets.find(a => /\.apk$/i.test(String(a?.name || "")));
 
+        const rawDownloadUrl = apkAsset?.browser_download_url || null;
         updateState.latestVersion = isVersionString(tag) ? cleanLatest : null;
-        updateState.downloadUrl = apkAsset?.browser_download_url || null;
+        updateState.downloadUrl = isTrustedUpdateUrl(rawDownloadUrl) ? rawDownloadUrl : null;
         updateState.releaseUrl = release?.html_url || null;
         updateState.checked = true;
 
@@ -146,9 +157,9 @@ export async function startInAppUpdate({ onProgress, onUpdate, showToastFn } = {
     const plugin = getNativeUpdaterPlugin();
     if (!plugin) return false;
     if (updateState.downloading) return false;
-    if (!updateState.downloadUrl) {
+    if (!updateState.downloadUrl || !isTrustedUpdateUrl(updateState.downloadUrl)) {
         if (typeof showToastFn === "function") {
-            showToastFn("⚠️ Aucun APK de mise à jour trouvé");
+            showToastFn("⚠️ Aucun APK de mise à jour valide trouvé");
         }
         return false;
     }

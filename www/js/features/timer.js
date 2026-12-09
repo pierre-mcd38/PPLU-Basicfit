@@ -18,6 +18,8 @@ let toastCallback = null;
 let notifPermissionRequested = false;
 let nativeListenerBound = false;
 let lastFinishedNoticeAt = 0;
+let timerStartSeq = 0;
+let sharedAudioCtx = null;
 
 function getNativeTimerPlugin() {
     if (!isCapacitorNative()) return null;
@@ -94,6 +96,18 @@ export function hapticTap(ms = 10) {
 /* =========================================================================
    WAKE LOCK API (MAINTIEN DE L'ÉCRAN ALLUMÉ EN SÉANCE)
    ========================================================================= */
+async function acquireWakeLockSentinel() {
+    if (!("wakeLock" in navigator)) return null;
+    const sentinel = await navigator.wakeLock.request("screen");
+    sentinel.addEventListener("release", () => {
+        if (wakeLockSentinel === sentinel) {
+            wakeLockSentinel = null;
+        }
+        updateWakeLockUI();
+    });
+    return sentinel;
+}
+
 export async function toggleWakeLock() {
     hapticTap(10);
     if (!("wakeLock" in navigator)) {
@@ -102,11 +116,8 @@ export async function toggleWakeLock() {
     }
     try {
         if (!wakeLockEnabled) {
-            wakeLockSentinel = await navigator.wakeLock.request("screen");
+            wakeLockSentinel = await acquireWakeLockSentinel();
             wakeLockEnabled = true;
-            wakeLockSentinel.addEventListener("release", () => {
-                updateWakeLockUI();
-            });
             updateWakeLockUI();
             notify("🔒 Écran maintenu allumé pour la séance");
         } else {
@@ -117,6 +128,9 @@ export async function toggleWakeLock() {
             notify("🔓 Extinction automatique d'écran rétablie");
         }
     } catch (e) {
+        wakeLockSentinel = null;
+        wakeLockEnabled = false;
+        updateWakeLockUI();
         notify("⚠️ Impossible d'activer le maintien d'écran ici");
     }
 }
@@ -126,7 +140,7 @@ export function updateWakeLockUI() {
     const icn = document.getElementById("wakelock-icon");
     const txt = document.getElementById("wakelock-text");
     if (!btn || !icn || !txt) return;
-    if (wakeLockEnabled) {
+    if (wakeLockEnabled && wakeLockSentinel !== null) {
         btn.className = "btn-wakelock active";
         icn.textContent = "🔒";
         txt.textContent = "Écran actif";
@@ -144,7 +158,13 @@ export function playBeepAlert() {
     try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) {
-            const ctx = new AudioCtx();
+            if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+                sharedAudioCtx = new AudioCtx();
+            }
+            const ctx = sharedAudioCtx;
+            if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+                ctx.resume().catch(() => {});
+            }
             [0, 0.22, 0.44].forEach(delay => {
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
@@ -284,6 +304,7 @@ export function tickTimer() {
 
 export function startRestTimer(secs) {
     hapticTap(12);
+    const seq = ++timerStartSeq;
     clearInterval(timerInterval);
     timerTot = secs;
     timerRem = secs;
@@ -298,7 +319,9 @@ export function startRestTimer(secs) {
     const plugin = getNativeTimerPlugin();
     if (plugin) {
         ensureNotificationPermission().then(() => {
-            plugin.start({ durationSec: secs }).catch(() => {});
+            if (seq !== timerStartSeq || !isRunning) return;
+            const remNow = Math.max(1, Math.ceil((timerEndTime - Date.now()) / 1000));
+            plugin.start({ durationSec: remNow }).catch(() => {});
         });
     }
 }
@@ -335,6 +358,7 @@ export function toggleTimerPlayPause() {
     const lbl = document.getElementById("timer-label");
     const plugin = getNativeTimerPlugin();
     if (isRunning) {
+        timerStartSeq++;
         clearInterval(timerInterval);
         isRunning = false;
         isPaused = true;
@@ -358,6 +382,7 @@ export function toggleTimerPlayPause() {
 
 export function resetRestTimer() {
     hapticTap(10);
+    timerStartSeq++;
     clearInterval(timerInterval);
     isRunning = false;
     isPaused = false;
@@ -393,10 +418,14 @@ export function initTimerListeners() {
             } else if (isRunning) {
                 tickTimer();
             }
-            if (wakeLockEnabled && "wakeLock" in navigator) {
+            if (wakeLockEnabled && !wakeLockSentinel && "wakeLock" in navigator) {
                 try {
-                    wakeLockSentinel = await navigator.wakeLock.request("screen");
-                } catch (e) {}
+                    wakeLockSentinel = await acquireWakeLockSentinel();
+                } catch (e) {
+                    wakeLockSentinel = null;
+                    wakeLockEnabled = false;
+                }
+                updateWakeLockUI();
             }
         }
     });

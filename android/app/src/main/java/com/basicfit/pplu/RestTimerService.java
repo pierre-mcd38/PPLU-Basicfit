@@ -47,6 +47,7 @@ public class RestTimerService extends Service {
     public static final String EXTRA_DURATION_SEC = "durationSec";
     public static final String EXTRA_DELTA_SEC = "deltaSec";
     public static final String EXTRA_SESSION_TOKEN = "sessionToken";
+    public static final String EXTRA_STARTED_AS_FOREGROUND = "startedAsForeground";
 
     private static final int REQ_OPEN_APP = 100;
     private static final int REQ_ACTION_PAUSE = 101;
@@ -141,6 +142,7 @@ public class RestTimerService extends Service {
     @Override
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
         ensureChannels(this);
+        boolean startedAsForeground = intent != null && intent.getBooleanExtra(EXTRA_STARTED_AS_FOREGROUND, false);
         String action = intent != null ? intent.getAction() : null;
         if (action == null) {
             action = ACTION_STOP;
@@ -157,25 +159,29 @@ public class RestTimerService extends Service {
             }
             case ACTION_PAUSE:
                 pauseTimer();
+                if (startedAsForeground && !isForeground) stopTimer(true);
                 break;
             case ACTION_RESUME:
                 resumeTimer();
+                if (startedAsForeground && !isForeground) stopTimer(true);
                 break;
             case ACTION_TOGGLE_PAUSE:
                 if (sIsRunning) {
                     pauseTimer();
                 } else if (sIsPaused) {
                     resumeTimer();
+                } else if (startedAsForeground && !isForeground) {
+                    stopTimer(true);
                 }
                 break;
             case ACTION_ADJUST: {
                 int delta = intent.getIntExtra(EXTRA_DELTA_SEC, 15);
-                adjustTimer(delta);
+                adjustTimer(delta, startedAsForeground);
                 break;
             }
             case ACTION_STOP:
             default:
-                stopTimer();
+                stopTimer(startedAsForeground);
                 break;
         }
 
@@ -273,9 +279,9 @@ public class RestTimerService extends Service {
         }
     }
 
-    private void adjustTimer(int deltaSec) {
+    private void adjustTimer(int deltaSec, boolean startedAsForeground) {
         State snapshot;
-        boolean shouldFinishNow = false;
+        boolean shouldCancelNow = false;
         long token = 0L;
         long endMs = 0L;
         int rem;
@@ -294,7 +300,12 @@ public class RestTimerService extends Service {
                     endMs = sEndTimeMs;
                     snapshot = new State(true, false, deltaSec, deltaSec, endMs, false);
                 } else {
-                    return;
+                    if (startedAsForeground) {
+                        shouldCancelNow = true;
+                        snapshot = new State(false, false, 0, 0, 0L, false);
+                    } else {
+                        return;
+                    }
                 }
             } else {
                 if (sIsRunning) {
@@ -310,9 +321,8 @@ public class RestTimerService extends Service {
                 }
 
                 if (rem <= 0) {
-                    shouldFinishNow = true;
-                    token = sSessionToken;
-                    snapshot = new State(false, false, 0, 0, 0L, true);
+                    shouldCancelNow = true;
+                    snapshot = new State(false, false, 0, 0, 0L, false);
                 } else if (sIsRunning) {
                     cancelScheduledFinishLocked(this);
                     sSessionToken++;
@@ -326,8 +336,8 @@ public class RestTimerService extends Service {
             }
         }
 
-        if (shouldFinishNow) {
-            handleTimerFinished(this, token);
+        if (shouldCancelNow) {
+            stopTimer(startedAsForeground);
             return;
         }
 
@@ -342,7 +352,10 @@ public class RestTimerService extends Service {
         emitState(snapshot);
     }
 
-    private void stopTimer() {
+    private void stopTimer(boolean startedAsForeground) {
+        if (startedAsForeground && !isForeground) {
+            promoteToForeground(buildOngoingNotification(this, false, false, 0, 1, 0L));
+        }
         State snapshot;
         synchronized (LOCK) {
             cancelScheduledFinishLocked(this);
@@ -405,8 +418,17 @@ public class RestTimerService extends Service {
         if (alarmManager != null) {
             PendingIntent alarmPi = createAlarmPendingIntent(context, token);
             try {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, alarmPi);
-            } catch (SecurityException ignored) {
+                boolean canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms();
+                if (canExact) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, alarmPi);
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, alarmPi);
+                }
+            } catch (SecurityException e) {
+                try {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, alarmPi);
+                } catch (SecurityException ignored) {
+                }
             }
         }
     }

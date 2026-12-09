@@ -196,10 +196,31 @@ public class AppUpdaterPlugin extends Plugin {
         mainHandler.post(() -> notifyListeners("downloadProgress", payload));
     }
 
+    private static void validateUpdateUrl(URL url) throws IOException {
+        String protocol = url.getProtocol();
+        if (!"https".equalsIgnoreCase(protocol)) {
+            throw new IOException("Protocole non sécurisé refusé: " + protocol);
+        }
+        String host = url.getHost();
+        if (host == null) {
+            throw new IOException("Hôte de téléchargement manquant");
+        }
+        String lowerHost = host.toLowerCase(java.util.Locale.ROOT);
+        boolean allowed = lowerHost.equals("github.com")
+                || lowerHost.equals("api.github.com")
+                || lowerHost.equals("objects.githubusercontent.com")
+                || lowerHost.equals("release-assets.githubusercontent.com")
+                || lowerHost.endsWith(".githubusercontent.com");
+        if (!allowed) {
+            throw new IOException("Domaine de téléchargement non autorisé: " + host);
+        }
+    }
+
     private static HttpURLConnection openConnectionWithRedirects(String initialUrl) throws IOException {
         String currentUrl = initialUrl;
         for (int i = 0; i < MAX_REDIRECTS; i++) {
             URL url = new URL(currentUrl);
+            validateUpdateUrl(url);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
@@ -217,7 +238,9 @@ public class AppUpdaterPlugin extends Plugin {
                 if (location == null || location.isEmpty()) {
                     throw new IOException("Redirection invalide sans en-tête Location");
                 }
-                currentUrl = new URL(url, location).toString();
+                URL nextUrl = new URL(url, location);
+                validateUpdateUrl(nextUrl);
+                currentUrl = nextUrl.toString();
                 continue;
             }
             return conn;

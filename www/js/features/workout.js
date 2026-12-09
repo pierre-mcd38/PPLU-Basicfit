@@ -59,16 +59,34 @@ export function formatConvertedSetsSummary(setsArray, fromRatio, toRatio) {
 export function setPulleyRatio(wIdx, origIdx, vIdx, ratio, onRender, showToastFn) {
     hapticTap(8);
     const rec = getRecord(wIdx, origIdx, vIdx);
+    const prevRatio = rec.pulleyRatio === 2 ? 2 : 1;
     const normalized = ratio === 2 ? 2 : 1;
-    if (rec.pulleyRatio === normalized) return;
+    if (prevRatio === normalized) return;
     rec.pulleyRatio = normalized;
+
+    let convertedCount = 0;
+    if (Array.isArray(rec.currentSets)) {
+        rec.currentSets.forEach(s => {
+            if (!s) return;
+            const rawKg = String(s.kg ?? "").trim();
+            if (rawKg !== "") {
+                const nextKg = convertPulleyWeight(rawKg, prevRatio, normalized);
+                if (nextKg !== rawKg) {
+                    s.kg = nextKg;
+                    convertedCount++;
+                }
+            }
+        });
+    }
+
     saveDatabase(true);
     if (typeof onRender === "function") onRender();
     if (typeof showToastFn === "function") {
+        const suffix = convertedCount > 0 ? " (saisie convertie)" : "";
         showToastFn(
             normalized === 2
-                ? "⚙️ Poulie Double (2:1) • Charges adaptées ×2"
-                : "⚙️ Poulie Simple (1:1) • Charge directe"
+                ? `⚙️ Poulie Double (2:1) • Charges adaptées ×2${suffix}`
+                : `⚙️ Poulie Simple (1:1) • Charge directe${suffix}`
         );
     }
 }
@@ -157,11 +175,15 @@ export function getWarmupPlan(wIdx, origIdx, vIdx, posIdx) {
 /* =========================================================================
    PROGRESSION DE LA SÉANCE EN DIRECT & DURÉE ÉCOULÉE
    ========================================================================= */
+const SESSION_STALE_MS = 12 * 60 * 60 * 1000;
+
 export function ensureSessionTimerStarted(wIdx) {
     const db = getDB();
     if (!db.sessionStartTimes) db.sessionStartTimes = {};
-    if (!db.sessionStartTimes[wIdx]) {
-        db.sessionStartTimes[wIdx] = Date.now();
+    const existing = db.sessionStartTimes[wIdx];
+    const now = Date.now();
+    if (!existing || typeof existing !== "number" || !Number.isFinite(existing) || existing <= 0 || now - existing > SESSION_STALE_MS) {
+        db.sessionStartTimes[wIdx] = now;
     }
 }
 
@@ -182,6 +204,7 @@ export function getWorkoutSessionStats(wIdx) {
     const w = WORKOUTS[wIdx];
     let doneSets = 0;
     let totalSets = 0;
+    let hasAnyActivity = false;
 
     w.exercises.forEach((ex, origIdx) => {
         const vIdx = getVarIdx(wIdx, origIdx);
@@ -190,8 +213,12 @@ export function getWorkoutSessionStats(wIdx) {
         for (let i = 0; i < ex.numSets; i++) {
             const s = rec.currentSets[i];
             if (!s) continue;
-            const hasBoth = String(s.kg || "").trim() !== "" && String(s.reps || "").trim() !== "";
-            if (s.done || hasBoth) {
+            const hasKg = String(s.kg || "").trim() !== "";
+            const hasReps = String(s.reps || "").trim() !== "";
+            if (s.done || hasKg || hasReps) {
+                hasAnyActivity = true;
+            }
+            if (Boolean(s.done)) {
                 doneSets++;
             }
         }
@@ -200,10 +227,15 @@ export function getWorkoutSessionStats(wIdx) {
     const pct = totalSets > 0 ? Math.min(100, Math.round((doneSets / totalSets) * 100)) : 0;
     const startTs = db.sessionStartTimes?.[wIdx] || null;
     let elapsedMin = null;
-    if (startTs && doneSets > 0) {
-        elapsedMin = Math.max(1, Math.floor((Date.now() - startTs) / 60000));
-    } else if (doneSets === 0 && db.sessionStartTimes?.[wIdx]) {
-        delete db.sessionStartTimes[wIdx];
+    if (!hasAnyActivity) {
+        if (db.sessionStartTimes?.[wIdx]) {
+            delete db.sessionStartTimes[wIdx];
+        }
+    } else if (typeof startTs === "number" && Number.isFinite(startTs) && startTs > 0) {
+        const elapsedMs = Date.now() - startTs;
+        if (elapsedMs >= 0 && elapsedMs <= SESSION_STALE_MS) {
+            elapsedMin = Math.max(1, Math.floor(elapsedMs / 60000));
+        }
     }
 
     return { doneSets, totalSets, pct, elapsedMin };
@@ -598,6 +630,41 @@ export function deleteHistoryEntry(wIdx, origIdx, vIdx, hIdx, onRender, showToas
     if (typeof showToastFn === "function") showToastFn("🗑️ Historique mis à jour");
 }
 
+export function getArchivePreview(wIdx) {
+    if (wIdx < 0 || wIdx > 3) {
+        return { filledExercises: 0, doneSets: 0, totalSets: 0 };
+    }
+    const w = WORKOUTS[wIdx];
+    let filledExercises = 0;
+    let doneSets = 0;
+    let totalSets = 0;
+
+    w.exercises.forEach((ex, origIdx) => {
+        const vIdx = getVarIdx(wIdx, origIdx);
+        const rec = getRecord(wIdx, origIdx, vIdx);
+        const activeCurrent = rec.currentSets.slice(0, ex.numSets);
+        totalSets += ex.numSets;
+
+        let exHasFilled = false;
+        activeCurrent.forEach(s => {
+            if (!s) return;
+            const hasKg = String(s.kg || "").trim() !== "";
+            const hasReps = String(s.reps || "").trim() !== "";
+            if (hasKg || hasReps) {
+                exHasFilled = true;
+            }
+            if (Boolean(s.done)) {
+                doneSets++;
+            }
+        });
+        if (exHasFilled) {
+            filledExercises++;
+        }
+    });
+
+    return { filledExercises, doneSets, totalSets };
+}
+
 export function archiveWorkoutSession(wIdx, onRender, showToastFn) {
     if (wIdx < 0 || wIdx > 3) return;
     const w = WORKOUTS[wIdx];
@@ -609,45 +676,44 @@ export function archiveWorkoutSession(wIdx, onRender, showToastFn) {
     let archivedCount = 0;
 
     w.exercises.forEach((ex, origIdx) => {
-        ex.variants.forEach((_, vIdx) => {
-            const rec = getRecord(wIdx, origIdx, vIdx);
-            const activeCurrent = rec.currentSets.slice(0, ex.numSets);
-            const hasFilledSet = activeCurrent.some(
-                s => (s.kg && String(s.kg).trim() !== "") || (s.reps && String(s.reps).trim() !== "")
-            );
+        const vIdx = getVarIdx(wIdx, origIdx);
+        const rec = getRecord(wIdx, origIdx, vIdx);
+        const activeCurrent = rec.currentSets.slice(0, ex.numSets);
+        const hasFilledSet = activeCurrent.some(
+            s => (s.kg && String(s.kg).trim() !== "") || (s.reps && String(s.reps).trim() !== "")
+        );
 
-            if (hasFilledSet) {
-                const snapshotSets = [];
-                activeCurrent.forEach((s, sIdx) => {
-                    const kg = (s.kg || "").toString().trim();
-                    const reps = (s.reps || "").toString().trim();
-                    if (kg !== "" || reps !== "") {
-                        rec.lastSets[sIdx] = { kg, reps };
-                        snapshotSets.push({ kg, reps });
-                    }
-                });
+        if (hasFilledSet) {
+            const newLastSets = Array.from({ length: ex.numSets }, (_, sIdx) => {
+                const s = activeCurrent[sIdx] || {};
+                return {
+                    kg: (s.kg || "").toString().trim(),
+                    reps: (s.reps || "").toString().trim()
+                };
+            });
+            rec.lastSets = newLastSets;
+            const snapshotSets = newLastSets.map(s => ({ kg: s.kg, reps: s.reps }));
 
-                const isPulley = isPulleyVariant(wIdx, origIdx, vIdx);
-                const curRatio = isPulley ? getPulleyRatio(wIdx, origIdx, vIdx) : undefined;
-                if (isPulley) {
-                    rec.lastPulleyRatio = curRatio;
-                }
-
-                rec.lastDate = todayStr;
-                const historyItem = { date: todayStr, sets: snapshotSets };
-                if (isPulley) {
-                    historyItem.pulleyRatio = curRatio;
-                }
-                rec.history.unshift(historyItem);
-                if (rec.history.length > 15) rec.history = rec.history.slice(0, 15);
-                rec.currentSets = Array.from({ length: ex.numSets }, () => ({
-                    kg: "",
-                    reps: "",
-                    done: false
-                }));
-                archivedCount++;
+            const isPulley = isPulleyVariant(wIdx, origIdx, vIdx);
+            const curRatio = isPulley ? getPulleyRatio(wIdx, origIdx, vIdx) : undefined;
+            if (isPulley) {
+                rec.lastPulleyRatio = curRatio;
             }
-        });
+
+            rec.lastDate = todayStr;
+            const historyItem = { date: todayStr, sets: snapshotSets };
+            if (isPulley) {
+                historyItem.pulleyRatio = curRatio;
+            }
+            rec.history.unshift(historyItem);
+            if (rec.history.length > 15) rec.history = rec.history.slice(0, 15);
+            rec.currentSets = Array.from({ length: ex.numSets }, () => ({
+                kg: "",
+                reps: "",
+                done: false
+            }));
+            archivedCount++;
+        }
     });
 
     if (archivedCount === 0) {

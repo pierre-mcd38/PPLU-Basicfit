@@ -43,6 +43,21 @@ jobs:
             grep -q "android.permission.VIBRATE" "$MANIFEST" || sed -i 's|<application|    <uses-permission android:name="android.permission.VIBRATE" />\n    <application|' "$MANIFEST"
           fi
 
+      - name: Configure signing keystore from secrets (if provided)
+        env:
+          PPLU_KEYSTORE_BASE64: ${{ secrets.PPLU_KEYSTORE_BASE64 }}
+          PPLU_STORE_PASSWORD: ${{ secrets.PPLU_STORE_PASSWORD }}
+          PPLU_KEY_ALIAS: ${{ secrets.PPLU_KEY_ALIAS }}
+          PPLU_KEY_PASSWORD: ${{ secrets.PPLU_KEY_PASSWORD }}
+        run: |
+          if [ -n "$PPLU_KEYSTORE_BASE64" ]; then
+            printf '%s' "$PPLU_KEYSTORE_BASE64" | base64 --decode > /tmp/pplu-release.keystore
+            echo "PPLU_KEYSTORE_PATH=/tmp/pplu-release.keystore" >> "$GITHUB_ENV"
+            echo "PPLU_STORE_PASSWORD=$PPLU_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "PPLU_KEY_ALIAS=$PPLU_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "PPLU_KEY_PASSWORD=$PPLU_KEY_PASSWORD" >> "$GITHUB_ENV"
+          fi
+
       - name: Compile Debug APK with Gradle
         run: |
           cd android

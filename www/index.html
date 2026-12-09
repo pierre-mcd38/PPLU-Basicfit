@@ -108,6 +108,23 @@
         </div>
     </div>
 
+    <!-- MODALE DE CONFIRMATION RÉUTILISABLE -->
+    <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+        <div class="modal-sheet">
+            <div class="modal-top">
+                <h3 id="confirmModalTitle" style="font-size:14px; font-weight:900; color:#fff;">Confirmation</h3>
+                <button data-action="close-confirm-modal" style="color:var(--text-muted); font-weight:900; font-size:14px;" aria-label="Fermer">✕</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmModalMessage" style="font-size:12.5px; color:#cbd5e1; line-height:1.45;"></p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+                    <button data-action="close-confirm-modal" class="btn-top-action" style="padding:0 12px;">Annuler</button>
+                    <button id="confirmModalOkBtn" data-action="confirm-modal-ok" class="btn-top-action archive" style="padding:0 14px;">Confirmer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- PILULE CHRONOMÈTRE DE REPOS FLOTTANTE (FIXED BOTTOM, Z-INDEX 39) -->
     <div id="floating-timer-pill">
         <div class="timer-pill-wrap">

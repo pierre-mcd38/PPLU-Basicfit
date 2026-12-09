@@ -87,8 +87,56 @@ function migrateLegacyV5ToV6(data) {
     ]);
 
     data.records = newRec;
+
+    if (data.selectedVariants && typeof data.selectedVariants === "object") {
+        const oldSv = data.selectedVariants;
+        const nextSv = { ...oldSv };
+        const snap01 = oldSv["0_1"];
+        const snap02 = oldSv["0_2"];
+        const snap10 = oldSv["1_0"];
+        const snap30 = oldSv["3_0"];
+        const snap34 = oldSv["3_4"];
+
+        if (snap02 !== undefined) {
+            nextSv["0_1"] = snap02;
+        } else {
+            delete nextSv["0_1"];
+        }
+
+        if (snap01 !== undefined) {
+            const vMap01 = { 0: 1, 1: 0, 2: 2 };
+            nextSv["0_2"] = vMap01[snap01] !== undefined ? vMap01[snap01] : snap01;
+        } else {
+            delete nextSv["0_2"];
+        }
+
+        if (snap10 === 1) nextSv["1_0"] = 2;
+        else if (snap10 === 2) nextSv["1_0"] = 1;
+
+        if (snap30 === 0) nextSv["3_0"] = 2;
+        else if (snap30 === 2) nextSv["3_0"] = 0;
+
+        if (snap34 === 1) nextSv["3_4"] = 2;
+        else if (snap34 === 2) nextSv["3_4"] = 1;
+
+        data.selectedVariants = nextSv;
+    }
+
     data.version = 6;
     return data;
+}
+
+function isValidOrderPermutation(arr, len) {
+    if (!Array.isArray(arr) || arr.length !== len) return false;
+    const seen = new Set();
+    for (let i = 0; i < arr.length; i++) {
+        const v = arr[i];
+        if (!Number.isInteger(v) || v < 0 || v >= len || seen.has(v)) {
+            return false;
+        }
+        seen.add(v);
+    }
+    return seen.size === len;
 }
 
 export function normalizeDB(data) {
@@ -100,18 +148,35 @@ export function normalizeDB(data) {
     if (!data.sessionStartTimes || typeof data.sessionStartTimes !== "object") {
         data.sessionStartTimes = {};
     }
+    Object.keys(data.sessionStartTimes).forEach(k => {
+        const ts = data.sessionStartTimes[k];
+        if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0) {
+            delete data.sessionStartTimes[k];
+        }
+    });
     if (!data.records || typeof data.records !== "object") {
         data.records = {};
     }
     if (!data.exerciseOrder || typeof data.exerciseOrder !== "object") {
         data.exerciseOrder = {};
     }
-    WORKOUTS.forEach((_, wIdx) => {
+    WORKOUTS.forEach((w, wIdx) => {
         const def = getDefaultOrder(wIdx);
         const cur = data.exerciseOrder[wIdx];
-        if (!Array.isArray(cur) || cur.length !== def.length) {
+        if (!isValidOrderPermutation(cur, def.length)) {
             data.exerciseOrder[wIdx] = def;
         }
+        w.exercises.forEach((ex, origIdx) => {
+            const svKey = `${wIdx}_${origIdx}`;
+            if (svKey in data.selectedVariants) {
+                const parsed = Number.parseInt(data.selectedVariants[svKey], 10);
+                if (!Number.isInteger(parsed) || parsed < 0 || parsed >= ex.variants.length) {
+                    data.selectedVariants[svKey] = 0;
+                } else {
+                    data.selectedVariants[svKey] = parsed;
+                }
+            }
+        });
     });
     return data;
 }

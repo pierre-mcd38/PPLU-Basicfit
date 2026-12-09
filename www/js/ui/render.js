@@ -53,6 +53,7 @@ import {
     toggleWarmupDrawer,
     getWarmupPlan,
     getWorkoutSessionStats,
+    getArchivePreview,
     resetSessionTimer,
     restoreHistoryEntry,
     deleteHistoryEntry,
@@ -77,6 +78,7 @@ import {
 
 let activeTab = 0;
 let toastTimeout = null;
+let pendingConfirmCallback = null;
 
 export function getActiveTab() {
     return activeTab;
@@ -98,8 +100,8 @@ export function renderUpdateBanner() {
     slot.innerHTML = `
         <div class="update-banner">
             <div class="update-banner-info">
-                🚀 Nouvelle version <strong>v${st.latestVersion}</strong> prête
-                <span style="color:var(--text-muted); font-weight:700;">(actuelle : v${st.currentVersion})</span>
+                🚀 Nouvelle version <strong>v${escapeHTML(st.latestVersion)}</strong> prête
+                <span style="color:var(--text-muted); font-weight:700;">(actuelle : v${escapeHTML(st.currentVersion)})</span>
             </div>
             <div class="update-banner-actions">
                 <button type="button" data-action="install-app-update" class="btn-update-install" ${st.downloading ? "disabled" : ""}>${btnLabel}</button>
@@ -134,9 +136,42 @@ function iLabel(vIdx) {
     return vIdx === 0 ? "Principal" : `V${vIdx}`;
 }
 
-function escapeAttr(str) {
-    if (!str) return "";
-    return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+function escapeHTML(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function openConfirmModal({ title, message, confirmLabel = "Confirmer", danger = false, onConfirm }) {
+    hapticTap(8);
+    pendingConfirmCallback = typeof onConfirm === "function" ? onConfirm : null;
+    const modal = document.getElementById("confirmModal");
+    const titleEl = document.getElementById("confirmModalTitle");
+    const msgEl = document.getElementById("confirmModalMessage");
+    const okBtn = document.getElementById("confirmModalOkBtn");
+    if (titleEl) titleEl.textContent = title || "Confirmation";
+    if (msgEl) msgEl.textContent = message || "";
+    if (okBtn) {
+        okBtn.textContent = confirmLabel;
+        if (danger) {
+            okBtn.className = "btn-top-action";
+            okBtn.style.cssText = "padding:0 14px; background-color:var(--danger); border-color:var(--danger); color:#ffffff; font-weight:900;";
+        } else {
+            okBtn.className = "btn-top-action archive";
+            okBtn.style.cssText = "padding:0 14px;";
+        }
+    }
+    if (modal) modal.classList.remove("hidden");
+}
+
+function closeConfirmModal() {
+    pendingConfirmCallback = null;
+    const modal = document.getElementById("confirmModal");
+    if (modal) modal.classList.add("hidden");
 }
 
 async function refreshSystemNotifStatusUI() {
@@ -379,7 +414,7 @@ function createZipBlob(files) {
         cv.setUint16(8, 0x0800, true);
         cv.setUint16(10, 0, true);
         cv.setUint16(12, 0, true);
-        cv.setUint16(14, crc, true);
+        cv.setUint16(14, 0, true);
         cv.setUint32(16, crc, true);
         cv.setUint32(20, size, true);
         cv.setUint32(24, size, true);
@@ -526,7 +561,7 @@ export function render() {
                         <span style="font-size:10px; font-weight:800; padding:2px 8px; border-radius:99px; background:rgba(16,185,129,0.15); color:#34d399;">LocalStorage + IDB + Documents</span>
                     </div>
                     <p style="font-size:11.5px; color:var(--text-muted);">
-                        Vos performances sont doublement sauvegardées hors-ligne en temps réel dans l'app, avec une copie automatique dans <code style="color:#7dd3fc;">${getAutoBackupPath()}</code> (survit même à une désinstallation).
+                        Vos performances sont doublement sauvegardées hors-ligne en temps réel dans l'app, avec une copie automatique dans <code style="color:#7dd3fc;">${escapeHTML(getAutoBackupPath())}</code> (survit même à une désinstallation).
                     </p>
 
                     <div class="sys-block">
@@ -575,14 +610,14 @@ export function render() {
                             const statusMsg = up.downloading
                                 ? `⏳ Téléchargement en cours : ${up.progress}%`
                                 : up.available
-                                    ? `🚀 Nouvelle version v${up.latestVersion} disponible !`
+                                    ? `🚀 Nouvelle version v${escapeHTML(up.latestVersion)} disponible !`
                                     : up.checked && !up.webOnly && !up.error
                                         ? "✅ Vous avez la dernière version"
                                         : "Vérifie les nouvelles versions publiées sur GitHub Releases.";
                             return `
                                 <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;">
                                     <div style="font-size:12px; font-weight:800; color:#fdba74;">🚀 Mises à jour de l'application</div>
-                                    <span style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:99px; background:var(--surface2); color:#e5e7eb; border:1px solid var(--border);">${verTxt}</span>
+                                    <span style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:99px; background:var(--surface2); color:#e5e7eb; border:1px solid var(--border);">${escapeHTML(verTxt)}</span>
                                 </div>
                                 <p style="font-size:11px; color:${up.available ? "#34d399" : "var(--text-muted)"}; margin-bottom:8px; font-weight:${up.available ? "800" : "400"};">${statusMsg}</p>
                                 <div style="display:grid; grid-template-columns:${up.available ? "1fr 1fr" : "1fr"}; gap:6px;">
@@ -591,7 +626,7 @@ export function render() {
                                     </button>
                                     ${up.available ? `
                                         <button data-action="install-app-update" class="btn-block emerald" ${up.downloading ? "disabled" : ""}>
-                                            ${up.downloading ? `⏳ ${up.progress}%` : `⬇️ Installer v${up.latestVersion}`}
+                                            ${up.downloading ? `⏳ ${up.progress}%` : `⬇️ Installer v${escapeHTML(up.latestVersion)}`}
                                         </button>
                                     ` : ""}
                                 </div>
@@ -727,8 +762,8 @@ export function render() {
                         <div class="card-top">
                             <div class="ex-identity">
                                 <span class="ex-badge-num">${posIdx + 1}</span>
-                                <h2 class="ex-title">${curVar.name}</h2>
-                                <span class="ex-muscle-pill">${ex.muscle}</span>
+                                <h2 class="ex-title">${escapeHTML(curVar.name)}</h2>
+                                <span class="ex-muscle-pill">${escapeHTML(ex.muscle)}</span>
                             </div>
 
                             <div class="card-actions-right">
@@ -775,7 +810,7 @@ export function render() {
 
                         <!-- ENCADRÉ BLEU : PRISE EXACTE -->
                         <div class="grip-callout">
-                            ✋ Prise : <strong>${curVar.grip}</strong>
+                            ✋ Prise : <strong>${escapeHTML(curVar.grip)}</strong>
                         </div>
 
                         ${
@@ -814,9 +849,9 @@ export function render() {
                                 <div class="perf-ref">
                                     ${
                                         lastSummary
-                                            ? `🎯 <span style="color:var(--text-muted);">Dernière (${rec.lastDate || "Arch."}${isPulley ? ` • <span class="pulley-tag">${lastRatio}:1</span>` : ""}) :</span> <span class="perf-ref-mono">${lastSummary}</span>${
+                                            ? `🎯 <span style="color:var(--text-muted);">Dernière (${escapeHTML(rec.lastDate || "Arch.")}${isPulley ? ` • <span class="pulley-tag">${lastRatio}:1</span>` : ""}) :</span> <span class="perf-ref-mono">${escapeHTML(lastSummary)}</span>${
                                                 isConverted
-                                                    ? ` <span style="color:#34d399; font-weight:800;">🔄 Équiv. ${curRatio}:1 : ${convertedSummary}</span>`
+                                                    ? ` <span style="color:#34d399; font-weight:800;">🔄 Équiv. ${curRatio}:1 : ${escapeHTML(convertedSummary)}</span>`
                                                     : ""
                                             }`
                                             : `🎯 <span style="color:var(--text-dim);">Aucune séance archivée (${iLabel(vIdx)})</span>`
@@ -865,7 +900,7 @@ export function render() {
                                         <div class="set-box ${isDone ? "done" : ""}">
                                             <div class="set-box-top">
                                                 <span>S${sIdx + 1}</span>
-                                                ${dispLastKg || lastSet.reps ? `<span class="set-last-hint">${setConverted ? "≈" : ""}${dispLastKg || 0}×${lastSet.reps || 0}</span>` : ""}
+                                                ${dispLastKg || lastSet.reps ? `<span class="set-last-hint">${setConverted ? "≈" : ""}${escapeHTML(dispLastKg || 0)}×${escapeHTML(lastSet.reps || 0)}</span>` : ""}
                                                 <button
                                                     type="button"
                                                     data-action="toggle-set-done"
@@ -874,7 +909,7 @@ export function render() {
                                                     data-vidx="${vIdx}"
                                                     data-sidx="${sIdx}"
                                                     class="btn-set-check ${isDone ? "done" : ""}"
-                                                    title="Valider la série S${sIdx + 1} et lancer le repos (${ex.rest})"
+                                                    title="Valider la série S${sIdx + 1} et lancer le repos (${escapeHTML(ex.rest)})"
                                                 >✓</button>
                                             </div>
                                             <div class="set-pair">
@@ -883,8 +918,8 @@ export function render() {
                                                         id="inp-kg-${activeTab}-${origIdx}-${sIdx}"
                                                         type="text"
                                                         inputmode="decimal"
-                                                        value="${escapeAttr(curSet.kg)}"
-                                                        placeholder="${escapeAttr(kgPh)}"
+                                                        value="${escapeHTML(curSet.kg)}"
+                                                        placeholder="${escapeHTML(kgPh)}"
                                                         data-input="set-metric"
                                                         data-widx="${activeTab}"
                                                         data-orig="${origIdx}"
@@ -900,8 +935,8 @@ export function render() {
                                                         id="inp-reps-${activeTab}-${origIdx}-${sIdx}"
                                                         type="text"
                                                         inputmode="decimal"
-                                                        value="${escapeAttr(curSet.reps)}"
-                                                        placeholder="${escapeAttr(repsPh)}"
+                                                        value="${escapeHTML(curSet.reps)}"
+                                                        placeholder="${escapeHTML(repsPh)}"
                                                         data-input="set-metric"
                                                         data-widx="${activeTab}"
                                                         data-orig="${origIdx}"
@@ -924,7 +959,7 @@ export function render() {
                                 <span class="note-bar-lbl">📝 Réglages machine / Note :</span>
                                 <input
                                     type="text"
-                                    value="${escapeAttr(rec.note)}"
+                                    value="${escapeHTML(rec.note)}"
                                     placeholder="Siège cran 4, poulie hauteur 3..."
                                     data-input="exercise-note"
                                     data-widx="${activeTab}"
@@ -939,14 +974,14 @@ export function render() {
                                 isHistoryOpen && rec.history.length > 0
                                     ? `
                                 <div class="history-list">
-                                    <div style="font-weight:800; color:#7dd3fc;">📜 Historique (${curVar.name}) :</div>
+                                    <div style="font-weight:800; color:#7dd3fc;">📜 Historique (${escapeHTML(curVar.name)}) :</div>
                                     ${rec.history
                                         .map(
                                             (h, hIdx) => `
                                         <div class="history-row">
                                             <div>
-                                                <strong style="color:var(--amber); font-family:var(--font-mono);">${h.date}</strong>${isPulley ? ` <span class="pulley-tag">${h.pulleyRatio === 2 ? "2:1" : "1:1"}</span>` : ""} :
-                                                <span style="color:#e2e8f0; font-family:var(--font-mono);">${formatSetsSummary(h.sets)}</span>
+                                                <strong style="color:var(--amber); font-family:var(--font-mono);">${escapeHTML(h.date)}</strong>${isPulley ? ` <span class="pulley-tag">${h.pulleyRatio === 2 ? "2:1" : "1:1"}</span>` : ""} :
+                                                <span style="color:#e2e8f0; font-family:var(--font-mono);">${escapeHTML(formatSetsSummary(h.sets))}</span>
                                             </div>
                                             <div style="display:flex; gap:4px;">
                                                 <button data-action="restore-history" data-widx="${activeTab}" data-orig="${origIdx}" data-vidx="${vIdx}" data-hidx="${hIdx}" class="chip-btn amber">Copier</button>
@@ -964,15 +999,15 @@ export function render() {
 
                         <!-- BANDEAU MODE SCREEN (1 SEUL ÉCRAN) -->
                         <div class="show-on-screen screen-perf-banner">
-                            <div id="sc-summary-${activeTab}-${origIdx}">${screenPerfStr}</div>
+                            <div id="sc-summary-${activeTab}-${origIdx}">${escapeHTML(screenPerfStr)}</div>
                             <div id="sc-note-${activeTab}-${origIdx}" style="color:#7dd3fc; font-size:10.5px; display:${rec.note && rec.note.trim() ? "block" : "none"};">
-                                ${rec.note && rec.note.trim() ? `📝 Réglage : ${rec.note.trim()}` : ""}
+                                ${rec.note && rec.note.trim() ? `📝 Réglage : ${escapeHTML(rec.note.trim())}` : ""}
                             </div>
                         </div>
 
                         <!-- CONSIGNE BIOMÉCANIQUE -->
                         <div class="hide-on-screen bio-callout">
-                            ${ex.bio}
+                            ${escapeHTML(curVar.bio || ex.bio)}
                         </div>
                     </article>
                     `;
@@ -1001,6 +1036,10 @@ export function bindDOMEvents() {
         }
         if (e.target && e.target.id === "pasteModal") {
             closePasteModal();
+            return;
+        }
+        if (e.target && e.target.id === "confirmModal") {
+            closeConfirmModal();
             return;
         }
 
@@ -1057,6 +1096,15 @@ export function bindDOMEvents() {
             case "confirm-paste-restore":
                 confirmPasteRestore();
                 break;
+            case "close-confirm-modal":
+                closeConfirmModal();
+                break;
+            case "confirm-modal-ok": {
+                const cb = pendingConfirmCallback;
+                closeConfirmModal();
+                if (typeof cb === "function") cb();
+                break;
+            }
             case "download-config":
                 downloadConfigFile(btn.dataset.file);
                 break;
@@ -1090,9 +1138,23 @@ export function bindDOMEvents() {
             case "reset-order":
                 resetWorkoutOrder(Number(btn.dataset.widx), render, showToast);
                 break;
-            case "archive-session":
-                archiveWorkoutSession(Number(btn.dataset.widx), render, showToast);
+            case "archive-session": {
+                const wIdx = Number(btn.dataset.widx);
+                const preview = getArchivePreview(wIdx);
+                if (preview.filledExercises === 0) {
+                    archiveWorkoutSession(wIdx, render, showToast);
+                    break;
+                }
+                const wTitle = WORKOUTS[wIdx]?.shortTab || "séance";
+                openConfirmModal({
+                    title: `✅ Archiver la séance ${wTitle} ?`,
+                    message: `${preview.filledExercises} exercice(s) saisi(s) (${preview.doneSets} / ${preview.totalSets} séries validées). Les champs du jour seront enregistrés dans l'historique puis réinitialisés.`,
+                    confirmLabel: "Archiver la séance",
+                    danger: false,
+                    onConfirm: () => archiveWorkoutSession(wIdx, render, showToast)
+                });
                 break;
+            }
             case "toggle-set-done":
                 toggleSetDone(
                     Number(btn.dataset.widx),
@@ -1112,15 +1174,20 @@ export function bindDOMEvents() {
                     showToast
                 );
                 break;
-            case "clear-sets":
-                clearCurrentExerciseSets(
-                    Number(btn.dataset.widx),
-                    Number(btn.dataset.orig),
-                    Number(btn.dataset.vidx),
-                    render,
-                    showToast
-                );
+            case "clear-sets": {
+                const wIdx = Number(btn.dataset.widx);
+                const origIdx = Number(btn.dataset.orig);
+                const vIdx = Number(btn.dataset.vidx);
+                const varName = WORKOUTS[wIdx]?.exercises?.[origIdx]?.variants?.[vIdx]?.name || "cet exercice";
+                openConfirmModal({
+                    title: "🗑️ Vider la saisie du jour ?",
+                    message: `Effacer les charges et répétitions saisies aujourd'hui pour « ${varName} » ?`,
+                    confirmLabel: "Vider",
+                    danger: true,
+                    onConfirm: () => clearCurrentExerciseSets(wIdx, origIdx, vIdx, render, showToast)
+                });
                 break;
+            }
             case "toggle-history":
                 toggleHistoryDrawer(
                     Number(btn.dataset.widx),
@@ -1150,16 +1217,24 @@ export function bindDOMEvents() {
                     showToast
                 );
                 break;
-            case "delete-history":
-                deleteHistoryEntry(
-                    Number(btn.dataset.widx),
-                    Number(btn.dataset.orig),
-                    Number(btn.dataset.vidx),
-                    Number(btn.dataset.hidx),
-                    render,
-                    showToast
-                );
+            case "delete-history": {
+                const wIdx = Number(btn.dataset.widx);
+                const origIdx = Number(btn.dataset.orig);
+                const vIdx = Number(btn.dataset.vidx);
+                const hIdx = Number(btn.dataset.hidx);
+                const rec = getRecord(wIdx, origIdx, vIdx);
+                const entryDate = rec?.history?.[hIdx]?.date;
+                openConfirmModal({
+                    title: "🗑️ Supprimer cette entrée ?",
+                    message: entryDate
+                        ? `Supprimer définitivement la séance archivée du ${entryDate} ?`
+                        : "Supprimer définitivement cette séance archivée ?",
+                    confirmLabel: "Supprimer",
+                    danger: true,
+                    onConfirm: () => deleteHistoryEntry(wIdx, origIdx, vIdx, hIdx, render, showToast)
+                });
                 break;
+            }
             case "start-timer":
                 startRestTimer(Number(btn.dataset.secs));
                 break;

@@ -52,6 +52,7 @@ public class RestTimerPlugin extends Plugin {
         Intent intent = new Intent(ctx, RestTimerService.class);
         intent.setAction(RestTimerService.ACTION_START);
         intent.putExtra(RestTimerService.EXTRA_DURATION_SEC, durationSec);
+        intent.putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true);
         ContextCompat.startForegroundService(ctx, intent);
 
         JSObject res = RestTimerService.getCurrentState().toJSObject();
@@ -90,6 +91,7 @@ public class RestTimerPlugin extends Plugin {
                 Intent intent = new Intent(getContext(), RestTimerService.class);
                 intent.setAction(RestTimerService.ACTION_ADJUST);
                 intent.putExtra(RestTimerService.EXTRA_DELTA_SEC, deltaSec);
+                intent.putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true);
                 ContextCompat.startForegroundService(getContext(), intent);
             }
         } else {
