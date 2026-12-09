@@ -32,6 +32,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -160,20 +161,21 @@ fun StoryPreviewBottomSheet(
             ) {
                 Button(
                     onClick = {
-                        if (isSharing) return@Button
-                        isSharing = true
-                        scope.launch {
-                            try {
-                                val intent = withContext(Dispatchers.IO) {
-                                    StoryCardRenderer.buildSingleWorkoutShareIntent(
-                                        context,
-                                        snapshot,
-                                        selectedWorkoutIdx
-                                    )
+                        if (!isSharing) {
+                            isSharing = true
+                            scope.launch {
+                                try {
+                                    val intent = withContext(Dispatchers.IO) {
+                                        StoryCardRenderer.buildSingleWorkoutShareIntent(
+                                            context,
+                                            snapshot,
+                                            selectedWorkoutIdx
+                                        )
+                                    }
+                                    if (intent != null) context.startActivity(intent)
+                                } finally {
+                                    isSharing = false
                                 }
-                                if (intent != null) context.startActivity(intent)
-                            } finally {
-                                isSharing = false
                             }
                         }
                     },
@@ -196,16 +198,17 @@ fun StoryPreviewBottomSheet(
 
                 OutlinedButton(
                     onClick = {
-                        if (isSharing) return@Button
-                        isSharing = true
-                        scope.launch {
-                            try {
-                                val intent = withContext(Dispatchers.IO) {
-                                    StoryCardRenderer.buildAllWorkoutStoriesShareIntent(context, snapshot)
+                        if (!isSharing) {
+                            isSharing = true
+                            scope.launch {
+                                try {
+                                    val intent = withContext(Dispatchers.IO) {
+                                        StoryCardRenderer.buildAllWorkoutStoriesShareIntent(context, snapshot)
+                                    }
+                                    context.startActivity(intent)
+                                } finally {
+                                    isSharing = false
                                 }
-                                context.startActivity(intent)
-                            } finally {
-                                isSharing = false
                             }
                         }
                     },
