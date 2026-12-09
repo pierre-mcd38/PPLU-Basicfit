@@ -1,0 +1,376 @@
+package com.basicfit.pplu.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.basicfit.pplu.domain.logic.PulleyCalculator
+import com.basicfit.pplu.domain.logic.SetValidationEngine
+import com.basicfit.pplu.domain.model.ExerciseRecord
+import com.basicfit.pplu.domain.model.ExerciseVariant
+import com.basicfit.pplu.domain.model.HistoryPoint
+import com.basicfit.pplu.ui.theme.ObsidianColors
+import com.basicfit.pplu.ui.theme.TabularNumericStyle
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HistoryBottomSheet(
+    variant: ExerciseVariant,
+    record: ExerciseRecord,
+    onRestoreEntry: (Int) -> Unit,
+    onDeleteEntry: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isPulley = remember(variant) { PulleyCalculator.isPulleyVariant(variant) }
+    val (prSummary, points) = remember(variant, record) {
+        SetValidationEngine.computePrAndHistoryPoints(variant, record)
+    }
+
+    var pendingDeleteIdx by remember { mutableStateOf<Int?>(null) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = ObsidianColors.Surface,
+        contentColor = ObsidianColors.TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.History,
+                    contentDescription = null,
+                    tint = ObsidianColors.Info
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Historique (${record.history.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ObsidianColors.TextPrimary
+                    )
+                    Text(
+                        text = variant.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ObsidianColors.TextSecondary
+                    )
+                }
+            }
+
+            // Record personnel + courbe d'évolution
+            if (prSummary.bestWeightKg > 0.0) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = ObsidianColors.SurfaceVariant,
+                    border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.EmojiEvents,
+                                    contentDescription = null,
+                                    tint = ObsidianColors.SuccessLight,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Record max : ${PulleyCalculator.formatWeight(prSummary.bestWeightKg)} kg",
+                                    style = TabularNumericStyle.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ObsidianColors.SuccessLight
+                                    )
+                                )
+                            }
+                            Text(
+                                text = "1RM est. ~${prSummary.bestEstimated1Rm.roundToInt()} kg",
+                                style = TabularNumericStyle.copy(
+                                    fontSize = 12.sp,
+                                    color = ObsidianColors.TextSecondary
+                                )
+                            )
+                        }
+
+                        if (points.size >= 2) {
+                            EvolutionSparkline(points = points)
+                        }
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                itemsIndexed(record.history) { hIdx, entry ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = entry.date,
+                                        style = TabularNumericStyle.copy(
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ObsidianColors.WarningLight
+                                        )
+                                    )
+                                    if (isPulley) {
+                                        val r = PulleyCalculator.normalizeRatio(entry.pulleyRatio)
+                                        Text(
+                                            text = "$r:1",
+                                            style = TabularNumericStyle.copy(
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = ObsidianColors.InfoLight
+                                            )
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = PulleyCalculator.formatSetsSummary(entry.sets),
+                                    style = TabularNumericStyle.copy(
+                                        fontSize = 12.5.sp,
+                                        color = ObsidianColors.TextPrimary
+                                    )
+                                )
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = ObsidianColors.PrimaryContainer,
+                                    modifier = Modifier.clickable {
+                                        onRestoreEntry(hIdx)
+                                        onDismiss()
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ContentCopy,
+                                            contentDescription = "Copier",
+                                            tint = ObsidianColors.PrimaryLight,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "Copier",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ObsidianColors.PrimaryLight
+                                        )
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = { pendingDeleteIdx = hIdx },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Supprimer",
+                                        tint = ObsidianColors.Danger,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+    }
+
+    val deleteTarget = pendingDeleteIdx
+    if (deleteTarget != null) {
+        val dateLabel = record.history.getOrNull(deleteTarget)?.date
+        AlertDialog(
+            onDismissRequest = { pendingDeleteIdx = null },
+            containerColor = ObsidianColors.Surface,
+            title = { Text("Supprimer cette entrée ?") },
+            text = {
+                Text(
+                    if (dateLabel != null) "Supprimer définitivement la séance archivée du $dateLabel ?"
+                    else "Supprimer définitivement cette séance archivée ?"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteEntry(deleteTarget)
+                        pendingDeleteIdx = null
+                    }
+                ) {
+                    Text("Supprimer", color = ObsidianColors.Danger, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteIdx = null }) {
+                    Text("Annuler", color = ObsidianColors.TextSecondary)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun EvolutionSparkline(points: List<HistoryPoint>) {
+    val lineColor = ObsidianColors.PrimaryLight
+    val fillTop = ObsidianColors.Primary.copy(alpha = 0.28f)
+    val dotColor = ObsidianColors.Success
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(68.dp)
+        ) {
+            if (points.size < 2) return@Canvas
+            val minW = points.minOf { it.maxKgNormalized }
+            val maxW = points.maxOf { it.maxKgNormalized }
+            val range = (maxW - minW).coerceAtLeast(1.0)
+            val padX = 10.dp.toPx()
+            val padY = 10.dp.toPx()
+            val usableW = (size.width - padX * 2).coerceAtLeast(1f)
+            val usableH = (size.height - padY * 2).coerceAtLeast(1f)
+
+            val coords = points.mapIndexed { idx, p ->
+                val x = padX + (idx.toFloat() / (points.size - 1).toFloat()) * usableW
+                val normY = ((p.maxKgNormalized - minW) / range).toFloat()
+                val y = size.height - padY - normY * usableH
+                Offset(x, y)
+            }
+
+            val linePath = Path().apply {
+                moveTo(coords.first().x, coords.first().y)
+                for (i in 1 until coords.size) {
+                    lineTo(coords[i].x, coords[i].y)
+                }
+            }
+
+            val fillPath = Path().apply {
+                addPath(linePath)
+                lineTo(coords.last().x, size.height)
+                lineTo(coords.first().x, size.height)
+                close()
+            }
+
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(listOf(fillTop, Color.Transparent))
+            )
+            drawPath(
+                path = linePath,
+                color = lineColor,
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            coords.forEachIndexed { idx, offset ->
+                drawCircle(
+                    color = if (idx == coords.lastIndex) dotColor else lineColor,
+                    radius = if (idx == coords.lastIndex) 4.5.dp.toPx() else 3.dp.toPx(),
+                    center = offset
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "${points.first().dateLabel} • ${PulleyCalculator.formatWeight(points.first().maxKgNormalized)} kg",
+                style = TabularNumericStyle.copy(fontSize = 11.sp, color = ObsidianColors.TextMuted)
+            )
+            Text(
+                text = "${points.last().dateLabel} • ${PulleyCalculator.formatWeight(points.last().maxKgNormalized)} kg",
+                style = TabularNumericStyle.copy(fontSize = 11.sp, color = ObsidianColors.SuccessLight, fontWeight = FontWeight.Bold)
+            )
+        }
+    }
+}

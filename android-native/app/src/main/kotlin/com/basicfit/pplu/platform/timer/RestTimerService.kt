@@ -1,0 +1,724 @@
+package com.basicfit.pplu.platform.timer
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
+import com.basicfit.pplu.MainActivity
+import com.basicfit.pplu.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+
+data class RestTimerState(
+    val isRunning: Boolean = false,
+    val isPaused: Boolean = false,
+    val remainingSec: Int = 0,
+    val totalSec: Int = 0,
+    val endTimeMs: Long = 0L,
+    val finishedEventId: Long = 0L
+)
+
+class RestTimerService : Service() {
+
+    private var isForeground = false
+
+    override fun onCreate() {
+        super.onCreate()
+        synchronized(LOCK) {
+            sInstance = this
+        }
+        ensureChannels(this)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureChannels(this)
+        val startedAsForeground = intent?.getBooleanExtra(EXTRA_STARTED_AS_FOREGROUND, false) == true
+        val action = intent?.action ?: ACTION_STOP
+
+        when (action) {
+            ACTION_START -> {
+                val rawDuration = intent?.getIntExtra(EXTRA_DURATION_SEC, 120) ?: 120
+                val duration = if (rawDuration <= 0) 120 else rawDuration
+                startTimer(duration)
+            }
+            ACTION_PAUSE -> {
+                pauseTimer()
+                if (startedAsForeground && !isForeground) stopTimer(true)
+            }
+            ACTION_RESUME -> {
+                resumeTimer()
+                if (startedAsForeground && !isForeground) stopTimer(true)
+            }
+            ACTION_TOGGLE_PAUSE -> {
+                val running: Boolean
+                val paused: Boolean
+                synchronized(LOCK) {
+                    running = sIsRunning
+                    paused = sIsPaused
+                }
+                when {
+                    running -> pauseTimer()
+                    paused -> resumeTimer()
+                    startedAsForeground && !isForeground -> stopTimer(true)
+                }
+            }
+            ACTION_ADJUST -> {
+                val delta = intent?.getIntExtra(EXTRA_DELTA_SEC, 15) ?: 15
+                adjustTimer(delta, startedAsForeground)
+            }
+            ACTION_STOP -> stopTimer(startedAsForeground)
+            else -> stopTimer(startedAsForeground)
+        }
+
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        synchronized(LOCK) {
+            if (sInstance === this) {
+                sInstance = null
+            }
+        }
+        isForeground = false
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun startTimer(durationSec: Int) {
+        val snapshot: RestTimerState
+        val token: Long
+        val endMs: Long
+
+        synchronized(LOCK) {
+            cancelScheduledFinishLocked(this)
+            sSessionToken++
+            token = sSessionToken
+            sTotalSec = durationSec
+            sRemainingSec = durationSec
+            sEndTimeMs = System.currentTimeMillis() + durationSec * 1000L
+            endMs = sEndTimeMs
+            sIsRunning = true
+            sIsPaused = false
+            snapshot = RestTimerState(
+                isRunning = true,
+                isPaused = false,
+                remainingSec = durationSec,
+                totalSec = durationSec,
+                endTimeMs = endMs,
+                finishedEventId = sFinishedEventId
+            )
+        }
+
+        cancelDoneNotification(this)
+        promoteToForeground(buildOngoingNotification(this, paused = false, remSec = durationSec, totalSec = durationSec))
+        scheduleFinish(this, endMs, token)
+        scheduleUiTick(this, token)
+        emitState(snapshot)
+    }
+
+    private fun pauseTimer() {
+        val snapshot: RestTimerState?
+        synchronized(LOCK) {
+            if (!sIsRunning) return
+            val diff = sEndTimeMs - System.currentTimeMillis()
+            val rem = max(1, ceil(diff / 1000.0).toInt())
+            cancelScheduledFinishLocked(this)
+            sSessionToken++
+            sRemainingSec = rem
+            sEndTimeMs = 0L
+            sIsRunning = false
+            sIsPaused = true
+            snapshot = RestTimerState(
+                isRunning = false,
+                isPaused = true,
+                remainingSec = rem,
+                totalSec = sTotalSec,
+                endTimeMs = 0L,
+                finishedEventId = sFinishedEventId
+            )
+        }
+
+        if (snapshot != null) {
+            updateOrPromoteNotification(
+                buildOngoingNotification(this, paused = true, remSec = snapshot.remainingSec, totalSec = snapshot.totalSec)
+            )
+            emitState(snapshot)
+        }
+    }
+
+    private fun resumeTimer() {
+        val snapshot: RestTimerState?
+        val token: Long
+        val endMs: Long
+
+        synchronized(LOCK) {
+            if (!sIsPaused || sRemainingSec <= 0) return
+            sSessionToken++
+            token = sSessionToken
+            sEndTimeMs = System.currentTimeMillis() + sRemainingSec * 1000L
+            endMs = sEndTimeMs
+            sIsRunning = true
+            sIsPaused = false
+            snapshot = RestTimerState(
+                isRunning = true,
+                isPaused = false,
+                remainingSec = sRemainingSec,
+                totalSec = sTotalSec,
+                endTimeMs = endMs,
+                finishedEventId = sFinishedEventId
+            )
+        }
+
+        if (snapshot != null) {
+            updateOrPromoteNotification(
+                buildOngoingNotification(this, paused = false, remSec = snapshot.remainingSec, totalSec = snapshot.totalSec)
+            )
+            scheduleFinish(this, endMs, token)
+            scheduleUiTick(this, token)
+            emitState(snapshot)
+        }
+    }
+
+    private fun adjustTimer(deltaSec: Int, startedAsForeground: Boolean) {
+        val snapshot: RestTimerState
+        var shouldCancelNow = false
+        var token = 0L
+        var endMs = 0L
+
+        synchronized(LOCK) {
+            if (!sIsRunning && !sIsPaused) {
+                if (deltaSec > 0) {
+                    sTotalSec = deltaSec
+                    sRemainingSec = deltaSec
+                    sEndTimeMs = System.currentTimeMillis() + deltaSec * 1000L
+                    sIsRunning = true
+                    sIsPaused = false
+                    sSessionToken++
+                    token = sSessionToken
+                    endMs = sEndTimeMs
+                    snapshot = RestTimerState(
+                        isRunning = true,
+                        isPaused = false,
+                        remainingSec = deltaSec,
+                        totalSec = deltaSec,
+                        endTimeMs = endMs,
+                        finishedEventId = sFinishedEventId
+                    )
+                } else {
+                    if (startedAsForeground) {
+                        shouldCancelNow = true
+                        snapshot = RestTimerState(finishedEventId = sFinishedEventId)
+                    } else {
+                        return
+                    }
+                }
+            } else {
+                var rem = if (sIsRunning) {
+                    val diff = sEndTimeMs - System.currentTimeMillis()
+                    max(0, ceil(diff / 1000.0).toInt())
+                } else {
+                    sRemainingSec
+                }
+                rem = max(0, rem + deltaSec)
+                sRemainingSec = rem
+                if (rem > sTotalSec) sTotalSec = rem
+
+                if (rem <= 0) {
+                    shouldCancelNow = true
+                    snapshot = RestTimerState(finishedEventId = sFinishedEventId)
+                } else if (sIsRunning) {
+                    cancelScheduledFinishLocked(this)
+                    sSessionToken++
+                    token = sSessionToken
+                    sEndTimeMs = System.currentTimeMillis() + rem * 1000L
+                    endMs = sEndTimeMs
+                    snapshot = RestTimerState(
+                        isRunning = true,
+                        isPaused = false,
+                        remainingSec = rem,
+                        totalSec = sTotalSec,
+                        endTimeMs = endMs,
+                        finishedEventId = sFinishedEventId
+                    )
+                } else {
+                    snapshot = RestTimerState(
+                        isRunning = false,
+                        isPaused = true,
+                        remainingSec = rem,
+                        totalSec = sTotalSec,
+                        endTimeMs = 0L,
+                        finishedEventId = sFinishedEventId
+                    )
+                }
+            }
+        }
+
+        if (shouldCancelNow) {
+            stopTimer(startedAsForeground)
+            return
+        }
+
+        if (snapshot.isRunning) {
+            cancelDoneNotification(this)
+            updateOrPromoteNotification(
+                buildOngoingNotification(this, paused = false, remSec = snapshot.remainingSec, totalSec = snapshot.totalSec)
+            )
+            scheduleFinish(this, endMs, token)
+            scheduleUiTick(this, token)
+        } else {
+            updateOrPromoteNotification(
+                buildOngoingNotification(this, paused = true, remSec = snapshot.remainingSec, totalSec = snapshot.totalSec)
+            )
+        }
+        emitState(snapshot)
+    }
+
+    private fun stopTimer(startedAsForeground: Boolean) {
+        if (startedAsForeground && !isForeground) {
+            promoteToForeground(buildOngoingNotification(this, paused = false, remSec = 0, totalSec = 1))
+        }
+        val snapshot: RestTimerState
+        synchronized(LOCK) {
+            cancelScheduledFinishLocked(this)
+            sSessionToken++
+            sIsRunning = false
+            sIsPaused = false
+            sRemainingSec = 0
+            sTotalSec = 0
+            sEndTimeMs = 0L
+            snapshot = RestTimerState(finishedEventId = sFinishedEventId)
+        }
+
+        if (isForeground) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            isForeground = false
+        }
+        NotificationManagerCompat.from(this).cancel(ONGOING_NOTIF_ID)
+        emitState(snapshot)
+        stopSelf()
+    }
+
+    private fun promoteToForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceCompat.startForeground(
+                this,
+                ONGOING_NOTIF_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            ServiceCompat.startForeground(this, ONGOING_NOTIF_ID, notification, 0)
+        }
+        isForeground = true
+    }
+
+    private fun updateOrPromoteNotification(notification: Notification) {
+        if (!isForeground) {
+            promoteToForeground(notification)
+        } else {
+            try {
+                NotificationManagerCompat.from(this).notify(ONGOING_NOTIF_ID, notification)
+            } catch (_: SecurityException) {
+            }
+        }
+    }
+
+    class AlarmReceiver : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            val token = intent?.getLongExtra(EXTRA_SESSION_TOKEN, -1L) ?: -1L
+            if (token > 0L) {
+                handleTimerFinished(context.applicationContext, token)
+            }
+        }
+    }
+
+    companion object {
+        const val CHANNEL_LIVE = "pplu_rest_timer_live"
+        const val CHANNEL_DONE = "pplu_rest_timer_done"
+
+        const val ONGOING_NOTIF_ID = 4201
+        const val DONE_NOTIF_ID = 4202
+
+        const val ACTION_START = "com.basicfit.pplu.kt.timer.START"
+        const val ACTION_PAUSE = "com.basicfit.pplu.kt.timer.PAUSE"
+        const val ACTION_RESUME = "com.basicfit.pplu.kt.timer.RESUME"
+        const val ACTION_TOGGLE_PAUSE = "com.basicfit.pplu.kt.timer.TOGGLE_PAUSE"
+        const val ACTION_ADJUST = "com.basicfit.pplu.kt.timer.ADJUST"
+        const val ACTION_STOP = "com.basicfit.pplu.kt.timer.STOP"
+        const val ACTION_FINISH = "com.basicfit.pplu.kt.timer.FINISH"
+
+        const val EXTRA_DURATION_SEC = "durationSec"
+        const val EXTRA_DELTA_SEC = "deltaSec"
+        const val EXTRA_SESSION_TOKEN = "sessionToken"
+        const val EXTRA_STARTED_AS_FOREGROUND = "startedAsForeground"
+
+        private const val REQ_OPEN_APP = 100
+        private const val REQ_ACTION_PAUSE = 101
+        private const val REQ_ACTION_STOP = 103
+        private const val REQ_ALARM = 104
+
+        private val LOCK = Any()
+        private val MAIN_HANDLER = Handler(Looper.getMainLooper())
+
+        private var sIsRunning = false
+        private var sIsPaused = false
+        private var sRemainingSec = 0
+        private var sTotalSec = 0
+        private var sEndTimeMs = 0L
+        private var sSessionToken = 0L
+        private var sFinishedEventId = 0L
+        private var sInstance: RestTimerService? = null
+        private var sFinishRunnable: Runnable? = null
+        private var sTickRunnable: Runnable? = null
+
+        private val _state = MutableStateFlow(RestTimerState())
+        val state: StateFlow<RestTimerState> = _state.asStateFlow()
+
+        fun refreshSnapshotFromClock() {
+            synchronized(LOCK) {
+                if (sIsRunning && sEndTimeMs > 0L) {
+                    val diff = sEndTimeMs - System.currentTimeMillis()
+                    val rem = max(0, ceil(diff / 1000.0).toInt())
+                    sRemainingSec = rem
+                    _state.value = RestTimerState(
+                        isRunning = true,
+                        isPaused = false,
+                        remainingSec = rem,
+                        totalSec = sTotalSec,
+                        endTimeMs = sEndTimeMs,
+                        finishedEventId = sFinishedEventId
+                    )
+                }
+            }
+        }
+
+        private fun emitState(newState: RestTimerState) {
+            _state.value = newState
+        }
+
+        private fun scheduleFinish(context: Context, endTimeMs: Long, token: Long) {
+            val delayMs = max(0L, endTimeMs - System.currentTimeMillis())
+            val appCtx = context.applicationContext
+
+            synchronized(LOCK) {
+                sFinishRunnable?.let { MAIN_HANDLER.removeCallbacks(it) }
+                val runnable = Runnable { handleTimerFinished(appCtx, token) }
+                sFinishRunnable = runnable
+                MAIN_HANDLER.postDelayed(runnable, delayMs)
+            }
+
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val alarmPi = createAlarmPendingIntent(context, token)
+            try {
+                val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+                if (canExact) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, alarmPi)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, alarmPi)
+                }
+            } catch (_: SecurityException) {
+                try {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, alarmPi)
+                } catch (_: SecurityException) {
+                }
+            }
+        }
+
+        private fun scheduleUiTick(context: Context, token: Long) {
+            val appCtx = context.applicationContext
+            synchronized(LOCK) {
+                sTickRunnable?.let { MAIN_HANDLER.removeCallbacks(it) }
+                val tick = object : Runnable {
+                    override fun run() {
+                        val rem: Int
+                        val tot: Int
+                        val endMs: Long
+                        val finishedId: Long
+                        synchronized(LOCK) {
+                            if (!sIsRunning || token != sSessionToken) return
+                            val diff = sEndTimeMs - System.currentTimeMillis()
+                            rem = max(0, ceil(diff / 1000.0).toInt())
+                            sRemainingSec = rem
+                            tot = sTotalSec
+                            endMs = sEndTimeMs
+                            finishedId = sFinishedEventId
+                        }
+
+                        if (rem <= 0) {
+                            handleTimerFinished(appCtx, token)
+                            return
+                        }
+
+                        emitState(
+                            RestTimerState(
+                                isRunning = true,
+                                isPaused = false,
+                                remainingSec = rem,
+                                totalSec = tot,
+                                endTimeMs = endMs,
+                                finishedEventId = finishedId
+                            )
+                        )
+
+                        val notif = buildOngoingNotification(appCtx, paused = false, remSec = rem, totalSec = tot)
+                        try {
+                            NotificationManagerCompat.from(appCtx).notify(ONGOING_NOTIF_ID, notif)
+                        } catch (_: SecurityException) {
+                        }
+
+                        synchronized(LOCK) {
+                            if (sIsRunning && token == sSessionToken && sTickRunnable === this) {
+                                MAIN_HANDLER.postDelayed(this, 1000L)
+                            }
+                        }
+                    }
+                }
+                sTickRunnable = tick
+                if (sIsRunning && token == sSessionToken) {
+                    MAIN_HANDLER.postDelayed(tick, 1000L)
+                }
+            }
+        }
+
+        private fun cancelScheduledFinishLocked(context: Context) {
+            sFinishRunnable?.let {
+                MAIN_HANDLER.removeCallbacks(it)
+                sFinishRunnable = null
+            }
+            sTickRunnable?.let {
+                MAIN_HANDLER.removeCallbacks(it)
+                sTickRunnable = null
+            }
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            alarmManager.cancel(createAlarmPendingIntent(context, sSessionToken))
+        }
+
+        private fun handleTimerFinished(context: Context, token: Long) {
+            val activeService: RestTimerService?
+            val nextFinishedId: Long
+            synchronized(LOCK) {
+                if (!sIsRunning || token != sSessionToken) return
+                cancelScheduledFinishLocked(context)
+                sSessionToken++
+                sIsRunning = false
+                sIsPaused = false
+                sRemainingSec = 0
+                sTotalSec = 0
+                sEndTimeMs = 0L
+                sFinishedEventId++
+                nextFinishedId = sFinishedEventId
+                activeService = sInstance
+            }
+
+            if (activeService != null) {
+                if (activeService.isForeground) {
+                    ServiceCompat.stopForeground(activeService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                    activeService.isForeground = false
+                }
+                activeService.stopSelf()
+            }
+            NotificationManagerCompat.from(context).cancel(ONGOING_NOTIF_ID)
+
+            ensureChannels(context)
+            val doneNotif = buildDoneNotification(context)
+            try {
+                NotificationManagerCompat.from(context).notify(DONE_NOTIF_ID, doneNotif)
+            } catch (_: SecurityException) {
+            }
+
+            emitState(
+                RestTimerState(
+                    isRunning = false,
+                    isPaused = false,
+                    remainingSec = 0,
+                    totalSec = 0,
+                    endTimeMs = 0L,
+                    finishedEventId = nextFinishedId
+                )
+            )
+        }
+
+        private fun cancelDoneNotification(context: Context) {
+            NotificationManagerCompat.from(context).cancel(DONE_NOTIF_ID)
+        }
+
+        fun ensureChannels(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+
+            if (nm.getNotificationChannel(CHANNEL_LIVE) == null) {
+                val liveChannel = NotificationChannel(
+                    CHANNEL_LIVE,
+                    "Chrono de repos (En direct)",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "Affichage du compte à rebours en cours sur l'écran verrouillé et la Now Bar"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+                nm.createNotificationChannel(liveChannel)
+            }
+
+            if (nm.getNotificationChannel(CHANNEL_DONE) == null) {
+                val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                val audioAttrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val doneChannel = NotificationChannel(
+                    CHANNEL_DONE,
+                    "Fin du temps de repos",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Alerte sonore et vibration lorsque le temps de repos est terminé"
+                    setSound(soundUri, audioAttrs)
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0L, 220L, 100L, 220L)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+                nm.createNotificationChannel(doneChannel)
+            }
+        }
+
+        private fun buildOngoingNotification(
+            context: Context,
+            paused: Boolean,
+            remSec: Int,
+            totalSec: Int
+        ): Notification {
+            val formatted = formatMMSS(remSec)
+            val safeTotal = max(1, totalSec)
+            val safeRem = max(0, min(safeTotal, remSec))
+            val barColor = if (paused) Color.parseColor("#F59E0B") else Color.parseColor("#7C6CF6")
+
+            val progressStyle = NotificationCompat.ProgressStyle()
+                .setStyledByProgress(true)
+                .setProgress(safeRem)
+                .addProgressSegment(
+                    NotificationCompat.ProgressStyle.Segment(safeTotal).setColor(barColor)
+                )
+
+            val builder = NotificationCompat.Builder(context, CHANNEL_LIVE)
+                .setSmallIcon(R.drawable.ic_stat_timer)
+                .setColor(Color.parseColor("#7C6CF6"))
+                .setContentTitle(if (paused) "Repos en pause" else "Temps de repos")
+                .setContentText(formatted)
+                .setShortCriticalText(formatted)
+                .setShowWhen(false)
+                .setUsesChronometer(false)
+                .setStyle(progressStyle)
+                .setOngoing(true)
+                .setRequestPromotedOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setContentIntent(createOpenAppIntent(context))
+
+            val pauseIcon = if (paused) R.drawable.ic_notif_play else R.drawable.ic_notif_pause
+            val pauseLabel = if (paused) "Reprendre" else "Pause"
+            builder.addAction(
+                pauseIcon,
+                pauseLabel,
+                createServiceActionIntent(context, ACTION_TOGGLE_PAUSE, REQ_ACTION_PAUSE)
+            )
+            builder.addAction(
+                R.drawable.ic_notif_stop,
+                "Arrêter",
+                createServiceActionIntent(context, ACTION_STOP, REQ_ACTION_STOP)
+            )
+
+            return builder.build()
+        }
+
+        private fun buildDoneNotification(context: Context): Notification {
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            return NotificationCompat.Builder(context, CHANNEL_DONE)
+                .setSmallIcon(R.drawable.ic_stat_timer)
+                .setColor(Color.parseColor("#22C58B"))
+                .setContentTitle("Temps de repos terminé")
+                .setContentText("Prêt pour la série suivante")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setAutoCancel(true)
+                .setSound(soundUri)
+                .setVibrate(longArrayOf(0L, 220L, 100L, 220L))
+                .setContentIntent(createOpenAppIntent(context))
+                .build()
+        }
+
+        private fun createOpenAppIntent(context: Context): PendingIntent {
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            return PendingIntent.getActivity(
+                context,
+                REQ_OPEN_APP,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        private fun createServiceActionIntent(
+            context: Context,
+            action: String,
+            requestCode: Int
+        ): PendingIntent {
+            val intent = Intent(context, RestTimerService::class.java).apply {
+                this.action = action
+            }
+            return PendingIntent.getService(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        private fun createAlarmPendingIntent(context: Context, token: Long): PendingIntent {
+            val alarmIntent = Intent(context, AlarmReceiver::class.java).apply {
+                action = ACTION_FINISH
+                putExtra(EXTRA_SESSION_TOKEN, token)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                REQ_ALARM,
+                alarmIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        fun formatMMSS(totalSeconds: Int): String {
+            val safe = max(0, totalSeconds)
+            val m = safe / 60
+            val s = safe % 60
+            return String.format(Locale.US, "%02d:%02d", m, s)
+        }
+    }
+}

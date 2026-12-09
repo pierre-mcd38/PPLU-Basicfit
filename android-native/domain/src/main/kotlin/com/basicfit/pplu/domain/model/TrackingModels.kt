@@ -1,0 +1,152 @@
+package com.basicfit.pplu.domain.model
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+/**
+ * Désérialise de façon tolérante une valeur JSON (String, Number ou null) en String
+ * tout en sérialisant systématiquement en String JSON v6 standard.
+ */
+object FlexibleStringSerializer : KSerializer<String> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("FlexibleString", PrimitiveKind.STRING)
+
+    override fun deserialize(decoder: Decoder): String {
+        val jsonDecoder = decoder as? JsonDecoder ?: return decoder.decodeString()
+        return when (val element = jsonDecoder.decodeJsonElement()) {
+            is JsonNull -> ""
+            is JsonPrimitive -> element.contentOrNull ?: ""
+            else -> ""
+        }
+    }
+
+    override fun serialize(encoder: Encoder, value: String) {
+        encoder.encodeString(value)
+    }
+}
+
+/**
+ * Série en cours de saisie dans la séance active.
+ */
+@Serializable
+data class CurrentSetEntry(
+    @Serializable(with = FlexibleStringSerializer::class)
+    val kg: String = "",
+    @Serializable(with = FlexibleStringSerializer::class)
+    val reps: String = "",
+    val done: Boolean = false
+)
+
+/**
+ * Série archivée (dernière séance ou historique).
+ */
+@Serializable
+data class ArchivedSetEntry(
+    @Serializable(with = FlexibleStringSerializer::class)
+    val kg: String = "",
+    @Serializable(with = FlexibleStringSerializer::class)
+    val reps: String = ""
+)
+
+/**
+ * Entrée chronologique d'historique pour une variante d'exercice.
+ */
+@Serializable
+data class HistoryEntry(
+    val date: String = "",
+    val sets: List<ArchivedSetEntry> = emptyList(),
+    val pulleyRatio: Int? = null
+)
+
+/**
+ * État complet persisté pour une variante précise `"<wIdx>_<origIdx>_<vIdx>"`.
+ */
+@Serializable
+data class ExerciseRecord(
+    val currentSets: List<CurrentSetEntry> = emptyList(),
+    val lastSets: List<ArchivedSetEntry> = emptyList(),
+    val lastDate: String? = null,
+    @Serializable(with = FlexibleStringSerializer::class)
+    val note: String = "",
+    val pulleyRatio: Int? = null,
+    val lastPulleyRatio: Int? = null,
+    val history: List<HistoryEntry> = emptyList()
+)
+
+/**
+ * Clé structurée d'un enregistrement d'exercice.
+ */
+data class RecordKey(
+    val workoutIdx: Int,
+    val exerciseOrigIdx: Int,
+    val variantIdx: Int
+) {
+    fun toStorageKey(): String = "${workoutIdx}_${exerciseOrigIdx}_${variantIdx}"
+
+    companion object {
+        fun parse(rawKey: String): RecordKey? {
+            val parts = rawKey.split("_")
+            if (parts.size != 3) return null
+            val w = parts[0].toIntOrNull() ?: return null
+            val e = parts[1].toIntOrNull() ?: return null
+            val v = parts[2].toIntOrNull() ?: return null
+            return RecordKey(w, e, v)
+        }
+    }
+}
+
+/**
+ * Modèle racine strictement compatible avec le format JSON v6 de PPLU Basic-Fit.
+ */
+@Serializable
+data class BackupSnapshot(
+    val version: Int = CURRENT_SCHEMA_VERSION,
+    val updatedAt: Long = 0L,
+    val selectedVariants: Map<String, Int> = emptyMap(),
+    val sessionStartTimes: Map<String, Long> = emptyMap(),
+    val exerciseOrder: Map<String, List<Int>> = emptyMap(),
+    val records: Map<String, ExerciseRecord> = emptyMap()
+) {
+    companion object {
+        const val CURRENT_SCHEMA_VERSION = 6
+    }
+}
+
+/**
+ * Mode d'application lors de l'importation d'une sauvegarde.
+ */
+enum class ImportMode {
+    REPLACE,
+    SAFE_MERGE
+}
+
+/**
+ * Résumé affiché à l'utilisateur avant confirmation d'import.
+ */
+data class ImportPreview(
+    val sourceVersion: Int,
+    val migratedFromV5: Boolean,
+    val updatedAt: Long,
+    val recordCount: Int,
+    val activeRecordsCount: Int,
+    val totalHistoryEntries: Int,
+    val activeSessionsCount: Int,
+    val selectedVariantsCount: Int
+)
+
+/**
+ * Résultat validé d'un parsing + migration/normalisation prêt pour prévisualisation et import Room.
+ */
+data class PreparedImport(
+    val snapshot: BackupSnapshot,
+    val preview: ImportPreview
+)

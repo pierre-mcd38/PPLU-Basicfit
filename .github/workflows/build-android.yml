@@ -1,0 +1,80 @@
+name: Build Native Android App
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'android-native/**'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure signing keystore from secrets (if provided)
+        env:
+          PPLU_KEYSTORE_BASE64: ${{ secrets.PPLU_KEYSTORE_BASE64 }}
+          PPLU_STORE_PASSWORD: ${{ secrets.PPLU_STORE_PASSWORD }}
+          PPLU_KEY_ALIAS: ${{ secrets.PPLU_KEY_ALIAS }}
+          PPLU_KEY_PASSWORD: ${{ secrets.PPLU_KEY_PASSWORD }}
+        run: |
+          if [ -n "$PPLU_KEYSTORE_BASE64" ]; then
+            if [ -z "$PPLU_STORE_PASSWORD" ] || [ -z "$PPLU_KEY_ALIAS" ] || [ -z "$PPLU_KEY_PASSWORD" ]; then
+              echo "PPLU_KEYSTORE_BASE64 est défini mais certains secrets de signature sont manquants."
+              exit 1
+            fi
+            printf '%s' "$PPLU_KEYSTORE_BASE64" | base64 --decode > /tmp/pplu-release.keystore
+            echo "PPLU_KEYSTORE_PATH=/tmp/pplu-release.keystore" >> "$GITHUB_ENV"
+            echo "PPLU_STORE_PASSWORD=$PPLU_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "PPLU_KEY_ALIAS=$PPLU_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "PPLU_KEY_PASSWORD=$PPLU_KEY_PASSWORD" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run Domain & Room Unit Tests
+        working-directory: android-native
+        run: |
+          chmod +x gradlew
+          ./gradlew :domain:test :app:testDebugUnitTest --no-daemon
+
+      - name: Build Signed Release APK
+        working-directory: android-native
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/pplu-native-v3.0.${{ github.run_number }}.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PPLU-Native-APK
+          path: android-native/app/build/outputs/apk/release/pplu-native-v3.0.${{ github.run_number }}.apk
+          if-no-files-found: error
+
+      - name: Publish Release to GitHub Releases (Obtainium compatible)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v3.0.${{ github.run_number }}
+          name: "PPLU Native v3.0.${{ github.run_number }}"
+          make_latest: true
+          body: |
+            Version native 100 % Kotlin + Jetpack Compose (Material 3) de **PPLU Basic-Fit**.
+            Compatible avec les sauvegardes JSON v5/v6 et mises à jour automatiques via Obtainium.
+          files: android-native/app/build/outputs/apk/release/pplu-native-v3.0.${{ github.run_number }}.apk
+          prerelease: false

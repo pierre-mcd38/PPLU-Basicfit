@@ -1,0 +1,229 @@
+package com.basicfit.pplu.ui.story
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.basicfit.pplu.domain.model.BackupSnapshot
+import com.basicfit.pplu.domain.program.PpluProgram
+import com.basicfit.pplu.platform.share.StoryCardRenderer
+import com.basicfit.pplu.ui.theme.ObsidianColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StoryPreviewBottomSheet(
+    snapshot: BackupSnapshot,
+    initialWorkoutIdx: Int,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selectedWorkoutIdx by remember { mutableIntStateOf(initialWorkoutIdx.coerceIn(0, 3)) }
+    var isSharing by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val previewBitmap by produceState<ImageBitmap?>(initialValue = null, snapshot, selectedWorkoutIdx) {
+        value = withContext(Dispatchers.Default) {
+            StoryCardRenderer.renderWorkoutBitmap(snapshot, selectedWorkoutIdx).asImageBitmap()
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = ObsidianColors.Surface,
+        contentColor = ObsidianColors.TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Fiche Story HD 9:16 (1080×1920)",
+                style = MaterialTheme.typography.titleMedium,
+                color = ObsidianColors.TextPrimary
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ObsidianColors.SurfaceVariant)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                PpluProgram.workouts.forEachIndexed { idx, w ->
+                    val active = idx == selectedWorkoutIdx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (active) ObsidianColors.Primary else Color.Transparent)
+                            .clickable { selectedWorkoutIdx = idx }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = w.shortTab,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (active) Color.White else ObsidianColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = ObsidianColors.Background,
+                border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bmp = previewBitmap
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = "Aperçu fiche Story 9:16",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .aspectRatio(9f / 16f)
+                                .clip(RoundedCornerShape(12.dp))
+                        )
+                    } else {
+                        Text(
+                            text = "Génération de l'aperçu...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ObsidianColors.TextMuted,
+                            modifier = Modifier.padding(48.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = {
+                        if (isSharing) return@Button
+                        isSharing = true
+                        scope.launch {
+                            try {
+                                val intent = withContext(Dispatchers.IO) {
+                                    StoryCardRenderer.buildSingleWorkoutShareIntent(
+                                        context,
+                                        snapshot,
+                                        selectedWorkoutIdx
+                                    )
+                                }
+                                if (intent != null) context.startActivity(intent)
+                            } finally {
+                                isSharing = false
+                            }
+                        }
+                    },
+                    enabled = !isSharing,
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ObsidianColors.Primary,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("Partager PNG", fontWeight = FontWeight.Bold)
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        if (isSharing) return@Button
+                        isSharing = true
+                        scope.launch {
+                            try {
+                                val intent = withContext(Dispatchers.IO) {
+                                    StoryCardRenderer.buildAllWorkoutStoriesShareIntent(context, snapshot)
+                                }
+                                context.startActivity(intent)
+                            } finally {
+                                isSharing = false
+                            }
+                        }
+                    },
+                    enabled = !isSharing,
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Collections,
+                        contentDescription = null,
+                        tint = ObsidianColors.InfoLight,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("Pack 4 PNG", color = ObsidianColors.InfoLight, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}

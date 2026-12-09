@@ -1,0 +1,67 @@
+package com.basicfit.pplu.platform.timer
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.StateFlow
+
+class RestTimerController(private val appContext: Context) {
+
+    val state: StateFlow<RestTimerState> = RestTimerService.state
+
+    fun start(durationSec: Int) {
+        val safeDuration = if (durationSec <= 0) 120 else durationSec
+        val intent = Intent(appContext, RestTimerService::class.java).apply {
+            action = RestTimerService.ACTION_START
+            putExtra(RestTimerService.EXTRA_DURATION_SEC, safeDuration)
+            putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+        }
+        ContextCompat.startForegroundService(appContext, intent)
+    }
+
+    fun togglePlayPause() {
+        val cur = state.value
+        if (!cur.isRunning && !cur.isPaused) {
+            start(120)
+            return
+        }
+        val intent = Intent(appContext, RestTimerService::class.java).apply {
+            action = RestTimerService.ACTION_TOGGLE_PAUSE
+        }
+        appContext.startService(intent)
+    }
+
+    fun adjust(deltaSec: Int) {
+        val cur = state.value
+        if (!cur.isRunning && !cur.isPaused) {
+            if (deltaSec > 0) {
+                val intent = Intent(appContext, RestTimerService::class.java).apply {
+                    action = RestTimerService.ACTION_ADJUST
+                    putExtra(RestTimerService.EXTRA_DELTA_SEC, deltaSec)
+                    putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+                }
+                ContextCompat.startForegroundService(appContext, intent)
+            }
+            return
+        }
+        val intent = Intent(appContext, RestTimerService::class.java).apply {
+            action = RestTimerService.ACTION_ADJUST
+            putExtra(RestTimerService.EXTRA_DELTA_SEC, deltaSec)
+        }
+        appContext.startService(intent)
+    }
+
+    fun stop() {
+        val cur = state.value
+        if (cur.isRunning || cur.isPaused) {
+            val intent = Intent(appContext, RestTimerService::class.java).apply {
+                action = RestTimerService.ACTION_STOP
+            }
+            appContext.startService(intent)
+        }
+    }
+
+    fun syncClock() {
+        RestTimerService.refreshSnapshotFromClock()
+    }
+}

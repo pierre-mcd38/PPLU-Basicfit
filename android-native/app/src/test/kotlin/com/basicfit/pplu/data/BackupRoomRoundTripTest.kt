@@ -1,0 +1,224 @@
+package com.basicfit.pplu.data
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.basicfit.pplu.data.local.PpluDatabase
+import com.basicfit.pplu.data.repository.WorkoutRepository
+import com.basicfit.pplu.domain.logic.BackupMigrator
+import com.basicfit.pplu.domain.model.ImportMode
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class BackupRoomRoundTripTest {
+
+    private lateinit var db: PpluDatabase
+    private lateinit var repository: WorkoutRepository
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, PpluDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = WorkoutRepository(db.ppluDao())
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun v6BackupRoundTripsThroughRoomWithoutAnyLoss() = runTest {
+        val rawV6 = """
+            {
+              "version": 6,
+              "updatedAt": 1765280000123,
+              "selectedVariants": {
+                "0_0": 2,
+                "1_0": 1,
+                "3_5": 0
+              },
+              "sessionStartTimes": {
+                "1": 1765279500000
+              },
+              "exerciseOrder": {
+                "0": [0, 1, 2, 3, 4, 5],
+                "1": [1, 0, 2, 3, 4, 5],
+                "2": [0, 1, 2, 3, 4],
+                "3": [0, 1, 2, 3, 4, 5, 6]
+              },
+              "records": {
+                "0_0_2": {
+                  "currentSets": [
+                    {"kg": "75", "reps": "8", "done": true},
+                    {"kg": "75", "reps": "7", "done": true},
+                    {"kg": "", "reps": "", "done": false}
+                  ],
+                  "lastSets": [
+                    {"kg": "72.5", "reps": "8"},
+                    {"kg": "72.5", "reps": "8"},
+                    {"kg": "72.5", "reps": "8"}
+                  ],
+                  "lastDate": "03/12/26",
+                  "note": "Butées cran 5",
+                  "pulleyRatio": null,
+                  "lastPulleyRatio": null,
+                  "history": [
+                    {
+                      "date": "03/12/26",
+                      "sets": [
+                        {"kg": "72.5", "reps": "8"},
+                        {"kg": "72.5", "reps": "8"},
+                        {"kg": "72.5", "reps": "8"}
+                      ],
+                      "pulleyRatio": null
+                    },
+                    {
+                      "date": "26/11/26",
+                      "sets": [
+                        {"kg": "70", "reps": "8"},
+                        {"kg": "70", "reps": "8"},
+                        {"kg": "70", "reps": "7"}
+                      ],
+                      "pulleyRatio": null
+                    }
+                  ]
+                },
+                "1_0_1": {
+                  "currentSets": [
+                    {"kg": "", "reps": "", "done": false},
+                    {"kg": "", "reps": "", "done": false},
+                    {"kg": "", "reps": "", "done": false}
+                  ],
+                  "lastSets": [
+                    {"kg": "50", "reps": "10"},
+                    {"kg": "50", "reps": "9"},
+                    {"kg": "50", "reps": "9"}
+                  ],
+                  "lastDate": "04/12/26",
+                  "note": "Poulie droite Matrix",
+                  "pulleyRatio": 2,
+                  "lastPulleyRatio": 1,
+                  "history": [
+                    {
+                      "date": "04/12/26",
+                      "sets": [
+                        {"kg": "50", "reps": "10"},
+                        {"kg": "50", "reps": "9"},
+                        {"kg": "50", "reps": "9"}
+                      ],
+                      "pulleyRatio": 1
+                    }
+                  ]
+                }
+              }
+            }
+        """.trimIndent()
+
+        val prepared = BackupMigrator.parseAndPrepareImport(rawV6).getOrThrow()
+        repository.importPreparedBackup(prepared, ImportMode.REPLACE)
+
+        val exportedJson = repository.exportJsonSnapshot(prettyPrint = true)
+        val reParsed = BackupMigrator.parseAndPrepareImport(exportedJson).getOrThrow()
+
+        assertEquals(prepared.snapshot, reParsed.snapshot)
+        assertEquals(
+            listOf("03/12/26", "26/11/26"),
+            reParsed.snapshot.records["0_0_2"]?.history?.map { it.date }
+        )
+    }
+
+    @Test
+    fun v5BackupImportsIntoRoomAndExportsAsV6() = runTest {
+        val rawV5 = """
+            {
+              "version": 5,
+              "updatedAt": 1700000000999,
+              "selectedVariants": {
+                "0_1": 1,
+                "1_0": 2
+              },
+              "records": {
+                "0_1_1": {
+                  "lastSets": [{"kg": "24", "reps": "10"}],
+                  "lastDate": "10/11/25",
+                  "note": "Banc 30°",
+                  "history": [{"date": "10/11/25", "sets": [{"kg": "24", "reps": "10"}]}]
+                }
+              }
+            }
+        """.trimIndent()
+
+        val prepared = BackupMigrator.parseAndPrepareImport(rawV5).getOrThrow()
+        assertTrue(prepared.preview.migratedFromV5)
+        repository.importPreparedBackup(prepared, ImportMode.REPLACE)
+
+        val exportedJson = repository.exportJsonSnapshot(prettyPrint = false)
+        val reParsed = BackupMigrator.parseAndPrepareImport(exportedJson).getOrThrow()
+
+        assertEquals(6, reParsed.snapshot.version)
+        assertEquals(0, reParsed.snapshot.selectedVariants["0_2"])
+        assertEquals(1, reParsed.snapshot.selectedVariants["1_0"])
+        assertEquals("Banc 30°", reParsed.snapshot.records["0_2_0"]?.note)
+        assertEquals(1, reParsed.snapshot.records["0_2_0"]?.history?.size)
+    }
+
+    @Test
+    fun safeMergeKeepsLocalDataAndDeduplicatesHistory() = runTest {
+        val localJson = """
+            {
+              "version": 6,
+              "updatedAt": 100,
+              "records": {
+                "2_0_0": {
+                  "note": "Hack Squat cran 2",
+                  "history": [{"date": "01/12/26", "sets": [{"kg": "120", "reps": "8"}]}]
+                },
+                "0_0_0": {
+                  "history": [{"date": "01/12/26", "sets": [{"kg": "60", "reps": "8"}]}]
+                }
+              }
+            }
+        """.trimIndent()
+
+        val incomingJson = """
+            {
+              "version": 6,
+              "updatedAt": 200,
+              "records": {
+                "0_0_0": {
+                  "history": [
+                    {"date": "08/12/26", "sets": [{"kg": "62.5", "reps": "8"}]},
+                    {"date": "01/12/26", "sets": [{"kg": "60", "reps": "8"}]}
+                  ]
+                }
+              }
+            }
+        """.trimIndent()
+
+        repository.importPreparedBackup(
+            BackupMigrator.parseAndPrepareImport(localJson).getOrThrow(),
+            ImportMode.REPLACE
+        )
+        repository.importPreparedBackup(
+            BackupMigrator.parseAndPrepareImport(incomingJson).getOrThrow(),
+            ImportMode.SAFE_MERGE
+        )
+
+        val snapshot = repository.getSnapshot()
+        assertEquals("Hack Squat cran 2", snapshot.records["2_0_0"]?.note)
+        assertEquals(2, snapshot.records["0_0_0"]?.history?.size)
+        assertEquals(200L, snapshot.updatedAt)
+    }
+}
