@@ -738,38 +738,60 @@
 .timer-pill-content {
     padding: 6px 10px;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
+    align-items: stretch;
     gap: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
 }
 
 .timer-status-left {
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-shrink: 0;
+}
+
+.timer-status-text {
+    width: 96px;
+    min-width: 96px;
+    flex-shrink: 0;
 }
 
 .btn-timer-toggle {
     width: 30px;
     height: 30px;
+    flex-shrink: 0;
     border-radius: 9px;
     background-color: rgba(255, 107, 0, 0.18);
     border: 1px solid rgba(255, 107, 0, 0.45);
     color: var(--accent);
     font-size: 12px;
     font-weight: 900;
+    line-height: 1;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
+.btn-timer-toggle .timer-icon-pause,
+.timer-pill.running .btn-timer-toggle .timer-icon-play {
+    display: none;
+}
+
+.timer-pill.running .btn-timer-toggle .timer-icon-pause {
+    display: block;
+}
+
 .timer-clock {
+    display: block;
     font-family: var(--font-mono);
     font-size: 16px;
     font-weight: 900;
     color: #ffffff;
     letter-spacing: -0.02em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .timer-state-lbl {
@@ -778,18 +800,26 @@
     text-transform: uppercase;
     color: var(--text-muted);
     display: block;
-    line-height: 1;
+    height: 12px;
+    line-height: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .timer-chips {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 4px;
-    flex-wrap: wrap;
+    width: 100%;
+    flex-wrap: nowrap;
 }
 
 .t-chip {
-    padding: 4px 7px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 4px;
     border-radius: 7px;
     background-color: var(--surface3);
     border: 1px solid var(--border);
@@ -797,6 +827,8 @@
     font-size: 11px;
     font-weight: 800;
     color: #e2e8f0;
+    text-align: center;
+    white-space: nowrap;
 }
 
 .t-chip:hover {
@@ -804,9 +836,32 @@
 }
 
 .t-chip.reset {
+    flex: 0 0 28px;
+    padding: 5px 0;
     background-color: rgba(239, 68, 68, 0.15);
     border-color: rgba(239, 68, 68, 0.35);
     color: #f87171;
+}
+
+@media (min-width: 520px) {
+    .timer-pill-content {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: nowrap;
+    }
+
+    .timer-chips {
+        width: auto;
+        justify-content: flex-end;
+    }
+
+    .t-chip,
+    .t-chip.reset {
+        flex: 0 0 auto;
+        padding: 4px 7px;
+    }
 }
 
 /* BOUTONS BLOCS & BARRES DE VOLUME */

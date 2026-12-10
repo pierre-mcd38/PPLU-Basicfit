@@ -134,8 +134,16 @@
                 </div>
                 <div class="timer-pill-content">
                     <div class="timer-status-left">
-                        <button id="timer-play-btn" data-action="toggle-timer" class="btn-timer-toggle" aria-label="Lecture / Pause">▶</button>
-                        <div>
+                        <button id="timer-play-btn" data-action="toggle-timer" class="btn-timer-toggle" aria-label="Démarrer">
+                            <svg class="timer-icon-play" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                                <polygon points="2.5,1.5 10.5,6 2.5,10.5"></polygon>
+                            </svg>
+                            <svg class="timer-icon-pause" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                                <rect x="2" y="1.5" width="3" height="9" rx="0.8"></rect>
+                                <rect x="7" y="1.5" width="3" height="9" rx="0.8"></rect>
+                            </svg>
+                        </button>
+                        <div class="timer-status-text">
                             <span id="timer-label" class="timer-state-lbl">Chrono Repos</span>
                             <span id="timer-display" class="timer-clock">00:00</span>
                         </div>

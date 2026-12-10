@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.platform.timer.RestTimerService
@@ -99,17 +101,27 @@ fun FloatingTimerBar(
                     trackColor = ObsidianColors.SurfaceHighest,
                     strokeCap = StrokeCap.Round
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(ObsidianColors.SurfaceHighest.copy(alpha = 0.45f))
+                )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.clickable { presetsExpanded = !presetsExpanded }
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { presetsExpanded = !presetsExpanded }
                 ) {
                     Box(
                         modifier = Modifier
@@ -134,23 +146,28 @@ fun FloatingTimerBar(
                         )
                     }
 
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (isActive) RestTimerService.formatMMSS(timerState.remainingSec) else "00:00",
                             style = TabularNumericStyle.copy(
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = ObsidianColors.TextPrimary
-                            )
+                            ),
+                            maxLines = 1,
+                            softWrap = false
                         )
                         Text(
                             text = when {
-                                timerState.isRunning -> "Repos actif • Now Bar"
+                                timerState.isRunning -> "Repos actif"
                                 timerState.isPaused -> "Repos en pause"
                                 else -> "Chrono repos"
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = ObsidianColors.TextSecondary
+                            color = ObsidianColors.TextSecondary,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -284,16 +301,25 @@ private fun SmallTimerControlPill(
         shape = RoundedCornerShape(10.dp),
         color = ObsidianColors.SurfaceVariant,
         border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = Modifier
+            .height(34.dp)
+            .widthIn(min = 44.dp)
+            .clickable(onClick = onClick)
     ) {
-        Text(
-            text = label,
-            style = TabularNumericStyle.copy(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = ObsidianColors.TextPrimary
-            ),
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
-        )
+        Box(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = TabularNumericStyle.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ObsidianColors.TextPrimary
+                ),
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }

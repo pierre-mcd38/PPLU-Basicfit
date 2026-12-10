@@ -200,7 +200,9 @@ export function updateTimerUI() {
             ? `${Math.min(100, ((timerTot - timerRem) / timerTot) * 100)}%`
             : "0%";
     }
-    if (playBtn) playBtn.textContent = isRunning ? "⏸" : "▶";
+    if (playBtn) {
+        playBtn.setAttribute("aria-label", isRunning ? "Mettre en pause" : "Démarrer");
+    }
     if (pillBox) {
         pillBox.className = isRunning ? "timer-pill running" : "timer-pill";
     }
