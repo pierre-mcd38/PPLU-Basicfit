@@ -167,20 +167,20 @@ export const WORKOUTS = [
                     {
                         name: "Extensions poulie haute corde (buste 30°)",
                         grip: "Corde double en prise neutre • Reculé d'un pas, bras à 30°",
-                        bio: "Buste légèrement incliné et bras fixes à 30° devant soi : recrute le chef long en prise neutre sans flexion overhead ni pincement du labrum."
+                        bio: "Buste légèrement incliné et bras fixes à 30° devant soi : recrute le chef long en prise neutre avec tension continue à la poulie."
                     },
                     {
-                        name: "Barre au front haltères sur banc plat",
-                        grip: "Haltères en prise neutre stricte (marteau) • Bras à 90°",
-                        bio: "Bras à 90° sur banc plat (jamais inclinés derrière la tête) : fléchis uniquement les coudes en prise marteau neutre jusqu'à côté des tempes."
+                        name: "Extensions triceps Overhead poulie (corde)",
+                        grip: "Corde double en prise neutre • Dos à la poulie, coudes fixes",
+                        bio: "Dos à la poulie (réglée hauteur bassin/milieu), coudes fixes pointés vers le haut : étirement maximal du chef long du triceps. À conserver tant que l'épaule reste 100 % indolore."
                     },
                     {
-                        name: "Barre au front barre EZ sur banc plat",
-                        grip: "Barre EZ pli intérieur en semi-pronation • Bras à 90°",
-                        bio: "Sur banc plat, garde les bras verticaux (90° max) pour cibler le chef long sans flexion d'épaule excessive ni contrainte sur le long biceps."
+                        name: "Extensions triceps Overhead poulie unilatéral",
+                        grip: "Poignée D, sangle ou boule du câble en prise neutre • Coude fixe",
+                        bio: "Un bras à la fois, coude fixe verrouillé dans le plan scapulaire et aligné au câble : étirement complet du chef long sans torsion du poignet."
                     }
                 ],
-                bio: "Le chef long du triceps a son bras de levier maximal lorsque l'épaule est basse ou fléchie à 30-90° devant soi (évite l'Overhead qui pince le labrum et le long biceps)."
+                bio: "Étirement maximal du chef long en Overhead à la poulie (corde ou unilatéral coude fixe, indolore) ou bras à 30° devant soi en prise neutre."
             }
         ]
     },
@@ -739,8 +739,8 @@ export const BIOMECHANICS_RULES = [
         desc: "100 % des exercices sont calibrés en 3 séries (6-12 reps, repos 2 à 3 min) pour maximiser le recrutement moteur sans usure tendineuse parasite."
     },
     {
-        title: "Zéro hyperextension & Zéro Overhead",
-        desc: "Aucun Dips, aucun Bayesian Curl dos à la poulie, aucune extension triceps Overhead qui pince le labrum et le long biceps."
+        title: "Zéro hyperextension d'épaule",
+        desc: "Aucun Dips, aucun Bayesian Curl dos à la poulie. Extensions triceps Overhead à la poulie autorisées en prise neutre si 100 % indolores."
     },
     {
         title: "Plan scapulaire & Prises neutres",
