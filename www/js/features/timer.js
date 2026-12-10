@@ -322,7 +322,7 @@ export function startRestTimer(secs) {
             if (seq !== timerStartSeq || !isRunning) return;
             const remNow = Math.max(1, Math.ceil((timerEndTime - Date.now()) / 1000));
             plugin.start({ durationSec: remNow }).catch(() => {});
-        });
+        }).catch(() => {});
     }
 }
 
@@ -408,7 +408,7 @@ export function initTimerListeners() {
                 applyNativeTimerState(state);
             });
         } catch (e) {}
-        syncNativeTimerState();
+        syncNativeTimerState().catch(() => {});
     }
 
     document.addEventListener("visibilitychange", async () => {

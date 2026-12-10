@@ -73,7 +73,7 @@ class SetValidationEngineTest {
         )
         assertEquals(1, result.archivedExercisesCount)
         assertNull(result.updatedSnapshot.sessionStartTimes["1"])
-        val rec = result.updatedSnapshot.records["1_0_0"]!!
+        val rec = requireNotNull(result.updatedSnapshot.records["1_0_0"])
         assertEquals("09/12/26", rec.lastDate)
         assertEquals(2, rec.lastPulleyRatio)
         assertEquals(1, rec.history.size)

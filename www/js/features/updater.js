@@ -54,7 +54,7 @@ function parseVersionParts(str) {
         .trim()
         .replace(/^v/i, "")
         .split(".")
-        .map(p => parseInt(p, 10) || 0);
+        .map(p => Number.parseInt(p, 10) || 0);
 }
 
 /**

@@ -746,7 +746,7 @@ export function render() {
                 </div>
             </div>
         `;
-        refreshSystemNotifStatusUI();
+        refreshSystemNotifStatusUI().catch(() => {});
         return;
     }
 
@@ -1114,7 +1114,7 @@ export function bindDOMEvents() {
                 switchTab(Number(btn.dataset.tab));
                 break;
             case "toggle-wakelock":
-                toggleWakeLock();
+                toggleWakeLock().catch(() => {});
                 break;
             case "toggle-screen-mode":
                 toggleScreenMode(showToast);
@@ -1129,25 +1129,25 @@ export function bindDOMEvents() {
                 selectStoryTab(Number(btn.dataset.idx));
                 break;
             case "share-current-story":
-                shareCurrentStoryPNG(showToast);
+                shareCurrentStoryPNG(showToast).catch(() => {});
                 break;
             case "download-current-story":
-                downloadSinglePNG(getCurrentStoryIdx(), showToast);
+                downloadSinglePNG(getCurrentStoryIdx(), showToast).catch(() => {});
                 break;
             case "download-all-pngs":
-                downloadAllPNGs(showToast);
+                downloadAllPNGs(showToast).catch(() => {});
                 break;
             case "download-zip":
-                downloadProjectZip();
+                downloadProjectZip().catch(() => {});
                 break;
             case "export-json":
-                shareOrDownloadJSON(showToast);
+                shareOrDownloadJSON(showToast).catch(() => {});
                 break;
             case "import-json":
                 triggerJSONImport();
                 break;
             case "copy-backup":
-                copyBackupToClipboard(showToast);
+                copyBackupToClipboard(showToast).catch(() => {});
                 break;
             case "open-paste-modal":
                 openPasteModal();
@@ -1168,7 +1168,7 @@ export function bindDOMEvents() {
                 break;
             }
             case "download-config":
-                downloadConfigFile(btn.dataset.file);
+                downloadConfigFile(btn.dataset.file).catch(() => {});
                 break;
             case "set-variant":
                 setVariant(
@@ -1310,13 +1310,15 @@ export function bindDOMEvents() {
                 resetRestTimer();
                 break;
             case "request-notif-perm":
-                requestNativeNotificationPermission().then(granted => {
-                    showToast(granted ? "✅ Notifications autorisées !" : "⚠️ Autorisation refusée");
-                    refreshSystemNotifStatusUI();
-                });
+                requestNativeNotificationPermission()
+                    .then(granted => {
+                        showToast(granted ? "✅ Notifications autorisées !" : "⚠️ Autorisation refusée");
+                        return refreshSystemNotifStatusUI();
+                    })
+                    .catch(() => {});
                 break;
             case "open-promoted-settings":
-                openNativePromotedSettings();
+                openNativePromotedSettings().catch(() => {});
                 break;
             case "check-app-update":
                 checkForAppUpdate({
@@ -1326,7 +1328,7 @@ export function bindDOMEvents() {
                         renderUpdateBanner();
                         if (activeTab === 4) render();
                     }
-                });
+                }).catch(() => {});
                 break;
             case "install-app-update":
                 startInAppUpdate({
@@ -1339,7 +1341,7 @@ export function bindDOMEvents() {
                         renderUpdateBanner();
                         if (activeTab === 4) render();
                     }
-                });
+                }).catch(() => {});
                 break;
             case "dismiss-update-banner":
                 dismissUpdateBanner();
@@ -1384,7 +1386,7 @@ export function bindDOMEvents() {
     // Rafraichit l'etat des permissions au retour depuis les reglages Samsung
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden && activeTab === 4) {
-            refreshSystemNotifStatusUI();
+            refreshSystemNotifStatusUI().catch(() => {});
         }
     });
 }

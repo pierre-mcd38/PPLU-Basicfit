@@ -328,11 +328,11 @@ function scheduleAutoBackup(immediate = false) {
         autoBackupTimer = null;
     }
     if (immediate) {
-        writeAutoBackupNow();
+        writeAutoBackupNow().catch(() => {});
     } else {
         autoBackupTimer = setTimeout(() => {
             autoBackupTimer = null;
-            writeAutoBackupNow();
+            writeAutoBackupNow().catch(() => {});
         }, 1500);
     }
 }

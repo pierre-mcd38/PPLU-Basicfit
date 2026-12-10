@@ -40,7 +40,8 @@ android {
             signingConfig = signingConfigs.getByName("ppluKeystore")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.getByName("ppluKeystore")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

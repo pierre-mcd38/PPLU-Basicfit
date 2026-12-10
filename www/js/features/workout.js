@@ -11,7 +11,7 @@ const openHistoryDrawers = {};
 const openWarmupDrawers = {};
 
 function roundGymWeight(val) {
-    if (isNaN(val) || val <= 0) return 0;
+    if (Number.isNaN(val) || val <= 0) return 0;
     if (val < 20) return Math.max(1, Math.round(val));
     return Math.round(val / 2.5) * 2.5;
 }
@@ -39,8 +39,8 @@ export function getLastPulleyRatio(wIdx, origIdx, vIdx) {
 export function convertPulleyWeight(kgStr, fromRatio, toRatio) {
     const raw = String(kgStr ?? "").trim();
     if (!raw || fromRatio === toRatio) return raw;
-    const val = parseFloat(raw.replace(",", "."));
-    if (isNaN(val) || val <= 0) return raw;
+    const val = Number.parseFloat(raw.replace(",", "."));
+    if (Number.isNaN(val) || val <= 0) return raw;
     const converted = (val * toRatio) / fromRatio;
     const rounded = Math.round(converted * 2) / 2;
     return String(rounded);
@@ -119,7 +119,7 @@ export function getWarmupPlan(wIdx, origIdx, vIdx, posIdx) {
         ? convertPulleyWeight(rawLastKg, lastRatio, curRatio)
         : rawLastKg;
     const lastKgStr = String(convertedLastKg || "").replace(",", ".").trim();
-    const refKg = parseFloat(curKgStr) || parseFloat(lastKgStr) || 0;
+    const refKg = Number.parseFloat(curKgStr) || Number.parseFloat(lastKgStr) || 0;
 
     // Groupe musculaire froid : 1er exo de la séance, ou 1er exo Ischios (Legs pos 1), ou 1er exo Dos en Upper (origIdx 1)
     const isColdMuscle =
@@ -373,15 +373,15 @@ export function getProgressionAdvice(wIdx, origIdx, vIdx) {
     const repMax = ex.repMax || 10;
 
     const validSets = activeLastSets.filter(s => {
-        const r = parseInt(String(s.reps || "").trim(), 10);
-        return !isNaN(r) && r > 0;
+        const r = Number.parseInt(String(s.reps || "").trim(), 10);
+        return !Number.isNaN(r) && r > 0;
     });
 
     if (validSets.length === 0) return null;
 
     const allHitMax =
         validSets.length >= ex.numSets &&
-        validSets.every(s => parseInt(String(s.reps).trim(), 10) >= repMax);
+        validSets.every(s => Number.parseInt(String(s.reps).trim(), 10) >= repMax);
 
     const firstKgRaw = isPulleyVariant(wIdx, origIdx, vIdx)
         ? convertPulleyWeight(
@@ -390,12 +390,12 @@ export function getProgressionAdvice(wIdx, origIdx, vIdx) {
               getPulleyRatio(wIdx, origIdx, vIdx)
           )
         : String(activeLastSets[0]?.kg || "");
-    const firstKg = parseFloat(String(firstKgRaw || "").replace(",", ".").trim());
+    const firstKg = Number.parseFloat(String(firstKgRaw || "").replace(",", ".").trim());
     const curRatio = isPulleyVariant(wIdx, origIdx, vIdx) ? getPulleyRatio(wIdx, origIdx, vIdx) : 1;
     const stepKg = curRatio === 2 ? 5 : 2.5;
 
     if (allHitMax) {
-        const nextKgVal = !isNaN(firstKg) && firstKg > 0 ? Math.round((firstKg + stepKg) * 2) / 2 : null;
+        const nextKgVal = !Number.isNaN(firstKg) && firstKg > 0 ? Math.round((firstKg + stepKg) * 2) / 2 : null;
         const nextKgStr = nextKgVal !== null ? `${nextKgVal} kg` : `+${stepKg} kg`;
         return {
             type: "up_weight",

@@ -24,29 +24,29 @@ function initApp() {
     });
     restoreFromAutoBackupIfNewer(() => {
         render();
-    });
+    }).catch(() => {});
 
     setTimeout(() => {
         checkForAppUpdate({
             silent: true,
             onUpdate: syncUpdaterUI
-        });
+        }).catch(() => {});
     }, 2000);
 
     document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
-            flushAutoBackup();
+            flushAutoBackup().catch(() => {});
         } else {
             handleAppResumeForUpdater({
                 onProgress: syncUpdaterUI,
                 onUpdate: syncUpdaterUI,
                 showToastFn: showToast
-            });
+            }).catch(() => {});
         }
     });
 
     window.addEventListener("online", () => {
-        maybeRecheckForAppUpdate({ onUpdate: syncUpdaterUI });
+        maybeRecheckForAppUpdate({ onUpdate: syncUpdaterUI }).catch(() => {});
     });
 
     // Mise à jour périodique de la durée écoulée de la séance en cours

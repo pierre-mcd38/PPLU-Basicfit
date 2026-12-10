@@ -15,6 +15,7 @@
 -keepclasseswithmembers class com.basicfit.pplu.domain.model.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep class com.basicfit.pplu.domain.model.FlexibleStringSerializer { *; }
 
 # Keep Service & BroadcastReceiver
 -keep class com.basicfit.pplu.platform.timer.RestTimerService { *; }

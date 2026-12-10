@@ -47,7 +47,7 @@ html, body {
 }
 
 main, #mainContent, .app-container, .exercises-stack, .card-ex, .perf-panel, .grip-callout, .bio-callout, button, input, textarea, span, div {
-    touch-action: pan-y manipulation;
+    touch-action: pan-y;
 }
 
 input, textarea {
