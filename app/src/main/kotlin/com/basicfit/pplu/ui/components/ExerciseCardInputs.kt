@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,8 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,15 +41,20 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun SetInputRow(
@@ -58,25 +65,56 @@ internal fun SetInputRow(
     repsValue: String,
     kgPlaceholder: String,
     repsPlaceholder: String,
+    weightStepKg: Double,
     isDone: Boolean,
     onKgChange: (String) -> Unit,
     onRepsChange: (String) -> Unit,
+    onStepKg: (String) -> Unit,
+    onStepReps: (String) -> Unit,
     onToggleDone: () -> Unit
 ) {
     var localKg by remember(identityKey) { mutableStateOf(kgValue) }
     var localReps by remember(identityKey) { mutableStateOf(repsValue) }
+    var pendingStepKg by remember(identityKey) { mutableStateOf<String?>(null) }
+    var pendingStepReps by remember(identityKey) { mutableStateOf<String?>(null) }
     var kgFocused by remember(identityKey) { mutableStateOf(false) }
     var repsFocused by remember(identityKey) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
 
     LaunchedEffect(kgValue, kgFocused) {
-        if (!kgFocused && kgValue != localKg) {
-            localKg = kgValue
+        if (!kgFocused) {
+            if (pendingStepKg != null) {
+                if (kgValue == pendingStepKg) {
+                    pendingStepKg = null
+                }
+            } else if (kgValue != localKg) {
+                localKg = kgValue
+            }
         }
     }
+    LaunchedEffect(pendingStepKg) {
+        if (pendingStepKg != null) {
+            delay(600L)
+            pendingStepKg = null
+        }
+    }
+
     LaunchedEffect(repsValue, repsFocused) {
-        if (!repsFocused && repsValue != localReps) {
-            localReps = repsValue
+        if (!repsFocused) {
+            if (pendingStepReps != null) {
+                if (repsValue == pendingStepReps) {
+                    pendingStepReps = null
+                }
+            } else if (repsValue != localReps) {
+                localReps = repsValue
+            }
+        }
+    }
+    LaunchedEffect(pendingStepReps) {
+        if (pendingStepReps != null) {
+            delay(600L)
+            pendingStepReps = null
         }
     }
 
@@ -93,6 +131,24 @@ internal fun SetInputRow(
         label = "checkBg"
     )
 
+    fun stepKg(delta: Double) {
+        val next = SetValidationEngine.stepWeightValue(localKg, kgPlaceholder, delta)
+        localKg = next
+        pendingStepKg = next
+        focusManager.clearFocus()
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onStepKg(next)
+    }
+
+    fun stepReps(delta: Int) {
+        val next = SetValidationEngine.stepRepsValue(localReps, repsPlaceholder, delta)
+        localReps = next
+        pendingStepReps = next
+        focusManager.clearFocus()
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onStepReps(next)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -104,59 +160,75 @@ internal fun SetInputRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(
-            modifier = Modifier.width(56.dp),
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = "S$setNumber",
-                style = TabularNumericStyle.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isDone) ObsidianColors.SuccessLight else ObsidianColors.TextPrimary
-                )
-            )
-            if (lastHint != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = lastHint,
+                    text = "S$setNumber",
                     style = TabularNumericStyle.copy(
-                        fontSize = 11.sp,
-                        color = ObsidianColors.TextMuted
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isDone) ObsidianColors.SuccessLight else ObsidianColors.TextPrimary
+                    )
+                )
+                if (lastHint != null) {
+                    Text(
+                        text = "Dern. $lastHint",
+                        style = TabularNumericStyle.copy(
+                            fontSize = 11.sp,
+                            color = ObsidianColors.TextMuted
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                StepperNumericInput(
+                    value = localKg,
+                    placeholder = kgPlaceholder,
+                    unitLabel = "kg",
+                    keyboardType = KeyboardType.Decimal,
+                    maxLength = 7,
+                    onValueChange = { next ->
+                        pendingStepKg = null
+                        localKg = next
+                        onKgChange(next)
+                    },
+                    onFocusChanged = { kgFocused = it },
+                    onDecrement = { stepKg(-weightStepKg) },
+                    onIncrement = { stepKg(weightStepKg) },
+                    modifier = Modifier.weight(1.22f)
+                )
+
+                StepperNumericInput(
+                    value = localReps,
+                    placeholder = repsPlaceholder,
+                    unitLabel = "reps",
+                    keyboardType = KeyboardType.Number,
+                    maxLength = 4,
+                    onValueChange = { next ->
+                        pendingStepReps = null
+                        localReps = next
+                        onRepsChange(next)
+                    },
+                    onFocusChanged = { repsFocused = it },
+                    onDecrement = { stepReps(-1) },
+                    onIncrement = { stepReps(1) },
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
-
-        CompactDecimalInput(
-            value = localKg,
-            placeholder = kgPlaceholder,
-            unitSuffix = "kg",
-            onValueChange = { next ->
-                localKg = next
-                onKgChange(next)
-            },
-            onFocusChanged = { kgFocused = it },
-            modifier = Modifier.weight(1f)
-        )
-
-        Text(
-            text = "×",
-            style = MaterialTheme.typography.titleSmall,
-            color = ObsidianColors.TextMuted
-        )
-
-        CompactDecimalInput(
-            value = localReps,
-            placeholder = repsPlaceholder,
-            unitSuffix = "reps",
-            onValueChange = { next ->
-                localReps = next
-                onRepsChange(next)
-            },
-            onFocusChanged = { repsFocused = it },
-            modifier = Modifier.weight(0.85f)
-        )
 
         Box(
             modifier = Modifier
@@ -185,68 +257,129 @@ internal fun SetInputRow(
 }
 
 @Composable
-private fun CompactDecimalInput(
+private fun StepperNumericInput(
     value: String,
     placeholder: String,
-    unitSuffix: String,
+    unitLabel: String,
+    keyboardType: KeyboardType,
+    maxLength: Int,
     onValueChange: (String) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    BasicTextField(
-        value = value,
-        onValueChange = { raw ->
-            val sanitized = raw.replace(',', '.')
-            if (sanitized.length <= 7) {
-                onValueChange(sanitized)
-            }
-        },
-        singleLine = true,
-        textStyle = TabularNumericStyle.copy(
-            color = ObsidianColors.TextPrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold
-        ),
-        cursorBrush = SolidColor(ObsidianColors.Primary),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Decimal,
-            imeAction = ImeAction.Next
-        ),
+    Row(
         modifier = modifier
-            .height(44.dp)
-            .onFocusChanged { onFocusChanged(it.isFocused) }
+            .height(42.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(ObsidianColors.Background.copy(alpha = 0.7f))
-            .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp),
-        decorationBox = { innerTextField ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = placeholder,
-                            style = TabularNumericStyle.copy(
-                                color = ObsidianColors.TextMuted,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            maxLines = 1
-                        )
-                    }
-                    innerTextField()
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = unitSuffix,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ObsidianColors.TextMuted
-                )
-            }
+            .background(ObsidianColors.Background.copy(alpha = 0.75f))
+            .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(10.dp)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(30.dp)
+                .fillMaxHeight()
+                .clickable(onClick = onDecrement),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Remove,
+                contentDescription = "Diminuer $unitLabel",
+                tint = ObsidianColors.TextSecondary,
+                modifier = Modifier.size(15.dp)
+            )
         }
-    )
+
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(ObsidianColors.OutlineSubtle.copy(alpha = 0.6f))
+        )
+
+        BasicTextField(
+            value = value,
+            onValueChange = { raw ->
+                val sanitized = raw.replace(',', '.')
+                if (sanitized.length <= maxLength) {
+                    onValueChange(sanitized)
+                }
+            },
+            singleLine = true,
+            textStyle = TabularNumericStyle.copy(
+                color = ObsidianColors.TextPrimary,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            ),
+            cursorBrush = SolidColor(ObsidianColors.Primary),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = keyboardType,
+                imeAction = ImeAction.Next
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .onFocusChanged { onFocusChanged(it.isFocused) }
+                .padding(horizontal = 2.dp),
+            decorationBox = { innerTextField ->
+                Column(
+                    modifier = Modifier.fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = TabularNumericStyle.copy(
+                                    color = ObsidianColors.TextMuted,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                        innerTextField()
+                    }
+                    Text(
+                        text = unitLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.5.sp,
+                            lineHeight = 10.sp
+                        ),
+                        color = ObsidianColors.TextMuted,
+                        maxLines = 1
+                    )
+                }
+            }
+        )
+
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(ObsidianColors.OutlineSubtle.copy(alpha = 0.6f))
+        )
+
+        Box(
+            modifier = Modifier
+                .width(30.dp)
+                .fillMaxHeight()
+                .clickable(onClick = onIncrement),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = "Augmenter $unitLabel",
+                tint = ObsidianColors.PrimaryLight,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+    }
 }
 
 @Composable

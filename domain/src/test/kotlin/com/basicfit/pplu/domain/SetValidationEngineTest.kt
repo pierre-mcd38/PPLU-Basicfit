@@ -166,4 +166,20 @@ class SetValidationEngineTest {
         assertEquals(50.0, points[1].maxKgNormalized, 0.001)
         assertTrue(pr.currentBeatsPr)
     }
+
+    @Test
+    fun stepWeightAndRepsHelpersHandlePlaceholdersDecimalsAndZeroClamp() {
+        // Weight step ±2.5 / ±5
+        assertEquals("62.5", SetValidationEngine.stepWeightValue("60", "55", 2.5))
+        assertEquals("57.5", SetValidationEngine.stepWeightValue("60,0", "55", -2.5))
+        assertEquals("65", SetValidationEngine.stepWeightValue("", "60", 5.0))
+        assertEquals("0", SetValidationEngine.stepWeightValue("1.5", "", -2.5))
+        assertEquals("2.5", SetValidationEngine.stepWeightValue("", "kg", 2.5))
+
+        // Reps step ±1
+        assertEquals("11", SetValidationEngine.stepRepsValue("10", "8", 1))
+        assertEquals("9", SetValidationEngine.stepRepsValue("", "10", -1))
+        assertEquals("0", SetValidationEngine.stepRepsValue("0", "10", -1))
+        assertEquals("1", SetValidationEngine.stepRepsValue("", "reps", 1))
+    }
 }

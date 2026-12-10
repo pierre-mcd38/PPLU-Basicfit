@@ -4,6 +4,7 @@ import com.basicfit.pplu.data.local.PpluDao
 import com.basicfit.pplu.data.local.RoomSnapshotBundle
 import com.basicfit.pplu.data.local.entities.BackupMetadataEntity
 import com.basicfit.pplu.data.local.entities.ExerciseRecordEntity
+import com.basicfit.pplu.data.local.entities.HistoryEntryEntity
 import com.basicfit.pplu.data.local.entities.SelectedVariantEntity
 import com.basicfit.pplu.data.local.entities.SessionStateEntity
 import com.basicfit.pplu.data.local.entities.WorkoutOrderEntity
@@ -17,9 +18,11 @@ import com.basicfit.pplu.domain.logic.ToggleSetResult
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.CurrentSetEntry
 import com.basicfit.pplu.domain.model.ExerciseRecord
+import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -241,13 +244,58 @@ class WorkoutRepository(private val dao: PpluDao) {
         workoutIdx: Int,
         origIdx: Int,
         variantIdx: Int
+    ): List<CurrentSetEntry> = writeMutex.withLock {
+        val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock emptyList()
+        val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
+        val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
+        val previousSets = rec.currentSets
+        val cleared = List(ex.numSets) { CurrentSetEntry() }
+        persistRecordOnly(key, rec.copy(currentSets = cleared))
+        touchMetadata()
+        previousSets
+    }
+
+    suspend fun restoreCurrentSets(
+        workoutIdx: Int,
+        origIdx: Int,
+        variantIdx: Int,
+        sets: List<CurrentSetEntry>
     ) = writeMutex.withLock {
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
-        val cleared = List(ex.numSets) { CurrentSetEntry() }
-        persistRecordOnly(key, rec.copy(currentSets = cleared))
+        val restored = SetValidationEngine.normalizeRecord(rec.copy(currentSets = sets), ex.numSets).currentSets
+        persistRecordOnly(key, rec.copy(currentSets = restored))
+        if (SetValidationEngine.hasAnyCurrentSetData(restored)) {
+            ensureSessionTimerStartedLocked(workoutIdx)
+        }
         touchMetadata()
+    }
+
+    suspend fun applyWeightToOpenSets(
+        workoutIdx: Int,
+        origIdx: Int,
+        variantIdx: Int,
+        weightKg: String
+    ): Int = writeMutex.withLock {
+        val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock 0
+        val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
+        val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
+        var updatedCount = 0
+        val updatedSets = rec.currentSets.map { s ->
+            if (!s.done) {
+                updatedCount++
+                s.copy(kg = weightKg)
+            } else {
+                s
+            }
+        }
+        if (updatedCount > 0) {
+            persistRecordOnly(key, rec.copy(currentSets = updatedSets))
+            ensureSessionTimerStartedLocked(workoutIdx)
+            touchMetadata()
+        }
+        updatedCount
     }
 
     suspend fun restoreHistoryEntry(
@@ -272,15 +320,16 @@ class WorkoutRepository(private val dao: PpluDao) {
         origIdx: Int,
         variantIdx: Int,
         historyIdx: Int
-    ) = writeMutex.withLock {
-        val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
+    ): HistoryEntry? = writeMutex.withLock {
+        val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock null
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = true)
-        if (historyIdx !in rec.history.indices) return@withLock
+        if (historyIdx !in rec.history.indices) return@withLock null
+        val removed = rec.history[historyIdx]
         val nextHistory = rec.history.toMutableList().apply { removeAt(historyIdx) }
         val updatedRec = rec.copy(history = nextHistory)
         val historyEntities = nextHistory.mapIndexed { idx, entry ->
-            com.basicfit.pplu.data.local.entities.HistoryEntryEntity(
+            HistoryEntryEntity(
                 workoutIdx = workoutIdx,
                 exerciseOrigIdx = origIdx,
                 variantIdx = variantIdx,
@@ -293,10 +342,45 @@ class WorkoutRepository(private val dao: PpluDao) {
         dao.replaceHistoryForVariant(workoutIdx, origIdx, variantIdx, historyEntities)
         persistRecordOnly(key, updatedRec)
         touchMetadata()
+        removed
+    }
+
+    suspend fun insertHistoryEntry(
+        workoutIdx: Int,
+        origIdx: Int,
+        variantIdx: Int,
+        index: Int,
+        entry: HistoryEntry
+    ) = writeMutex.withLock {
+        val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
+        val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
+        val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = true)
+        val nextHistory = rec.history.toMutableList().apply {
+            add(index.coerceIn(0, size), entry)
+        }
+        val historyEntities = nextHistory.mapIndexed { idx, item ->
+            HistoryEntryEntity(
+                workoutIdx = workoutIdx,
+                exerciseOrigIdx = origIdx,
+                variantIdx = variantIdx,
+                sortOrder = idx,
+                dateLabel = item.date,
+                setsJson = BackupRoomMapper.encodeArchivedSets(item.sets),
+                pulleyRatio = item.pulleyRatio
+            )
+        }
+        dao.replaceHistoryForVariant(workoutIdx, origIdx, variantIdx, historyEntities)
+        persistRecordOnly(key, rec.copy(history = nextHistory))
+        touchMetadata()
     }
 
     suspend fun deleteSessionLog(logId: String) = writeMutex.withLock {
         dao.deleteSessionLog(logId)
+        touchMetadata()
+    }
+
+    suspend fun restoreSessionLog(log: WorkoutSessionLog) = writeMutex.withLock {
+        dao.upsertSessionLog(BackupRoomMapper.toSessionLogEntity(log))
         touchMetadata()
     }
 

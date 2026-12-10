@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
+import com.basicfit.pplu.domain.logic.EquipmentBarCategory
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.ArchivePreview
@@ -15,6 +16,7 @@ import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerState
+import com.basicfit.pplu.ui.components.UiSnackbarMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,7 +41,8 @@ data class WorkoutUiState(
     val keepScreenOn: Boolean = false,
     val timerState: RestTimerState = RestTimerState(),
     val sessionStats: SessionStats = SessionStats(0, 18, 0, null),
-    val isCustomOrder: Boolean = false
+    val isCustomOrder: Boolean = false,
+    val plateBarWeights: Map<EquipmentBarCategory, Double> = EquipmentBarCategory.entries.associateWith { it.defaultBarKg }
 )
 
 class WorkoutViewModel(
@@ -60,11 +63,25 @@ class WorkoutViewModel(
         }
     }
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    private val _messages = MutableSharedFlow<UiSnackbarMessage>(extraBufferCapacity = 8)
+    val messages: SharedFlow<UiSnackbarMessage> = _messages.asSharedFlow()
+
+    private val _historySheetMessages = MutableSharedFlow<UiSnackbarMessage>(extraBufferCapacity = 4)
+    val historySheetMessages: SharedFlow<UiSnackbarMessage> = _historySheetMessages.asSharedFlow()
 
     private val _requestNotificationPermission = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
     val requestNotificationPermission: SharedFlow<Unit> = _requestNotificationPermission.asSharedFlow()
+
+    private fun emitMessage(text: String) {
+        _messages.tryEmit(UiSnackbarMessage(text))
+    }
+
+    private data class RightUiInputs(
+        val keepScreenOn: Boolean,
+        val timerState: RestTimerState,
+        val nowMs: Long,
+        val plateBarWeights: Map<EquipmentBarCategory, Double>
+    )
 
     val uiState: StateFlow<WorkoutUiState> = combine(
         combine(
@@ -77,27 +94,28 @@ class WorkoutViewModel(
         combine(
             preferencesStore.keepScreenOn,
             timerController.state,
-            minuteTickerFlow
-        ) { keepScreenOn, timerState, nowMs ->
-            Triple(keepScreenOn, timerState, nowMs)
+            minuteTickerFlow,
+            preferencesStore.plateBarWeights
+        ) { keepScreenOn, timerState, nowMs, plateBarWeights ->
+            RightUiInputs(keepScreenOn, timerState, nowMs, plateBarWeights)
         }
     ) { left, right ->
         val (snapshot, tabIdx, screenMode) = left
-        val (keepScreenOn, timerState, nowMs) = right
 
         val safeWorkoutIdx = tabIdx.coerceIn(0, PpluProgram.workouts.lastIndex)
         val order = snapshot.exerciseOrder[safeWorkoutIdx.toString()] ?: PpluProgram.defaultOrder(safeWorkoutIdx)
         val isCustomOrd = order != PpluProgram.defaultOrder(safeWorkoutIdx)
-        val stats = SetValidationEngine.computeSessionStats(snapshot, safeWorkoutIdx, nowMs)
+        val stats = SetValidationEngine.computeSessionStats(snapshot, safeWorkoutIdx, right.nowMs)
 
         WorkoutUiState(
             snapshot = snapshot,
             activeWorkoutIdx = safeWorkoutIdx,
             isScreenMode = screenMode,
-            keepScreenOn = keepScreenOn,
-            timerState = timerState,
+            keepScreenOn = right.keepScreenOn,
+            timerState = right.timerState,
             sessionStats = stats,
-            isCustomOrder = isCustomOrd
+            isCustomOrder = isCustomOrd,
+            plateBarWeights = right.plateBarWeights
         )
     }.stateIn(
         scope = viewModelScope,
@@ -128,14 +146,14 @@ class WorkoutViewModel(
     fun toggleScreenMode() {
         val next = !screenModeState.value
         screenModeState.value = next
-        _messages.tryEmit(if (next) "Mode Screen 1 écran activé" else "Mode saisie rétabli")
+        emitMessage(if (next) "Mode Screen 1 écran activé" else "Mode saisie rétabli")
     }
 
     fun toggleKeepScreenOn() {
         viewModelScope.launch {
             val next = !uiState.value.keepScreenOn
             preferencesStore.setKeepScreenOn(next)
-            _messages.tryEmit(
+            emitMessage(
                 if (next) "Écran maintenu allumé pour la séance"
                 else "Extinction automatique d'écran rétablie"
             )
@@ -153,7 +171,7 @@ class WorkoutViewModel(
         viewModelScope.launch {
             flushPendingEdits()
             if (repository.moveExerciseOrder(workoutIdx, posIdx, delta)) {
-                _messages.tryEmit("Ordre des exercices ajusté")
+                emitMessage("Ordre des exercices ajusté")
             }
         }
     }
@@ -162,7 +180,7 @@ class WorkoutViewModel(
         viewModelScope.launch {
             flushPendingEdits()
             repository.resetWorkoutOrder(workoutIdx)
-            _messages.tryEmit("Ordre initial rétabli")
+            emitMessage("Ordre initial rétabli")
         }
     }
 
@@ -172,7 +190,8 @@ class WorkoutViewModel(
         variantIdx: Int,
         setIdx: Int,
         kg: String? = null,
-        reps: String? = null
+        reps: String? = null,
+        immediate: Boolean = false
     ) {
         val editKey = buildString {
             append("set_")
@@ -182,8 +201,38 @@ class WorkoutViewModel(
             append(setIdx).append('_')
             append(if (kg != null) "kg" else "reps")
         }
-        scheduleDebouncedEdit(editKey) {
-            repository.updateSetMetric(workoutIdx, origIdx, variantIdx, setIdx, kg, reps)
+        if (immediate) {
+            pendingEdits.remove(editKey)?.first?.cancel()
+            viewModelScope.launch {
+                repository.updateSetMetric(workoutIdx, origIdx, variantIdx, setIdx, kg, reps)
+            }
+        } else {
+            scheduleDebouncedEdit(editKey) {
+                repository.updateSetMetric(workoutIdx, origIdx, variantIdx, setIdx, kg, reps)
+            }
+        }
+    }
+
+    fun setPlateBarWeight(category: EquipmentBarCategory, weightKg: Double) {
+        viewModelScope.launch {
+            preferencesStore.setPlateBarWeight(category, weightKg)
+        }
+    }
+
+    fun applyWeightToOpenSets(
+        workoutIdx: Int,
+        origIdx: Int,
+        variantIdx: Int,
+        weightKg: String
+    ) {
+        viewModelScope.launch {
+            flushPendingEdits()
+            val updatedCount = repository.applyWeightToOpenSets(workoutIdx, origIdx, variantIdx, weightKg)
+            if (updatedCount > 0) {
+                emitMessage("Charge $weightKg kg appliquée aux séries")
+            } else {
+                emitMessage("Toutes les séries sont déjà validées")
+            }
         }
     }
 
@@ -195,7 +244,7 @@ class WorkoutViewModel(
                 _requestNotificationPermission.tryEmit(Unit)
                 timerController.start(res.restSec)
                 val ex = PpluProgram.exerciseAt(workoutIdx, origIdx)
-                _messages.tryEmit("Série S${setIdx + 1} validée • Repos ${ex?.rest.orEmpty()} lancé")
+                emitMessage("Série S${setIdx + 1} validée • Repos ${ex?.rest.orEmpty()} lancé")
             }
         }
     }
@@ -205,7 +254,7 @@ class WorkoutViewModel(
             flushPendingEdits()
             val convertedCount = repository.setPulleyRatio(workoutIdx, origIdx, variantIdx, ratio)
             val suffix = if (convertedCount > 0) " (saisie convertie)" else ""
-            _messages.tryEmit(
+            emitMessage(
                 if (ratio == 2) "Poulie Double (2:1) • Charges adaptées ×2$suffix"
                 else "Poulie Simple (1:1) • Charge directe$suffix"
             )
@@ -224,9 +273,9 @@ class WorkoutViewModel(
             flushPendingEdits()
             val (ok, converted) = repository.prefillFromLastSession(workoutIdx, origIdx, variantIdx)
             if (!ok) {
-                _messages.tryEmit("Aucune séance précédente pour cette variante")
+                emitMessage("Aucune séance précédente pour cette variante")
             } else {
-                _messages.tryEmit(
+                emitMessage(
                     if (converted) "Charges pré-remplies et converties"
                     else "Charges pré-remplies"
                 )
@@ -239,9 +288,9 @@ class WorkoutViewModel(
             flushPendingEdits()
             val (applied, converted) = repository.applyProgressionTarget(workoutIdx, origIdx, variantIdx)
             if (!applied) {
-                _messages.tryEmit("Toutes les séries sont déjà validées ou objectif indisponible")
+                emitMessage("Toutes les séries sont déjà validées ou objectif indisponible")
             } else {
-                _messages.tryEmit(
+                emitMessage(
                     if (converted) "Objectif du coach appliqué (poulie convertie)"
                     else "Objectif du coach appliqué"
                 )
@@ -252,8 +301,21 @@ class WorkoutViewModel(
     fun clearCurrentSets(workoutIdx: Int, origIdx: Int, variantIdx: Int) {
         viewModelScope.launch {
             flushPendingEdits()
-            repository.clearCurrentSets(workoutIdx, origIdx, variantIdx)
-            _messages.tryEmit("Saisie du jour effacée")
+            val previousSets = repository.clearCurrentSets(workoutIdx, origIdx, variantIdx)
+            if (SetValidationEngine.hasAnyCurrentSetData(previousSets)) {
+                _messages.tryEmit(
+                    UiSnackbarMessage(
+                        message = "Saisie du jour effacée",
+                        actionLabel = "Annuler",
+                        onAction = {
+                            viewModelScope.launch {
+                                repository.restoreCurrentSets(workoutIdx, origIdx, variantIdx, previousSets)
+                                emitMessage("Saisie restaurée")
+                            }
+                        }
+                    )
+                )
+            }
         }
     }
 
@@ -262,7 +324,7 @@ class WorkoutViewModel(
             flushPendingEdits()
             val (date, converted) = repository.restoreHistoryEntry(workoutIdx, origIdx, variantIdx, historyIdx)
             if (date != null) {
-                _messages.tryEmit(
+                emitMessage(
                     if (converted) "Séance du $date copiée et convertie"
                     else "Séance du $date copiée"
                 )
@@ -273,8 +335,20 @@ class WorkoutViewModel(
     fun deleteHistoryEntry(workoutIdx: Int, origIdx: Int, variantIdx: Int, historyIdx: Int) {
         viewModelScope.launch {
             flushPendingEdits()
-            repository.deleteHistoryEntry(workoutIdx, origIdx, variantIdx, historyIdx)
-            _messages.tryEmit("Entrée supprimée de l'historique")
+            val removed = repository.deleteHistoryEntry(workoutIdx, origIdx, variantIdx, historyIdx)
+                ?: return@launch
+            _historySheetMessages.tryEmit(
+                UiSnackbarMessage(
+                    message = "Entrée du ${removed.date} supprimée",
+                    actionLabel = "Annuler",
+                    onAction = {
+                        viewModelScope.launch {
+                            repository.insertHistoryEntry(workoutIdx, origIdx, variantIdx, historyIdx, removed)
+                            _historySheetMessages.tryEmit(UiSnackbarMessage("Entrée du ${removed.date} restaurée"))
+                        }
+                    }
+                )
+            )
         }
     }
 
@@ -282,7 +356,7 @@ class WorkoutViewModel(
         viewModelScope.launch {
             flushPendingEdits()
             repository.resetSessionTimer(workoutIdx)
-            _messages.tryEmit("Durée de séance réinitialisée")
+            emitMessage("Durée de séance réinitialisée")
         }
     }
 
@@ -295,10 +369,10 @@ class WorkoutViewModel(
             val res = repository.archiveWorkoutSession(workoutIdx)
             val shortName = PpluProgram.workouts.getOrNull(workoutIdx)?.shortTab ?: ""
             if (res.archivedExercisesCount == 0) {
-                _messages.tryEmit("Saisissez au moins une série avant d'archiver")
+                emitMessage("Saisissez au moins une série avant d'archiver")
             } else {
                 val prSuffix = res.createdLog?.prCount?.takeIf { it > 0 }?.let { " • $it PR" }.orEmpty()
-                _messages.tryEmit("Séance $shortName archivée (${res.archivedExercisesCount} exo(s)$prSuffix)")
+                emitMessage("Séance $shortName archivée (${res.archivedExercisesCount} exo(s)$prSuffix)")
                 autoBackupManager?.backupNow(onlyIfEnabled = true)
             }
         }

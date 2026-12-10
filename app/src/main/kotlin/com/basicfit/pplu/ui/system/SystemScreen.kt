@@ -734,7 +734,7 @@ fun SystemScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.deleteSessionLog(targetLog.id)
+                        viewModel.deleteSessionLog(targetLog)
                         pendingDeleteLog = null
                     }
                 ) {

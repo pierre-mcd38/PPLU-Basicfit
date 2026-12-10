@@ -42,12 +42,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.basicfit.pplu.domain.logic.PlateCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WarmupCalculator
 import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.components.ExerciseCard
 import com.basicfit.pplu.ui.components.HistoryBottomSheet
+import com.basicfit.pplu.ui.components.PlateCalculatorBottomSheet
 import com.basicfit.pplu.ui.components.WarmupBottomSheet
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
@@ -72,8 +74,8 @@ fun WorkoutScreen(
     val focusManager = LocalFocusManager.current
 
     var warmupTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
+    var plateTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
     var historyTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
-    var clearTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
     var showArchiveConfirm by remember { mutableStateOf(false) }
     var showResetDurationConfirm by remember { mutableStateOf(false) }
 
@@ -289,6 +291,9 @@ fun WorkoutScreen(
                 onOpenWarmup = {
                     warmupTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
                 },
+                onOpenPlateCalculator = {
+                    plateTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
+                },
                 onSetPulleyRatio = { ratio -> viewModel.setPulleyRatio(wIdx, origIdx, vIdx, ratio) },
                 onPrefillSets = { viewModel.prefillFromLastSession(wIdx, origIdx, vIdx) },
                 onApplyProgressionTarget = { viewModel.applyProgressionTarget(wIdx, origIdx, vIdx) },
@@ -296,10 +301,13 @@ fun WorkoutScreen(
                     historyTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
                 },
                 onRequestClearSets = {
-                    clearTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
+                    viewModel.clearCurrentSets(wIdx, origIdx, vIdx)
                 },
                 onUpdateSetMetric = { sIdx, kg, reps ->
                     viewModel.updateSetMetric(wIdx, origIdx, vIdx, sIdx, kg, reps)
+                },
+                onStepSetMetric = { sIdx, kg, reps ->
+                    viewModel.updateSetMetric(wIdx, origIdx, vIdx, sIdx, kg, reps, immediate = true)
                 },
                 onToggleSetDone = { sIdx ->
                     viewModel.toggleSetDone(wIdx, origIdx, vIdx, sIdx)
@@ -369,6 +377,33 @@ fun WorkoutScreen(
         }
     }
 
+    // BottomSheet Calculateur de disques
+    plateTarget?.let { target ->
+        val ex = PpluProgram.exerciseAt(target.workoutIdx, target.origIdx)
+        val variant = ex?.variants?.getOrNull(target.variantIdx)
+        if (ex != null && variant != null) {
+            val rec = SetValidationEngine.normalizeRecord(
+                state.snapshot.records[RecordKey(target.workoutIdx, target.origIdx, target.variantIdx).toStorageKey()],
+                ex.numSets
+            )
+            val barCategory = PlateCalculator.barCategoryFor(variant)
+            val barWeightKg = state.plateBarWeights[barCategory] ?: barCategory.defaultBarKg
+            PlateCalculatorBottomSheet(
+                variant = variant,
+                initialTotalWeightKg = PlateCalculator.resolveWorkingWeightKg(rec),
+                barCategory = barCategory,
+                initialBarWeightKg = barWeightKg,
+                onBarWeightChanged = { category, weightKg ->
+                    viewModel.setPlateBarWeight(category, weightKg)
+                },
+                onApplyWeightToSets = { weightKg ->
+                    viewModel.applyWeightToOpenSets(target.workoutIdx, target.origIdx, target.variantIdx, weightKg)
+                },
+                onDismiss = { plateTarget = null }
+            )
+        }
+    }
+
     // BottomSheet Historique + courbe PR
     historyTarget?.let { target ->
         val ex = PpluProgram.exerciseAt(target.workoutIdx, target.origIdx)
@@ -381,6 +416,7 @@ fun WorkoutScreen(
             HistoryBottomSheet(
                 variant = variant,
                 record = rec,
+                messages = viewModel.historySheetMessages,
                 onRestoreEntry = { hIdx ->
                     viewModel.restoreHistoryEntry(target.workoutIdx, target.origIdx, target.variantIdx, hIdx)
                 },
@@ -390,33 +426,6 @@ fun WorkoutScreen(
                 onDismiss = { historyTarget = null }
             )
         }
-    }
-
-    // Confirmation vider les séries
-    clearTarget?.let { target ->
-        val varName = PpluProgram.variantAt(target.workoutIdx, target.origIdx, target.variantIdx)?.name
-            ?: "cet exercice"
-        AlertDialog(
-            onDismissRequest = { clearTarget = null },
-            containerColor = ObsidianColors.Surface,
-            title = { Text("Vider la saisie du jour ?") },
-            text = { Text("Effacer les charges et répétitions saisies aujourd'hui pour « $varName » ?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.clearCurrentSets(target.workoutIdx, target.origIdx, target.variantIdx)
-                        clearTarget = null
-                    }
-                ) {
-                    Text("Vider", color = ObsidianColors.Danger, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { clearTarget = null }) {
-                    Text("Annuler", color = ObsidianColors.TextSecondary)
-                }
-            }
-        )
     }
 
     // Confirmation archivage séance

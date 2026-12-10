@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.FrontHand
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.basicfit.pplu.domain.logic.PlateCalculator
 import com.basicfit.pplu.domain.logic.ProgressionEngine
 import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
@@ -83,12 +85,14 @@ fun ExerciseCard(
     onMoveOrder: (Int) -> Unit,
     onStartRestTimer: (Int) -> Unit,
     onOpenWarmup: () -> Unit,
+    onOpenPlateCalculator: () -> Unit,
     onSetPulleyRatio: (Int) -> Unit,
     onPrefillSets: () -> Unit,
     onApplyProgressionTarget: () -> Unit,
     onOpenHistory: () -> Unit,
     onRequestClearSets: () -> Unit,
     onUpdateSetMetric: (setIdx: Int, kg: String?, reps: String?) -> Unit,
+    onStepSetMetric: (setIdx: Int, kg: String?, reps: String?) -> Unit,
     onToggleSetDone: (setIdx: Int) -> Unit,
     onUpdateNote: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -100,8 +104,10 @@ fun ExerciseCard(
         SetValidationEngine.normalizeRecord(record, exercise.numSets)
     }
     val isPulley = remember(variant) { PulleyCalculator.isPulleyVariant(variant) }
+    val isPlateCompatible = remember(variant) { PlateCalculator.isPlateCompatibleVariant(variant) }
     val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(normRecord.pulleyRatio) else 1
     val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(normRecord.lastPulleyRatio) else 1
+    val weightStepKg = if (isPulley && curRatio == 2) 5.0 else 2.5
     val isConverted = isPulley && curRatio != lastRatio
 
     val lastSummary = remember(normRecord.lastSets) {
@@ -367,6 +373,38 @@ fun ExerciseCard(
                             color = ObsidianColors.WarningLight,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+                }
+
+                if (isPlateCompatible) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = ObsidianColors.InfoContainer,
+                        border = BorderStroke(1.dp, ObsidianColors.Info.copy(alpha = 0.45f)),
+                        modifier = Modifier.clickable {
+                            focusManager.clearFocus()
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onOpenPlateCalculator()
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FitnessCenter,
+                                contentDescription = null,
+                                tint = ObsidianColors.InfoLight,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Disques",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ObsidianColors.InfoLight,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
 
@@ -644,9 +682,12 @@ fun ExerciseCard(
                         repsValue = curSet.reps,
                         kgPlaceholder = kgPlaceholder,
                         repsPlaceholder = repsPlaceholder,
+                        weightStepKg = weightStepKg,
                         isDone = curSet.done,
                         onKgChange = { newKg -> onUpdateSetMetric(sIdx, newKg, null) },
                         onRepsChange = { newReps -> onUpdateSetMetric(sIdx, null, newReps) },
+                        onStepKg = { newKg -> onStepSetMetric(sIdx, newKg, null) },
+                        onStepReps = { newReps -> onStepSetMetric(sIdx, null, newReps) },
                         onToggleDone = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             onToggleSetDone(sIdx)

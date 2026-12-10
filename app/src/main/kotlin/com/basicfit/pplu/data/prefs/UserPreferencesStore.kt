@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.basicfit.pplu.domain.logic.EquipmentBarCategory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -32,6 +34,10 @@ class UserPreferencesStore(private val context: Context) {
         val AUTO_BACKUP_FOLDER_LABEL = stringPreferencesKey("auto_backup_folder_label")
         val AUTO_BACKUP_LAST_SUCCESS_AT = longPreferencesKey("auto_backup_last_success_at")
         val AUTO_BACKUP_LAST_ERROR = stringPreferencesKey("auto_backup_last_error")
+        val PLATE_BAR_OLYMPIC_KG = doublePreferencesKey("plate_bar_olympic_kg")
+        val PLATE_BAR_SMITH_KG = doublePreferencesKey("plate_bar_smith_kg")
+        val PLATE_BAR_EZ_KG = doublePreferencesKey("plate_bar_ez_kg")
+        val PLATE_BAR_PRESS_KG = doublePreferencesKey("plate_bar_press_kg")
     }
 
     val keepScreenOn: Flow<Boolean> = context.ppluDataStore.data.map { prefs ->
@@ -49,6 +55,15 @@ class UserPreferencesStore(private val context: Context) {
             folderLabel = prefs[Keys.AUTO_BACKUP_FOLDER_LABEL],
             lastSuccessAtMs = prefs[Keys.AUTO_BACKUP_LAST_SUCCESS_AT] ?: 0L,
             lastError = prefs[Keys.AUTO_BACKUP_LAST_ERROR]
+        )
+    }
+
+    val plateBarWeights: Flow<Map<EquipmentBarCategory, Double>> = context.ppluDataStore.data.map { prefs ->
+        mapOf(
+            EquipmentBarCategory.BARBELL to (prefs[Keys.PLATE_BAR_OLYMPIC_KG] ?: EquipmentBarCategory.BARBELL.defaultBarKg),
+            EquipmentBarCategory.SMITH to (prefs[Keys.PLATE_BAR_SMITH_KG] ?: EquipmentBarCategory.SMITH.defaultBarKg),
+            EquipmentBarCategory.EZ_BAR to (prefs[Keys.PLATE_BAR_EZ_KG] ?: EquipmentBarCategory.EZ_BAR.defaultBarKg),
+            EquipmentBarCategory.PRESS_MACHINE to (prefs[Keys.PLATE_BAR_PRESS_KG] ?: EquipmentBarCategory.PRESS_MACHINE.defaultBarKg)
         )
     }
 
@@ -89,6 +104,18 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun recordAutoBackupError(message: String) {
         context.ppluDataStore.edit { prefs ->
             prefs[Keys.AUTO_BACKUP_LAST_ERROR] = message
+        }
+    }
+
+    suspend fun setPlateBarWeight(category: EquipmentBarCategory, weightKg: Double) {
+        val key = when (category) {
+            EquipmentBarCategory.BARBELL -> Keys.PLATE_BAR_OLYMPIC_KG
+            EquipmentBarCategory.SMITH -> Keys.PLATE_BAR_SMITH_KG
+            EquipmentBarCategory.EZ_BAR -> Keys.PLATE_BAR_EZ_KG
+            EquipmentBarCategory.PRESS_MACHINE -> Keys.PLATE_BAR_PRESS_KG
+        }
+        context.ppluDataStore.edit { prefs ->
+            prefs[key] = weightKg.coerceIn(0.0, 100.0)
         }
     }
 }

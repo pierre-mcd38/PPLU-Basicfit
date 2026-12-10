@@ -6,6 +6,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.basicfit.pplu.data.local.PpluDatabase
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
+import com.basicfit.pplu.domain.model.ArchivedSetEntry
+import com.basicfit.pplu.domain.model.CurrentSetEntry
+import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.ImportMode
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -97,5 +100,91 @@ class WorkoutRepositoryOperationsTest {
         val afterDelete = repository.getSnapshot()
         assertTrue(afterDelete.sessionLogs.isEmpty())
         assertEquals(1, afterDelete.records["0_0_0"]?.history?.size)
+    }
+
+    @Test
+    fun undoOperationsRestoreClearedSetsHistoryEntryAndSessionLog() = runTest {
+        val seedJson = """
+            {
+              "version": 7,
+              "updatedAt": 2000,
+              "records": {
+                "0_0_0": {
+                  "currentSets": [
+                    {"kg": "80", "reps": "8", "done": true},
+                    {"kg": "80", "reps": "7", "done": false},
+                    {"kg": "75", "reps": "8", "done": false}
+                  ],
+                  "history": [
+                    {"date": "05/12/26", "sets": [{"kg": "77.5", "reps": "8"}]},
+                    {"date": "01/12/26", "sets": [{"kg": "75", "reps": "8"}]}
+                  ]
+                }
+              },
+              "sessionLogs": [
+                {
+                  "id": "0_2000",
+                  "workoutIdx": 0,
+                  "completedAtMs": 2000,
+                  "dateLabel": "05/12/26",
+                  "durationMin": 45,
+                  "completedSets": 18,
+                  "totalSets": 18,
+                  "exercisesCount": 6,
+                  "totalVolumeKg": 6200.0,
+                  "prCount": 1
+                }
+              ]
+            }
+        """.trimIndent()
+        repository.importPreparedBackup(
+            BackupMigrator.parseAndPrepareImport(seedJson).getOrThrow(),
+            ImportMode.REPLACE
+        )
+
+        // 1. applyWeightToOpenSets updates only non-done sets
+        val updatedCount = repository.applyWeightToOpenSets(0, 0, 0, "82.5")
+        assertEquals(2, updatedCount)
+        val afterPlateApply = repository.getSnapshot().records["0_0_0"]!!
+        assertEquals("80", afterPlateApply.currentSets[0].kg)
+        assertTrue(afterPlateApply.currentSets[0].done)
+        assertEquals("82.5", afterPlateApply.currentSets[1].kg)
+        assertEquals("82.5", afterPlateApply.currentSets[2].kg)
+
+        // 2. clearCurrentSets -> restoreCurrentSets
+        val previousSets = repository.clearCurrentSets(0, 0, 0)
+        assertEquals("80", previousSets[0].kg)
+        assertTrue(repository.getSnapshot().records["0_0_0"]!!.currentSets.all { it.kg.isEmpty() && !it.done })
+
+        repository.restoreCurrentSets(0, 0, 0, previousSets)
+        val restoredSets = repository.getSnapshot().records["0_0_0"]!!.currentSets
+        assertEquals(listOf(
+            CurrentSetEntry("80", "8", true),
+            CurrentSetEntry("82.5", "7", false),
+            CurrentSetEntry("82.5", "8", false)
+        ), restoredSets)
+
+        // 3. deleteHistoryEntry -> insertHistoryEntry at exact index
+        val removedHist = requireNotNull(repository.deleteHistoryEntry(0, 0, 0, 0))
+        assertEquals("05/12/26", removedHist.date)
+        assertEquals(1, repository.getSnapshot().records["0_0_0"]!!.history.size)
+
+        repository.insertHistoryEntry(0, 0, 0, 0, removedHist)
+        val restoredHist = repository.getSnapshot().records["0_0_0"]!!.history
+        assertEquals(2, restoredHist.size)
+        assertEquals("05/12/26", restoredHist[0].date)
+        assertEquals(listOf(ArchivedSetEntry("77.5", "8")), restoredHist[0].sets)
+        assertEquals("01/12/26", restoredHist[1].date)
+
+        // 4. deleteSessionLog -> restoreSessionLog
+        val log = repository.getSnapshot().sessionLogs.single()
+        repository.deleteSessionLog(log.id)
+        assertTrue(repository.getSnapshot().sessionLogs.isEmpty())
+
+        repository.restoreSessionLog(log)
+        val restoredLogs = repository.getSnapshot().sessionLogs
+        assertEquals(1, restoredLogs.size)
+        assertEquals(log.id, restoredLogs[0].id)
+        assertEquals(6200.0, restoredLogs[0].totalVolumeKg, 0.01)
     }
 }

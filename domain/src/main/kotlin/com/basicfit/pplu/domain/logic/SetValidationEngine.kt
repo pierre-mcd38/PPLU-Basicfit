@@ -61,6 +61,22 @@ object SetValidationEngine {
     fun hasAnyCurrentSetData(sets: List<CurrentSetEntry>): Boolean =
         sets.any { it.kg.trim().isNotEmpty() || it.reps.trim().isNotEmpty() || it.done }
 
+    fun stepWeightValue(currentRaw: String, placeholderRaw: String, deltaKg: Double): String {
+        val base = currentRaw.replace(',', '.').trim().toDoubleOrNull()
+            ?: placeholderRaw.replace(',', '.').trim().toDoubleOrNull()
+            ?: 0.0
+        val next = (base + deltaKg).coerceAtLeast(0.0)
+        return PlateCalculator.formatPreciseWeight(next)
+    }
+
+    fun stepRepsValue(currentRaw: String, placeholderRaw: String, deltaReps: Int): String {
+        val base = currentRaw.trim().toIntOrNull()
+            ?: placeholderRaw.trim().toIntOrNull()
+            ?: 0
+        val next = (base + deltaReps).coerceAtLeast(0)
+        return next.toString()
+    }
+
     fun toggleSetDone(
         exercise: ExerciseDefinition,
         variant: ExerciseVariant?,

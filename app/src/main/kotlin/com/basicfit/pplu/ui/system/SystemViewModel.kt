@@ -14,10 +14,12 @@ import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.AnalyticsDashboard
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.share.AndroidFileTransfer
 import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.platform.timer.NotificationPermissionStatus
 import com.basicfit.pplu.platform.timer.NotificationPermissions
+import com.basicfit.pplu.ui.components.UiSnackbarMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,8 +57,12 @@ class SystemViewModel(
     private val pendingImportState = MutableStateFlow<PreparedImport?>(null)
     private val autoBackupRunningState = MutableStateFlow(false)
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    private val _messages = MutableSharedFlow<UiSnackbarMessage>(extraBufferCapacity = 8)
+    val messages: SharedFlow<UiSnackbarMessage> = _messages.asSharedFlow()
+
+    private fun emitMessage(text: String) {
+        _messages.tryEmit(UiSnackbarMessage(text))
+    }
 
     val uiState: StateFlow<SystemUiState> = combine(
         combine(
@@ -100,7 +106,7 @@ class SystemViewModel(
     fun setKeepScreenOn(enabled: Boolean) {
         viewModelScope.launch {
             preferencesStore.setKeepScreenOn(enabled)
-            _messages.tryEmit(
+            emitMessage(
                 if (enabled) "Écran maintenu allumé en séance"
                 else "Extinction automatique d'écran rétablie"
             )
@@ -111,7 +117,7 @@ class SystemViewModel(
         viewModelScope.launch {
             val json = withContext(Dispatchers.IO) { repository.exportJsonSnapshot(prettyPrint = true) }
             val result = withContext(Dispatchers.IO) { AndroidFileTransfer.writeTextToUri(context, uri, json) }
-            _messages.tryEmit(
+            emitMessage(
                 if (result.isSuccess) "Sauvegarde JSON enregistrée"
                 else "Échec de l'enregistrement : ${result.exceptionOrNull()?.message}"
             )
@@ -124,7 +130,7 @@ class SystemViewModel(
             runCatching {
                 AndroidFileTransfer.shareJsonFile(context, json)
             }.onFailure {
-                _messages.tryEmit("Impossible d'ouvrir le partage : ${it.message}")
+                emitMessage("Impossible d'ouvrir le partage : ${it.message}")
             }
         }
     }
@@ -133,7 +139,7 @@ class SystemViewModel(
         viewModelScope.launch {
             val json = withContext(Dispatchers.IO) { repository.exportJsonSnapshot(prettyPrint = false) }
             AndroidFileTransfer.copyToClipboard(context, "Sauvegarde PPLU", json)
-            _messages.tryEmit("Code JSON copié dans le presse-papiers")
+            emitMessage("Code JSON copié dans le presse-papiers")
         }
     }
 
@@ -143,7 +149,7 @@ class SystemViewModel(
             readResult.onSuccess { raw ->
                 prepareImportFromRawText(raw)
             }.onFailure {
-                _messages.tryEmit("Erreur de lecture du fichier : ${it.message}")
+                emitMessage("Erreur de lecture du fichier : ${it.message}")
             }
         }
     }
@@ -153,7 +159,7 @@ class SystemViewModel(
         parsed.onSuccess { prepared ->
             pendingImportState.value = prepared
         }.onFailure { err ->
-            _messages.tryEmit(err.message ?: "Code JSON invalide ou corrompu")
+            emitMessage(err.message ?: "Code JSON invalide ou corrompu")
         }
     }
 
@@ -166,7 +172,7 @@ class SystemViewModel(
         viewModelScope.launch {
             repository.importPreparedBackup(prepared, mode)
             pendingImportState.value = null
-            _messages.tryEmit(
+            emitMessage(
                 if (mode == ImportMode.REPLACE) {
                     if (prepared.preview.migratedFromV5) "Sauvegarde v${prepared.preview.sourceVersion} migrée vers v7 et importée dans Room"
                     else "Sauvegarde importée avec succès"
@@ -184,7 +190,7 @@ class SystemViewModel(
                 context.contentResolver.takePersistableUriPermission(uri, flags)
             }
             if (permResult.isFailure) {
-                _messages.tryEmit("Impossible de conserver l'accès à ce dossier")
+                emitMessage("Impossible de conserver l'accès à ce dossier")
                 return@launch
             }
             val label = AutoBackupManager.extractReadableFolderLabel(uri)
@@ -199,7 +205,7 @@ class SystemViewModel(
     fun setAutoBackupEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesStore.setAutoBackupEnabled(enabled)
-            _messages.tryEmit(
+            emitMessage(
                 if (enabled) "Auto-sauvegarde activée après chaque séance"
                 else "Auto-sauvegarde mise en pause"
             )
@@ -215,10 +221,21 @@ class SystemViewModel(
         }
     }
 
-    fun deleteSessionLog(logId: String) {
+    fun deleteSessionLog(log: WorkoutSessionLog) {
         viewModelScope.launch {
-            repository.deleteSessionLog(logId)
-            _messages.tryEmit("Séance retirée du journal")
+            repository.deleteSessionLog(log.id)
+            _messages.tryEmit(
+                UiSnackbarMessage(
+                    message = "Séance du ${log.dateLabel} retirée du journal",
+                    actionLabel = "Annuler",
+                    onAction = {
+                        viewModelScope.launch {
+                            repository.restoreSessionLog(log)
+                            emitMessage("Séance restaurée dans le journal")
+                        }
+                    }
+                )
+            )
         }
     }
 
@@ -228,9 +245,9 @@ class SystemViewModel(
         try {
             val res = manager.backupNow(onlyIfEnabled = onlyIfEnabled)
             res.onSuccess {
-                _messages.tryEmit(successMsg)
+                emitMessage(successMsg)
             }.onFailure { err ->
-                _messages.tryEmit(err.message ?: "Échec de l'auto-sauvegarde")
+                emitMessage(err.message ?: "Échec de l'auto-sauvegarde")
             }
         } finally {
             autoBackupRunningState.value = false
