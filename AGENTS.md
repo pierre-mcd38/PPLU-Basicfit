@@ -1,0 +1,44 @@
+# AGENTS.md — Règles & Contexte du Projet PPLU Basic-Fit
+
+Ce fichier est lu automatiquement par Antigravity au début de chaque conversation dans ce dépôt.
+
+---
+
+## 1. Préférences de communication et de travail
+
+- **Langue** : répondre en français, de manière claire et concise.
+- **Format des plans pour l'utilisateur** : décrire uniquement les changements concrets et fonctionnels (ex. « ajouter un graphique », « rendre l'objectif cliquable »), **sans citer de noms de fichiers, classes, modules ni jargon technique**, sauf demande explicite.
+- **Alimentation continue des règles** : lorsque l'utilisateur formule une nouvelle préférence, contrainte produit ou règle durable, l'ajouter directement dans ce fichier `AGENTS.md` pour qu'elle s'applique aux prochaines conversations.
+
+---
+
+## 2. Règles produit (PPLU Basic-Fit)
+
+- **Philosophie « Zéro friction »** : application Android 100 % native (Kotlin + Jetpack Compose Material 3), 100 % hors-ligne, sans compte ni abonnement.
+- **Notification chrono / Écran verrouillé / Samsung Now Bar** : garder un affichage minimaliste et épuré (uniquement `Pause/Reprendre` et `Arrêter`). Ne **pas** ajouter de bouton `+15s` ni de texte indiquant l'exercice suivant sur la notification (les réglages rapides restent dans l'app).
+- **Données & Mises à jour Obtainium** :
+  - Conserver 100 % de rétrocompatibilité avec les sauvegardes JSON `v5`, `v6` et `v7`.
+  - Utiliser des migrations Room explicites avec `exportSchema = true` (jamais de `fallbackToDestructiveMigration`), et préserver `applicationId`, schéma de version et keystore.
+
+---
+
+## 3. Contexte technique & Build
+
+- **Architecture Gradle multi-modules** :
+  - `:domain` (`domain/`, Kotlin JVM pur) : programme `PpluProgram` v7 (`PUSH`, `PULL`, `LEGS`, `UPPER`, 3 variantes/exercice, `volumeData`, `biomechanicsRules`, `orderGroup` + verrous), modèles (`ProgramModels`, `TrackingModels`, `WorkoutCalculations`) et moteurs (`ProgressionEngine`, `WarmupCalculator`, `PulleyCalculator`, `SetValidationEngine`, `WorkoutAnalyticsEngine`, `BackupMigrator`).
+  - `:app` (`app/`, Android `com.basicfit.pplu.kt`, `compileSdk`/`targetSdk` 36, `minSdk` 26, AGP `8.9.1`, Kotlin `2.1.10`, Gradle `8.11.1`) :
+    - Persistance Room v2 (`PpluDatabase` avec `MIGRATION_1_2` et schémas dans `app/schemas/`, `PpluDao` avec requêtes ciblées, entités incluant `workout_session_log`), `UserPreferencesStore` (DataStore), `WorkoutRepository`.
+    - Plateforme : `RestTimerService` (`ForegroundService` `specialUse` + `AlarmManager` + Now Bar), `StoryCardRenderer` (PNG 9:16), `AndroidFileTransfer`, `AutoBackupManager` (sauvegarde automatique SAF).
+    - Interface : thème sombre Obsidian, navigation bas 5 onglets avec reprise intelligente de séance, saisies avec *debounce* 250 ms et protection du focus, tableau de bord Activité & Régularité (28j, volume réel 7j vs cible).
+- **CI/CD & Signature (`.github/workflows/build-android.yml`)** :
+  - Keystore `app/pplu-debug.keystore` (override optionnel via secrets `PPLU_KEYSTORE_BASE64` / `PPLU_STORE_*`).
+  - `versionCode = maxOf(300, 300 + ciRunNumber)`, `versionName = "3.0.$ciRunNumber"`, GitHub Release `v3.0.<run>` compatible Obtainium.
+- **Compilation & tests sous Windows** :
+  - Le `java` global du `PATH` étant Java 8, définir `$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"` avant Gradle :
+  ```powershell
+  $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+  .\gradlew.bat :domain:test :app:testDebugUnitTest :app:assembleRelease --no-daemon
+  ```
+- **Points d'attention** :
+  - **Qualité** : SonarCloud (`pierre-mcd38_PPLU-Basicfit`), exclusion CPD sur `PpluProgram.kt`.
+  - **Now Bar sur APK sideloadé (One UI 8+)** : Samsung peut exiger d'activer *« Notifications en direct pour toutes les applis »* dans les Options de développement.
