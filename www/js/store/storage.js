@@ -21,14 +21,14 @@ export function getDefaultOrder(wIdx) {
 
 export function createEmptyDB() {
     return {
-        version: 6,
+        version: 7,
         updatedAt: 0,
         selectedVariants: {},
         sessionStartTimes: {},
         exerciseOrder: {
             0: [0, 1, 2, 3, 4, 5],
             1: [0, 1, 2, 3, 4, 5],
-            2: [0, 1, 2, 3, 4],
+            2: [0, 1, 2, 3, 4, 5, 6],
             3: [0, 1, 2, 3, 4, 5, 6]
         },
         records: {}
@@ -126,6 +126,133 @@ function migrateLegacyV5ToV6(data) {
     return data;
 }
 
+/**
+ * Migre automatiquement une sauvegarde v6 vers le référentiel v7
+ * (Hypertrophie optimale : Overhead triceps, Tirage large, RDL/Adducteurs en LEGS, Bayesian Curl en UPPER).
+ */
+function migrateV6ToV7(data) {
+    if (!data || typeof data !== "object" || (data.version && data.version >= 7)) {
+        return data;
+    }
+
+    const oldRec = data.records || {};
+    const newRec = { ...oldRec };
+
+    const remapRecordKey = pairs => {
+        const snapshot = {};
+        pairs.forEach(([fromKey]) => {
+            if (oldRec[fromKey] !== undefined) {
+                snapshot[fromKey] = JSON.parse(JSON.stringify(oldRec[fromKey]));
+                delete newRec[fromKey];
+            }
+        });
+        pairs.forEach(([fromKey, toKey]) => {
+            if (snapshot[fromKey] !== undefined) {
+                newRec[toKey] = snapshot[fromKey];
+            }
+        });
+    };
+
+    // 1. PUSH : Triceps Pushdown (4 -> 5) & Overhead Poulie passé en Principal (5 -> 4)
+    remapRecordKey([
+        ["0_4_0", "0_5_0"],
+        ["0_4_1", "0_5_1"],
+        ["0_4_2", "0_5_2"],
+        ["0_5_1", "0_4_0"],
+        ["0_5_2", "0_4_1"],
+        ["0_5_0", "0_4_2"]
+    ]);
+
+    // 2. PULL : Tirage unilatéral V1 <-> V2 (1_0), Oiseau croisé V1 <-> V2 (1_3)
+    remapRecordKey([
+        ["1_0_1", "1_0_2"],
+        ["1_0_2", "1_0_1"],
+        ["1_3_1", "1_3_2"],
+        ["1_3_2", "1_3_1"]
+    ]);
+
+    // 3. LEGS : Insertion Chaîne postérieure (pos 1) & Adducteurs (pos 4)
+    // Leg Curl (1 -> 2), Leg Ext (2 -> 3), Mollets (3 -> 5), Abdos (4 -> 6)
+    remapRecordKey([
+        ["2_1_0", "2_2_0"],
+        ["2_1_1", "2_2_1"],
+        ["2_1_2", "2_2_2"],
+        ["2_2_0", "2_3_0"],
+        ["2_2_1", "2_3_1"],
+        ["2_2_2", "2_3_2"],
+        ["2_3_0", "2_5_0"],
+        ["2_3_1", "2_5_1"],
+        ["2_3_2", "2_5_2"],
+        ["2_4_0", "2_6_0"],
+        ["2_4_1", "2_6_2"],
+        ["2_4_2", "2_6_1"]
+    ]);
+
+    // 4. UPPER : Ancien Curl face poulie (3_5_0) déplacé en V2 (3_5_2), 3_5_0 vierge pour Bayesian Curl
+    remapRecordKey([
+        ["3_5_0", "3_5_2"]
+    ]);
+
+    data.records = newRec;
+
+    if (data.selectedVariants && typeof data.selectedVariants === "object") {
+        const oldSv = data.selectedVariants;
+        const nextSv = { ...oldSv };
+
+        // PUSH
+        if (oldSv["0_4"] !== undefined) {
+            nextSv["0_5"] = oldSv["0_4"];
+        } else {
+            delete nextSv["0_5"];
+        }
+        if (oldSv["0_5"] !== undefined) {
+            const vMap05 = { 0: 2, 1: 0, 2: 1 };
+            nextSv["0_4"] = vMap05[oldSv["0_5"]] !== undefined ? vMap05[oldSv["0_5"]] : oldSv["0_5"];
+        } else {
+            delete nextSv["0_4"];
+        }
+
+        // PULL
+        if (oldSv["1_0"] === 1) nextSv["1_0"] = 2;
+        else if (oldSv["1_0"] === 2) nextSv["1_0"] = 1;
+
+        if (oldSv["1_3"] === 1) nextSv["1_3"] = 2;
+        else if (oldSv["1_3"] === 2) nextSv["1_3"] = 1;
+
+        // LEGS
+        if (oldSv["2_1"] !== undefined) nextSv["2_2"] = oldSv["2_1"];
+        else delete nextSv["2_2"];
+
+        if (oldSv["2_2"] !== undefined) nextSv["2_3"] = oldSv["2_2"];
+        else delete nextSv["2_3"];
+
+        if (oldSv["2_3"] !== undefined) nextSv["2_5"] = oldSv["2_3"];
+        else delete nextSv["2_5"];
+
+        if (oldSv["2_4"] !== undefined) {
+            const vMap24 = { 0: 0, 1: 2, 2: 1 };
+            nextSv["2_6"] = vMap24[oldSv["2_4"]] !== undefined ? vMap24[oldSv["2_4"]] : oldSv["2_4"];
+        } else {
+            delete nextSv["2_6"];
+        }
+
+        delete nextSv["2_1"];
+        delete nextSv["2_4"];
+
+        // UPPER
+        if (oldSv["3_5"] === 0) {
+            nextSv["3_5"] = 2;
+        } else {
+            delete nextSv["3_5"];
+        }
+
+        data.selectedVariants = nextSv;
+    }
+
+    data.version = 7;
+    return data;
+}
+
 function isValidOrderPermutation(arr, len) {
     if (!Array.isArray(arr) || arr.length !== len) return false;
     const seen = new Set();
@@ -142,6 +269,7 @@ function isValidOrderPermutation(arr, len) {
 export function normalizeDB(data) {
     if (!data || typeof data !== "object") return createEmptyDB();
     migrateLegacyV5ToV6(data);
+    migrateV6ToV7(data);
     if (!data.selectedVariants || typeof data.selectedVariants !== "object") {
         data.selectedVariants = {};
     }

@@ -11,7 +11,7 @@ class PpluProgramTest {
     fun programContainsExactWorkoutsAndVariantCounts() {
         assertEquals(4, PpluProgram.workouts.size)
         assertEquals(listOf("push", "pull", "legs", "upper"), PpluProgram.workouts.map { it.id })
-        assertEquals(listOf(6, 6, 5, 7), PpluProgram.workouts.map { it.exercises.size })
+        assertEquals(listOf(6, 6, 7, 7), PpluProgram.workouts.map { it.exercises.size })
 
         PpluProgram.workouts.forEach { w ->
             w.exercises.forEach { ex ->

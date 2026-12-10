@@ -39,10 +39,10 @@ class BackupRoomRoundTripTest {
     }
 
     @Test
-    fun v6BackupRoundTripsThroughRoomWithoutAnyLoss() = runTest {
-        val rawV6 = """
+    fun v7BackupRoundTripsThroughRoomWithoutAnyLoss() = runTest {
+        val rawV7 = """
             {
-              "version": 6,
+              "version": 7,
               "updatedAt": 1765280000123,
               "selectedVariants": {
                 "0_0": 2,
@@ -55,7 +55,7 @@ class BackupRoomRoundTripTest {
               "exerciseOrder": {
                 "0": [0, 1, 2, 3, 4, 5],
                 "1": [1, 0, 2, 3, 4, 5],
-                "2": [0, 1, 2, 3, 4],
+                "2": [0, 1, 2, 3, 4, 5, 6],
                 "3": [0, 1, 2, 3, 4, 5, 6]
               },
               "records": {
@@ -126,7 +126,7 @@ class BackupRoomRoundTripTest {
             }
         """.trimIndent()
 
-        val prepared = BackupMigrator.parseAndPrepareImport(rawV6).getOrThrow()
+        val prepared = BackupMigrator.parseAndPrepareImport(rawV7).getOrThrow()
         repository.importPreparedBackup(prepared, ImportMode.REPLACE)
 
         val exportedJson = repository.exportJsonSnapshot(prettyPrint = true)
@@ -140,7 +140,7 @@ class BackupRoomRoundTripTest {
     }
 
     @Test
-    fun v5BackupImportsIntoRoomAndExportsAsV6() = runTest {
+    fun v5BackupImportsIntoRoomAndExportsAsV7() = runTest {
         val rawV5 = """
             {
               "version": 5,
@@ -167,9 +167,9 @@ class BackupRoomRoundTripTest {
         val exportedJson = repository.exportJsonSnapshot(prettyPrint = false)
         val reParsed = BackupMigrator.parseAndPrepareImport(exportedJson).getOrThrow()
 
-        assertEquals(6, reParsed.snapshot.version)
+        assertEquals(7, reParsed.snapshot.version)
         assertEquals(0, reParsed.snapshot.selectedVariants["0_2"])
-        assertEquals(1, reParsed.snapshot.selectedVariants["1_0"])
+        assertEquals(2, reParsed.snapshot.selectedVariants["1_0"])
         assertEquals("Banc 30°", reParsed.snapshot.records["0_2_0"]?.note)
         assertEquals(1, reParsed.snapshot.records["0_2_0"]?.history?.size)
     }
@@ -178,7 +178,7 @@ class BackupRoomRoundTripTest {
     fun safeMergeKeepsLocalDataAndDeduplicatesHistory() = runTest {
         val localJson = """
             {
-              "version": 6,
+              "version": 7,
               "updatedAt": 100,
               "records": {
                 "2_0_0": {
@@ -194,7 +194,7 @@ class BackupRoomRoundTripTest {
 
         val incomingJson = """
             {
-              "version": 6,
+              "version": 7,
               "updatedAt": 200,
               "records": {
                 "0_0_0": {

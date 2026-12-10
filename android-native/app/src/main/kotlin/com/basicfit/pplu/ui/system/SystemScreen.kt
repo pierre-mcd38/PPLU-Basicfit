@@ -351,11 +351,11 @@ fun SystemScreen(
             }
         }
 
-        // 4. Règles biomécaniques Long Biceps
+        // 4. Principes d'Hypertrophie & Exécution
         item(key = "sys-biomechanics") {
             SystemSectionCard(
-                title = "Sécurité Biomécanique Long Biceps",
-                badge = "Protocole Strict",
+                title = "Principes d'Hypertrophie",
+                badge = "Science-Based",
                 badgeColor = ObsidianColors.SuccessLight,
                 badgeBg = ObsidianColors.SuccessContainer
             ) {
@@ -415,14 +415,14 @@ fun SystemScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Colle ton JSON v5/v6 (ou l'ancien HTML auto-porteur).",
+                        text = "Colle ton JSON v5/v6/v7 (ou l'ancien HTML auto-porteur).",
                         style = MaterialTheme.typography.bodySmall,
                         color = ObsidianColors.TextSecondary
                     )
                     OutlinedTextField(
                         value = pasteText,
                         onValueChange = { pasteText = it },
-                        placeholder = { Text("{\"version\":6, ...}") },
+                        placeholder = { Text("{\"version\":7, ...}") },
                         minLines = 5,
                         maxLines = 8,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -490,7 +490,7 @@ private fun ImportConfirmationDialog(
                         border = BorderStroke(1.dp, ObsidianColors.Warning.copy(alpha = 0.45f))
                     ) {
                         Text(
-                            text = "Sauvegarde v${preview.sourceVersion} détectée : migration automatique v5 → v6 appliquée.",
+                            text = "Sauvegarde v${preview.sourceVersion} détectée : migration automatique v${preview.sourceVersion} → v7 appliquée.",
                             style = MaterialTheme.typography.labelSmall,
                             color = ObsidianColors.WarningLight,
                             modifier = Modifier.padding(10.dp)

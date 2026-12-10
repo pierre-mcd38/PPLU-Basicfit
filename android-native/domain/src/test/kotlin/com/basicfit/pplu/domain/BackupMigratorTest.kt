@@ -10,10 +10,10 @@ import org.junit.Test
 class BackupMigratorTest {
 
     @Test
-    fun roundTripV6JsonPreservesAllFieldsWithoutLoss() {
-        val sampleV6 = """
+    fun roundTripV7JsonPreservesAllFieldsWithoutLoss() {
+        val sampleV7 = """
             {
-              "version": 6,
+              "version": 7,
               "updatedAt": 1765280000123,
               "selectedVariants": {
                 "0_0": 1,
@@ -26,7 +26,7 @@ class BackupMigratorTest {
               "exerciseOrder": {
                 "0": [0, 2, 1, 3, 4, 5],
                 "1": [0, 1, 2, 3, 4, 5],
-                "2": [0, 1, 2, 3, 4],
+                "2": [0, 1, 2, 3, 4, 5, 6],
                 "3": [0, 1, 2, 3, 4, 5, 6]
               },
               "records": {
@@ -97,9 +97,9 @@ class BackupMigratorTest {
             }
         """.trimIndent()
 
-        val prepared = BackupMigrator.parseAndPrepareImport(sampleV6).getOrThrow()
+        val prepared = BackupMigrator.parseAndPrepareImport(sampleV7).getOrThrow()
         assertFalse(prepared.preview.migratedFromV5)
-        assertEquals(6, prepared.preview.sourceVersion)
+        assertEquals(7, prepared.preview.sourceVersion)
         assertEquals(3, prepared.preview.totalHistoryEntries)
 
         val reExported = BackupMigrator.encodeToJson(prepared.snapshot, prettyPrint = true)
@@ -109,7 +109,7 @@ class BackupMigratorTest {
     }
 
     @Test
-    fun migratesLegacyV5BackupToV6Correctly() {
+    fun migratesLegacyV5BackupThroughV6ToV7Correctly() {
         val sampleV5 = """
             {
               "version": 5,
@@ -155,21 +155,83 @@ class BackupMigratorTest {
         assertTrue(prepared.preview.migratedFromV5)
         assertEquals(5, prepared.preview.sourceVersion)
         val snap = prepared.snapshot
-        assertEquals(6, snap.version)
+        assertEquals(7, snap.version)
 
-        // Remapping selectedVariants
+        // Remapping selectedVariants (v5 -> v6 -> v7)
         assertEquals(0, snap.selectedVariants["0_1"])
         assertEquals(0, snap.selectedVariants["0_2"])
-        assertEquals(2, snap.selectedVariants["1_0"])
+        assertEquals(1, snap.selectedVariants["1_0"])
         assertEquals(2, snap.selectedVariants["3_0"])
         assertEquals(1, snap.selectedVariants["3_4"])
 
-        // Remapping records
+        // Remapping records (v5 -> v6 -> v7)
         assertEquals("Écarté poulie", snap.records["0_2_0"]?.note)
         assertEquals("Shoulder press", snap.records["0_1_0"]?.note)
-        assertEquals("Tirage unilatéral", snap.records["1_0_2"]?.note)
+        assertEquals("Tirage unilatéral", snap.records["1_0_1"]?.note)
         assertEquals("Guidé incliné", snap.records["3_0_2"]?.note)
         assertEquals("EL poulie", snap.records["3_4_1"]?.note)
+    }
+
+    @Test
+    fun migratesV6BackupToV7Correctly() {
+        val sampleV6 = """
+            {
+              "version": 6,
+              "updatedAt": 1765280000000,
+              "selectedVariants": {
+                "0_4": 0,
+                "0_5": 1,
+                "1_0": 1,
+                "1_3": 2,
+                "2_1": 0,
+                "2_4": 1,
+                "3_5": 0
+              },
+              "exerciseOrder": {
+                "2": [0, 1, 2, 3, 4]
+              },
+              "records": {
+                "0_4_0": {"note": "Pushdown barre V"},
+                "0_5_1": {"note": "Overhead corde"},
+                "1_0_1": {"note": "Tirage unilatéral"},
+                "1_3_2": {"note": "Oiseau croisé"},
+                "2_1_0": {"note": "Leg Curl assis"},
+                "2_2_0": {"note": "Leg Extension"},
+                "2_3_0": {"note": "Mollets presse"},
+                "2_4_1": {"note": "Crunch machine"},
+                "3_5_0": {"note": "Curl face poulie"}
+              }
+            }
+        """.trimIndent()
+
+        val prepared = BackupMigrator.parseAndPrepareImport(sampleV6).getOrThrow()
+        assertTrue(prepared.preview.migratedFromV5)
+        assertEquals(6, prepared.preview.sourceVersion)
+        val snap = prepared.snapshot
+        assertEquals(7, snap.version)
+
+        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), snap.exerciseOrder["2"])
+
+        assertEquals(0, snap.selectedVariants["0_5"])
+        assertEquals(0, snap.selectedVariants["0_4"])
+        assertEquals(2, snap.selectedVariants["1_0"])
+        assertEquals(1, snap.selectedVariants["1_3"])
+        assertEquals(0, snap.selectedVariants["2_2"])
+        assertEquals(2, snap.selectedVariants["2_6"])
+        assertEquals(null, snap.selectedVariants["2_1"])
+        assertEquals(null, snap.selectedVariants["2_4"])
+        assertEquals(2, snap.selectedVariants["3_5"])
+
+        assertEquals("Pushdown barre V", snap.records["0_5_0"]?.note)
+        assertEquals("Overhead corde", snap.records["0_4_0"]?.note)
+        assertEquals("Tirage unilatéral", snap.records["1_0_2"]?.note)
+        assertEquals("Oiseau croisé", snap.records["1_3_1"]?.note)
+        assertEquals("Leg Curl assis", snap.records["2_2_0"]?.note)
+        assertEquals("Leg Extension", snap.records["2_3_0"]?.note)
+        assertEquals("Mollets presse", snap.records["2_5_0"]?.note)
+        assertEquals("Crunch machine", snap.records["2_6_2"]?.note)
+        assertEquals("Curl face poulie", snap.records["3_5_2"]?.note)
+        assertEquals(null, snap.records["3_5_0"])
     }
 
     @Test
@@ -177,7 +239,7 @@ class BackupMigratorTest {
         val html = """
             <!DOCTYPE html>
             <html><body><script>
-            window.__INITIAL_DB__ = {"version": 6, "updatedAt": 42, "selectedVariants": {"0_0": 2}, "records": {}};
+            window.__INITIAL_DB__ = {"version": 7, "updatedAt": 42, "selectedVariants": {"0_0": 2}, "records": {}};
             </script></body></html>
         """.trimIndent()
 
@@ -190,7 +252,7 @@ class BackupMigratorTest {
     fun repairsInvalidExerciseOrderPermutationsAndMergesSafely() {
         val brokenJson = """
             {
-              "version": 6,
+              "version": 7,
               "updatedAt": 100,
               "exerciseOrder": {
                 "0": [0, 0, 1, 2, 3, 4]
@@ -210,7 +272,7 @@ class BackupMigratorTest {
         val local = BackupMigrator.parseAndPrepareImport(
             """
             {
-              "version": 6,
+              "version": 7,
               "updatedAt": 90,
               "records": {
                 "0_0_0": {

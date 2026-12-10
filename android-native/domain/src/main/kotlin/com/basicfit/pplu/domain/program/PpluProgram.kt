@@ -8,7 +8,7 @@ import com.basicfit.pplu.domain.model.WorkoutPlan
 
 /**
  * Catalogue statique complet du programme PPLU 4 jours Basic-Fit.
- * 3 séries effectives par exercice (6–12 reps) avec protection stricte du tendon du long biceps.
+ * 3 séries effectives par exercice (6–12 reps) — Hypertrophie optimale & amplitude complète.
  */
 object PpluProgram {
 
@@ -19,7 +19,7 @@ object PpluProgram {
             subTab = "6 Exos • 18 S.",
             tab = "1. PUSH (6 Exos)",
             title = "SÉANCE 1 : PUSH",
-            subtitle = "2 Pectoraux • 2 Épaules • 2 Triceps (3 séries effectives • Gouttière bicipitale protégée)",
+            subtitle = "2 Pectoraux • 2 Épaules • 2 Triceps (3 séries effectives • Amplitude complète)",
             exercises = listOf(
                 ExerciseDefinition(
                     muscle = "Pectoraux (Faisceau moyen)",
@@ -32,22 +32,22 @@ object PpluProgram {
                     restSec = 180,
                     variants = listOf(
                         ExerciseVariant(
-                            name = "Chest Press assise",
-                            grip = "Poignées verticales en prise neutre (ou pronation siège haut)",
-                            bio = "Coudes fléchis à 45° dans le plan scapulaire. Contrôle la descente (2s) et règle le siège pour stopper bras parallèles au buste (zéro hyperextension)."
+                            name = "Chest Press convergente / assise",
+                            grip = "Poignées horizontales ou semi-pronation, épaules basses et omoplates serrées",
+                            bio = "Descends lentement (2s) jusqu'à l'étirement complet des pectoraux en bas, puis pousse de manière explosive sans décoller les épaules du dossier."
                         ),
                         ExerciseVariant(
                             name = "Développé couché haltères",
-                            grip = "Prise semi-pronation à 30-45° (haltères en biais)",
-                            bio = "Garde les coudes à 45° du buste dans le plan scapulaire. Contrôle la descente (2s) jusqu'à amener les bras parallèles au sol sans descendre sous le buste."
+                            grip = "Prise semi-pronation à 30-45° (haltères légèrement en biais)",
+                            bio = "Coudes à 45° du buste, descends les haltères sous la ligne du torse pour un étirement profond des pectoraux (2s), puis remonte en convergeant légèrement."
                         ),
                         ExerciseVariant(
                             name = "Cadre guidé plat",
-                            grip = "Prise pronation 1,5x largeur d'épaules, pouces fermés",
-                            bio = "Prise modérée et coudes rentrés à 45° dans le plan scapulaire. Règle impérativement les butées de sécurité pour stopper la barre 2-4 cm au-dessus du torse avant toute hyperextension."
+                            grip = "Prise pronation 1,5x largeur d'épaules, poignets alignés",
+                            bio = "Coudes à 45°, contrôle la descente (2s) jusqu'à effleurer le milieu des pectoraux pour maximiser l'étirement sous tension."
                         )
                     ),
-                    bio = "Coudes fléchis à 45° dans le plan scapulaire. Contrôle la descente (2s) et stoppe bras parallèles au buste (zéro hyperextension)."
+                    bio = "Descends lentement (2s) jusqu'à l'étirement complet des pectoraux en bas, puis pousse de manière explosive sans décoller les épaules du dossier."
                 ),
                 ExerciseDefinition(
                     muscle = "Deltoïdes Antérieurs & Moyens",
@@ -60,22 +60,22 @@ object PpluProgram {
                     restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
-                            name = "Shoulder Press machine",
-                            grip = "Poignées parallèles intérieures en prise neutre",
-                            bio = "Utilise les poignées intérieures en prise neutre (plan scapulaire à 30°). Règle le siège pour ne pas descendre sous le niveau du menton."
+                            name = "Shoulder Press machine (convergente)",
+                            grip = "Poignées ergonomiques pronation ou neutres, coudes légèrement devant le buste",
+                            bio = "Pousse dans le plan scapulaire (coudes à 30° devant soi) avec une descente contrôlée (2s) en amplitude complète jusqu'à hauteur des épaules/oreilles."
                         ),
                         ExerciseVariant(
                             name = "Développé épaules haltères (75-80°)",
-                            grip = "Prise neutre ou semi-pronation à 45°",
-                            bio = "Dossier à 75-80°, coudes rentrés de 30° vers l'avant dans le plan scapulaire. Stoppe la descente au niveau du menton/oreilles."
+                            grip = "Prise pronation ou semi-pronation, coudes à 30° devant le buste",
+                            bio = "Dossier à 75-80°, descends les haltères en amplitude complète jusqu'aux épaules/oreilles pour étirer les deltoïdes, puis pousse sans cambrer les lombaires."
                         ),
                         ExerciseVariant(
-                            name = "Développé épaules poulie basse (prise neutre)",
-                            grip = "Poignées D en prise neutre (ou unilatéral), coudes à 30° devant soi",
-                            bio = "Pousse dans le plan scapulaire avec une liberté totale du poignet et de l'épaule, sans verrouillage articulaire ni descente sous le menton."
+                            name = "Développé militaire cadre guidé assis",
+                            grip = "Prise pronation légèrement plus large que les épaules",
+                            bio = "Banc à 80° devant la barre, descends sous contrôle jusqu'au niveau du menton/clavicules pour une surcharge maximale très stable."
                         )
                     ),
-                    bio = "Pousse dans le plan scapulaire (coudes rentrés de 30° vers l'avant) sans descendre sous le niveau du menton."
+                    bio = "Pousse dans le plan scapulaire (coudes à 30° devant soi) avec une descente contrôlée (2s) en amplitude complète jusqu'à hauteur des épaules/oreilles."
                 ),
                 ExerciseDefinition(
                     muscle = "Haut des Pectoraux (Claviculaire)",
@@ -89,21 +89,21 @@ object PpluProgram {
                     variants = listOf(
                         ExerciseVariant(
                             name = "Écarté poulie basse (de bas en haut)",
-                            grip = "Poignées D en prise neutre stricte (paumes face à face, coudes fléchis 20°)",
-                            bio = "Placé après les 2 développés : garde les coudes légèrement fléchis devant le plan du buste en prise neutre stricte (jamais de supination ni d'étirement derrière les épaules)."
+                            grip = "Poignées D en prise neutre/semi-supination, coudes légèrement fléchis (15-20°)",
+                            bio = "Trajectoire diagonale de bas en haut alignée sur les fibres claviculaires : laisse les bras s'étirer pleinement en bas/arrière (2s) puis rassemble les mains devant le haut du sternum."
                         ),
                         ExerciseVariant(
                             name = "Développé incliné haltères (30°)",
-                            grip = "Prise semi-pronation à 30° (ou prise neutre)",
-                            bio = "Banc incliné à 30° max pour cibler le faisceau claviculaire. Garde les coudes à 45° sans descendre sous la ligne du buste (permutable via ↑ en début de séance)."
+                            grip = "Prise semi-pronation à 30-45°",
+                            bio = "Banc incliné à 30° : descends profondément de chaque côté du haut des pectoraux (2s) pour maximiser l'étirement du faisceau claviculaire."
                         ),
                         ExerciseVariant(
                             name = "Cadre guidé incliné (30°)",
-                            grip = "Prise pronation moyenne, poignets strictement alignés",
-                            bio = "Prise modérée et coudes rentrés à 45° dans le plan scapulaire. Règle les butées du cadre guidé pour stopper 2-4 cm au-dessus du haut des pecs avant toute hyperextension."
+                            grip = "Prise pronation 1,5x largeur d'épaules, poignets alignés",
+                            bio = "Banc à 30°, descends la barre sous contrôle jusqu'à effleurer le haut des pectoraux (sous les clavicules) avant de pousser."
                         )
                     ),
-                    bio = "Placé en 3e position après les 2 développés polyarticulaires pour isoler le faisceau claviculaire sans hyperextension d'épaule (permutable via ↑ si variante haltères V1)."
+                    bio = "Trajectoire diagonale de bas en haut alignée sur les fibres claviculaires : laisse les bras s'étirer pleinement en bas/arrière (2s) puis rassemble les mains devant le haut du sternum."
                 ),
                 ExerciseDefinition(
                     muscle = "Deltoïdes Latéraux",
@@ -116,25 +116,25 @@ object PpluProgram {
                     restSec = 120,
                     variants = listOf(
                         ExerciseVariant(
-                            name = "Élévations latérales poulie basse",
-                            grip = "Poignée D ou sangle de poignet neutre (câble devant soi)",
-                            bio = "Passe toujours le câble devant le bassin (jamais derrière le dos). Monte dans le plan scapulaire (30° avant) jusqu'à l'horizontale."
+                            name = "Élévations latérales poulie (hauteur hanche)",
+                            grip = "Poignée D ou sangle de poignet (poulie réglée hauteur de hanche/poignet)",
+                            bio = "Poulie réglée à hauteur de hanche pour placer la tension maximale en position étirée : croise légèrement devant la cuisse puis élève dans le plan scapulaire (30° avant) jusqu'à l'horizontale."
                         ),
                         ExerciseVariant(
                             name = "Machine élévations latérales",
-                            grip = "Mains ouvertes relâchées, poussée par les coudes",
-                            bio = "Pousse uniquement avec les coudes contre les boudins (mains relâchées) jusqu'à l'horizontale sans hausser les trapèzes."
+                            grip = "Mains relâchées, poussée directe par les coudes",
+                            bio = "Pousse uniquement avec les coudes contre les boudins jusqu'à l'horizontale avec une phase négative contrôlée (2s) sans hausser les trapèzes."
                         ),
                         ExerciseVariant(
                             name = "Élévations latérales haltères assis",
-                            grip = "Prise neutre, paumes tournées vers les cuisses",
-                            bio = "Buste fixe sans élan, monte les haltères dans le plan scapulaire (30° devant soi) jusqu'à l'horizontale en gardant les épaules basses."
+                            grip = "Prise neutre, paumes vers les cuisses",
+                            bio = "Buste gainé sans élan, monte dans le plan scapulaire (30° devant soi) jusqu'à l'horizontale et retiens 2s à la descente."
                         )
                     ),
-                    bio = "Passe toujours le câble devant le bassin (jamais derrière le dos). Monte dans le plan scapulaire (30° avant) jusqu'à l'horizontale."
+                    bio = "Poulie réglée à hauteur de hanche pour placer la tension maximale en position étirée : croise légèrement devant la cuisse puis élève dans le plan scapulaire (30° avant) jusqu'à l'horizontale."
                 ),
                 ExerciseDefinition(
-                    muscle = "Triceps (Chefs Latéral & Médial)",
+                    muscle = "Triceps (Chef Long — Étirement)",
                     sets = "3 x 8-10",
                     numSets = 3,
                     repMin = 8,
@@ -144,25 +144,25 @@ object PpluProgram {
                     restSec = 120,
                     variants = listOf(
                         ExerciseVariant(
-                            name = "Extensions triceps poulie haute (Barre V)",
-                            grip = "Barre en V coudée en prise semi-pronation à 45°",
-                            bio = "La prise semi-pronation (barre en V) évite l'enroulement d'épaule de la barre droite. Épaules basses verrouillées, zéro dips."
+                            name = "Extensions triceps Overhead poulie (corde)",
+                            grip = "Corde double en prise neutre • Dos à la poulie (hauteur bassin/milieu)",
+                            bio = "Dos à la poulie, buste légèrement penché et coudes fixes pointés vers l'avant/haut : laisse les avant-bras plier au maximum derrière la tête pour un étirement complet du chef long, puis étends à fond."
                         ),
                         ExerciseVariant(
-                            name = "Extension poulie haute unilatérale",
-                            grip = "Poignée D ou boule du câble en prise neutre",
-                            bio = "Garde le coude fixé le long des côtes et verrouille l'épaule basse en prise neutre stricte sur toute l'extension."
+                            name = "Extensions triceps Overhead poulie unilatéral",
+                            grip = "Sangle, poignée D ou boule du câble • Un bras, coude fixe aligné au câble",
+                            bio = "Bras au-dessus de la tête aligné dans l'axe du câble : flexion complète du coude en bas pour étirer le chef long au maximum, puis extension complète."
                         ),
                         ExerciseVariant(
-                            name = "Extensions poulie haute corde",
-                            grip = "Corde double en prise neutre (paumes face à face)",
-                            bio = "Épaules basses et coudes collés aux côtes : étends complètement les avant-bras sans avancer les épaules."
+                            name = "Extensions triceps Overhead poulie (barre EZ)",
+                            grip = "Barre EZ courte à la poulie • Dos à la poulie, coudes serrés",
+                            bio = "Excellente stabilité pour charger lourd en position étirée : garde les coudes fixes et descends les mains loin derrière la tête avant d'étendre complètement."
                         )
                     ),
-                    bio = "La prise semi-pronation (barre en V) ou neutre évite l'enroulement d'épaule de la barre droite. Épaules basses verrouillées, zéro dips."
+                    bio = "Dos à la poulie, buste légèrement penché et coudes fixes pointés vers l'avant/haut : laisse les avant-bras plier au maximum derrière la tête pour un étirement complet du chef long, puis étends à fond."
                 ),
                 ExerciseDefinition(
-                    muscle = "Triceps (Chef Long)",
+                    muscle = "Triceps (Chefs Latéral & Médial)",
                     sets = "3 x 10-12",
                     numSets = 3,
                     repMin = 10,
@@ -172,22 +172,22 @@ object PpluProgram {
                     restSec = 120,
                     variants = listOf(
                         ExerciseVariant(
-                            name = "Extensions poulie haute corde (buste 30°)",
-                            grip = "Corde double en prise neutre • Reculé d'un pas, bras à 30°",
-                            bio = "Buste légèrement incliné et bras fixes à 30° devant soi : recrute le chef long en prise neutre avec tension continue à la poulie."
+                            name = "Extensions triceps poulie haute (Barre V / droite)",
+                            grip = "Barre en V ou barre droite courte en pronation/semi-pronation",
+                            bio = "Coudes verrouillés contre les côtes et épaules fixes : laisse remonter les avant-bras jusqu'à flexion complète puis verrouille fermement en bas."
                         ),
                         ExerciseVariant(
-                            name = "Extensions triceps Overhead poulie (corde)",
-                            grip = "Corde double en prise neutre • Dos à la poulie, coudes fixes",
-                            bio = "Dos à la poulie (réglée hauteur bassin/milieu), coudes fixes pointés vers le haut : étirement maximal du chef long du triceps. À conserver tant que l'épaule reste 100 % indolore."
+                            name = "Extension poulie haute unilatérale (sangle / boule)",
+                            grip = "Sangle de poignet, poignée D ou boule du câble en prise neutre",
+                            bio = "Aligne l'épaule, le coude et le câble en unilatéral : étends le bras le long de la hanche en contrôlant 2s le retour."
                         ),
                         ExerciseVariant(
-                            name = "Extensions triceps Overhead poulie unilatéral",
-                            grip = "Poignée D, sangle ou boule du câble en prise neutre • Coude fixe",
-                            bio = "Un bras à la fois, coude fixe verrouillé dans le plan scapulaire et aligné au câble : étirement complet du chef long sans torsion du poignet."
+                            name = "Extensions poulie haute corde",
+                            grip = "Corde double (ou double corde longue) en prise neutre",
+                            bio = "Coudes fixes le long du buste : ouvre légèrement la corde en bas pour obtenir une contraction maximale des chefs latéral et médial."
                         )
                     ),
-                    bio = "Étirement maximal du chef long en Overhead à la poulie (corde ou unilatéral coude fixe, indolore) ou bras à 30° devant soi en prise neutre."
+                    bio = "Coudes verrouillés contre les côtes et épaules fixes : laisse remonter les avant-bras jusqu'à flexion complète puis verrouille fermement en bas."
                 )
             )
         ),
@@ -197,7 +197,7 @@ object PpluProgram {
             subTab = "6 Exos • 18 S.",
             tab = "2. PULL (6 Exos)",
             title = "SÉANCE 2 : PULL",
-            subtitle = "2 Grand Dorsal • 2 Haut du Dos/Post. • 2 Biceps & Brachio-radial",
+            subtitle = "2 Grand Dorsal • 2 Haut du Dos/Post. • 2 Biceps & Avant-bras",
             exercises = listOf(
                 ExerciseDefinition(
                     muscle = "Grand Dorsal (Largeur)",
@@ -210,22 +210,22 @@ object PpluProgram {
                     restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
-                            name = "Tirage vertical prise neutre",
-                            grip = "Barre MAG neutre largeur d'épaules (avec sangles)",
-                            bio = "Prise neutre largeur d'épaules : conserve une légère flexion des coudes en haut (5-10°) pour protéger le labrum et le long biceps."
+                            name = "Tirage vertical prise large pronation (ou MAG)",
+                            grip = "Barre large pronation (1,3-1,5x épaules) ou barre MAG large (avec sangles)",
+                            bio = "Laisse les épaules monter en haut pour un étirement complet du grand dorsal, puis tire les coudes vers le bas et les hanches jusqu'au haut du torse."
+                        ),
+                        ExerciseVariant(
+                            name = "Tractions lestées / poids de corps",
+                            grip = "Barre fixe prise pronation large ou neutre (avec sangles si besoin)",
+                            bio = "Descends jusqu'à l'extension complète bras tendus pour étirer pleinement le grand dorsal, puis tire la poitrine vers la barre sans à-coup."
                         ),
                         ExerciseVariant(
                             name = "Tirage vertical poulie unilatéral",
-                            grip = "Poignée D en prise neutre (paume face au buste)",
-                            bio = "Tire le coude devant toi vers la hanche en prise neutre et garde 5-10° de flexion en haut du mouvement (zéro traction passive sur l'épaule)."
-                        ),
-                        ExerciseVariant(
-                            name = "Pullover poulie haute corde (bras tendus)",
-                            grip = "Corde double en prise neutre, coudes légèrement fléchis (15°)",
-                            bio = "Isole le grand dorsal dans le plan sagittal en prise neutre : stoppe la remontée à hauteur du front pour zéro compression sous-acromiale."
+                            grip = "Poignée D ou sangle en prise neutre (genou calé sous le boudin)",
+                            bio = "Laisse le bras s'étirer complètement en haut, puis tire le coude devant toi vers la hanche en alignant le buste avec le grand dorsal."
                         )
                     ),
-                    bio = "Conserve une légère flexion des coudes en haut (5-10°) pour éviter toute traction passive sur le labrum supérieur et le long biceps."
+                    bio = "Laisse les épaules monter en haut pour un étirement complet du grand dorsal, puis tire les coudes vers le bas et les hanches jusqu'au haut du torse."
                 ),
                 ExerciseDefinition(
                     muscle = "Grand Dorsal (Épaisseur basse)",
@@ -239,21 +239,21 @@ object PpluProgram {
                     variants = listOf(
                         ExerciseVariant(
                             name = "Rowing machine appui thoracique",
-                            grip = "Poignées verticales basses en prise neutre",
-                            bio = "Poitrine calée sur le boudin, tire les coudes vers les hanches en prise neutre et retiens le retour (2s) sans protraction excessive."
+                            grip = "Poignées verticales basses en prise neutre serrée",
+                            bio = "Poitrine collée au boudin, laisse les épaules partir en protraction en avant pour étirer le grand dorsal, puis tire les coudes vers les hanches."
                         ),
                         ExerciseVariant(
                             name = "Rowing poulie basse assis",
                             grip = "Triangle double (poignée V) en prise neutre serrée",
-                            bio = "Buste droit sans balancer le bas du dos : tire le triangle vers le nombril en rasant les côtes et contrôle le retour (2s)."
+                            bio = "Buste stable sans balancer : laisse les omoplates s'ouvrir en avant sur le retour (2s) puis tire le triangle vers le bas du ventre en rasant les côtes."
                         ),
                         ExerciseVariant(
                             name = "Rowing haltère unilatéral sur banc",
-                            grip = "Prise neutre stricte (haltère parallèle au banc)",
-                            bio = "Trace un arc vers la hanche en prise neutre stricte (coude proche du buste) sans laisser l'épaule s'affaisser tout en bas."
+                            grip = "Prise neutre stricte (sangle recommandée pour charger lourd)",
+                            bio = "Laisse l'épaule descendre légèrement en bas pour étirer le grand dorsal, puis trace un arc vers la hanche coude proche du buste."
                         )
                     ),
-                    bio = "Tire les coudes vers les hanches en rasant le buste. Retiens le retour (2s) sans laisser l'épaule partir en protraction complète."
+                    bio = "Poitrine collée au boudin, laisse les épaules partir en protraction en avant pour étirer le grand dorsal, puis tire les coudes vers les hanches."
                 ),
                 ExerciseDefinition(
                     muscle = "Trapèzes Moyens & Rhomboïdes",
@@ -267,21 +267,21 @@ object PpluProgram {
                     variants = listOf(
                         ExerciseVariant(
                             name = "Rowing T-Bar appui poitrine",
-                            grip = "Poignées inclinées en semi-pronation ou prise neutre large",
-                            bio = "Appui poitrine stable, tire avec les coudes ouverts à 45-60° en prise semi-pronation/neutre (évite la barre droite pronation qui pince l'épaule)."
+                            grip = "Poignées larges en pronation ou semi-pronation (coudes à 45-60°)",
+                            bio = "Poitrine calée sur l'appui : laisse les omoplates s'écarter complètement en bas (étirement maximal), puis tire coudes ouverts en resserrant fort le haut du dos."
                         ),
                         ExerciseVariant(
-                            name = "Rowing poulie basse barre MAG large",
-                            grip = "Poignées ergonomiques MAG en semi-pronation",
-                            bio = "Tire vers le bas du sternum avec les coudes ouverts à 45-60° en prise ergonomique MAG, sans hausser les épaules."
+                            name = "Rowing poulie basse barre large / MAG",
+                            grip = "Barre droite large pronation ou barre MAG large",
+                            bio = "Tire vers le sternum coudes ouverts à 45-60° en resserrant les omoplates, puis contrôle le retour en protraction complète."
                         ),
                         ExerciseVariant(
                             name = "Rowing haltères banc incliné 45°",
-                            grip = "Prise neutre ou semi-pronation à 45°, coudes ouverts à 45-60°",
-                            bio = "Poitrine collée au banc à 45°, tire les haltères coudes ouverts à 45-60° en resserrant les omoplates sans cambrer les lombaires."
+                            grip = "Prise pronation ou semi-pronation, coudes ouverts à 45-60°",
+                            bio = "Poitrine collée au banc à 45°, descends bras tendus en laissant les omoplates s'étirer puis tire coudes ouverts sans cambrer les lombaires."
                         )
                     ),
-                    bio = "Tire avec les coudes ouverts à 45-60° en gardant les poignets en semi-pronation/neutre (évite la barre droite pronation qui pince le sous-acromial)."
+                    bio = "Poitrine calée sur l'appui : laisse les omoplates s'écarter complètement en bas (étirement maximal), puis tire coudes ouverts en resserrant fort le haut du dos."
                 ),
                 ExerciseDefinition(
                     muscle = "Deltoïdes Postérieurs",
@@ -295,24 +295,24 @@ object PpluProgram {
                     variants = listOf(
                         ExerciseVariant(
                             name = "Oiseau au Pec Deck inversé",
-                            grip = "Poignées verticales en prise neutre (paumes face à face)",
-                            bio = "La prise neutre verticale sur le Pec Deck place l'épaule en rotation externe légère et supprime tout pincement du tendon du long biceps."
-                        ),
-                        ExerciseVariant(
-                            name = "Facepull poulie haute assis",
-                            grip = "Corde double en prise neutre, pouces vers l'arrière",
-                            bio = "Tire la corde vers le front/tempes en écartant les mains et en gardant les coudes à hauteur d'épaules (rotation externe contrôlée)."
+                            grip = "Poignées horizontales (pronation) ou verticales (neutre), bras quasi tendus",
+                            bio = "Pousse les mains vers l'arrière et l'extérieur en gardant les omoplates stables (sans les écraser excessivement) pour isoler le deltoïde postérieur."
                         ),
                         ExerciseVariant(
                             name = "Oiseau poulie vis-à-vis croisée",
-                            grip = "Prise directe sur les boules des câbles en prise neutre",
-                            bio = "Poulies hauteur d'épaules, écarte les bras à 30° sous l'horizontale sans casser les poignets ni tirer avec les trapèzes supérieurs."
+                            grip = "Prise directe sur les boules des câbles ou sangles (poulies hauteur d'épaules)",
+                            bio = "Croise les câbles devant toi pour un étirement maximal, puis écarte les bras dans un angle de 30-45° sous l'horizontale avec tension continue."
+                        ),
+                        ExerciseVariant(
+                            name = "Facepull poulie haute assis",
+                            grip = "Corde double en prise neutre, pouces tirés vers l'arrière",
+                            bio = "Tire la corde vers le front/tempes en écartant les mains et en gardant les coudes hauts pour cibler l'arrière d'épaule et les rotateurs externes."
                         )
                     ),
-                    bio = "La prise neutre verticale sur le Pec Deck place l'épaule en rotation externe légère et supprime tout pincement du tendon du long biceps."
+                    bio = "Pousse les mains vers l'arrière et l'extérieur en gardant les omoplates stables (sans les écraser excessivement) pour isoler le deltoïde postérieur."
                 ),
                 ExerciseDefinition(
-                    muscle = "Biceps (Chef Court & Brachial)",
+                    muscle = "Biceps (Flexion complète)",
                     sets = "3 x 8-10",
                     numSets = 3,
                     repMin = 8,
@@ -324,23 +324,23 @@ object PpluProgram {
                         ExerciseVariant(
                             name = "Curl au pupitre (barre EZ)",
                             grip = "Barre EZ sur le pli extérieur en semi-supination",
-                            bio = "L'épaule fléchie vers l'avant sur le pupitre détend le long biceps proximal. Stoppe la descente à 15° de l'extension complète."
+                            bio = "Bras plaqués sur le pupitre pour une stabilité maximale : descends lentement (2s) jusqu'à l'extension complète contrôlée (sans claquer le coude) pour maximiser l'étirement."
                         ),
                         ExerciseVariant(
                             name = "Machine pupitre guidée",
-                            grip = "Poignées coudées en semi-supination, paumes relâchées",
-                            bio = "Aligne les coudes avec l'axe de rotation de la machine et stoppe la descente à 15° de l'extension complète pour protéger le tendon."
+                            grip = "Poignées coudées en semi-supination, coudes alignés à l'axe",
+                            bio = "Tension continue sur toute l'amplitude : contrôle 2s la phase excentrique jusqu'en bas avant de remonter de façon fluide."
                         ),
                         ExerciseVariant(
                             name = "Curl pupitre haltère unilatéral",
-                            grip = "Prise semi-supination à 45° ou prise marteau neutre",
-                            bio = "Bras calé devant soi sur le pupitre, contrôle la phase excentrique (2s) et stoppe à 15° avant le verrouillage complet du coude."
+                            grip = "Prise supination ou semi-supination, bras calé sur le pupitre",
+                            bio = "Travail unilatéral sans triche : étire complètement le biceps en bas sous contrôle (2s) puis contracte fort en haut."
                         )
                     ),
-                    bio = "L'épaule fléchie vers l'avant sur le pupitre détend le tendon du long biceps proximal. Stoppe la descente à 15° de l'extension complète."
+                    bio = "Bras plaqués sur le pupitre pour une stabilité maximale : descends lentement (2s) jusqu'à l'extension complète contrôlée (sans claquer le coude) pour maximiser l'étirement."
                 ),
                 ExerciseDefinition(
-                    muscle = "Dessus Avant-bras (Brachio-radial)",
+                    muscle = "Brachial & Avant-bras (Brachio-radial)",
                     sets = "3 x 10-12",
                     numSets = 3,
                     repMin = 10,
@@ -352,30 +352,30 @@ object PpluProgram {
                         ExerciseVariant(
                             name = "Curl marteau corde poulie basse",
                             grip = "Corde double en prise neutre, pouces vers le plafond",
-                            bio = "Coudes verrouillés le long des côtes en prise neutre. Tension continue sur le brachio-radial et le brachial avec zéro contrainte sur le long biceps."
+                            bio = "Coudes fixes le long des côtes en prise neutre : tension continue sur le brachio-radial et le brachial antérieur avec contrôle de 2s à la descente."
                         ),
                         ExerciseVariant(
                             name = "Curl marteau haltères",
                             grip = "Prise neutre stricte (pouce collé au disque supérieur)",
-                            bio = "Coudes fixes le long du buste sans balancement, monte en prise marteau stricte puis retiens 2s à la descente."
+                            bio = "Coudes verrouillés le long du buste sans élan, monte en prise marteau puis retiens 2s à la descente."
                         ),
                         ExerciseVariant(
                             name = "Curl inversé barre EZ",
-                            grip = "Barre EZ pli extérieur en semi-pronation (paumes vers le sol)",
-                            bio = "Coudes collés aux côtes et poignets gainés alignés aux avant-bras pour cibler directement le brachio-radial sans tension bicipitale."
+                            grip = "Barre EZ en pronation (paumes vers le sol)",
+                            bio = "Coudes collés aux côtes et poignets gainés alignés aux avant-bras pour cibler directement le brachio-radial et les extenseurs de l'avant-bras."
                         )
                     ),
-                    bio = "Coudes verrouillés le long des côtes. Cible le brachio-radial et le brachial antérieur avec zéro contrainte dans la gouttière bicipitale."
+                    bio = "Coudes fixes le long des côtes en prise neutre : tension continue sur le brachio-radial et le brachial antérieur avec contrôle de 2s à la descente."
                 )
             )
         ),
         WorkoutPlan(
             id = "legs",
             shortTab = "LEGS",
-            subTab = "5 Exos • 15 S.",
-            tab = "3. LEGS (5 Exos)",
+            subTab = "7 Exos • 21 S.",
+            tab = "3. LEGS (7 Exos)",
             title = "SÉANCE 3 : LEGS (HAUTE INTENSITÉ)",
-            subtitle = "6 Séries Quads • 3 Séries Ischios Assis • 3 Mollets • 3 Abdos (Zéro Junk Volume)",
+            subtitle = "6 Quads • 6 Ischios/Fessiers • 3 Adducteurs • 3 Mollets • 3 Abdos",
             exercises = listOf(
                 ExerciseDefinition(
                     muscle = "Quadriceps (3 Vastes) & Fessiers",
@@ -389,24 +389,52 @@ object PpluProgram {
                     variants = listOf(
                         ExerciseVariant(
                             name = "Hack Squat",
-                            grip = "Mains poignées d'épaules neutres • Pieds bas largeur épaules",
-                            bio = "3 séries lourdes en amplitude complète (mollets contre ischios) : étire fessiers et quadriceps sans fatigue lombaire parasite."
+                            grip = "Mains poignées d'épaules • Pieds bas largeur épaules",
+                            bio = "Amplitude complète (mollets contre ischios) sous contrôle (2s) : maximise la flexion de genou et l'étirement des quadriceps et fessiers sans fatigue lombaire."
                         ),
                         ExerciseVariant(
                             name = "Presse à cuisses 45°",
                             grip = "Mains poignées du siège • Pieds bas/milieu largeur épaules",
-                            bio = "Bas du dos et bassin plaqués au dossier en permanence : descends jusqu'à flexion maximale de genou sans décoller les lombaires."
+                            bio = "Bas du dos et bassin plaqués au dossier en permanence : descends jusqu'à flexion maximale des genoux sans décoller les lombaires."
                         ),
                         ExerciseVariant(
-                            name = "Presse à cuisses horizontale (machine)",
-                            grip = "Mains poignées du siège • Pieds bas/milieu largeur d'épaules",
-                            bio = "Pieds placés bas sur le plateau pour maximiser la flexion de genou et le recrutement des quadriceps, sans aucune charge sur les épaules."
+                            name = "Squat cadre guidé (talons surélevés)",
+                            grip = "Barre sur trapèzes, pieds légèrement avancés sur cales/disques",
+                            bio = "Buste droit et genoux poussés loin vers l'avant en amplitude complète pour un recrutement massif des quadriceps en toute stabilité."
                         )
                     ),
-                    bio = "3 séries lourdes à intensité maximale en amplitude complète : étire les fessiers en bas et sature les 3 vastes sans fatigue nerveuse parasite."
+                    bio = "Amplitude complète (mollets contre ischios) sous contrôle (2s) : maximise la flexion de genou et l'étirement des quadriceps et fessiers sans fatigue lombaire."
                 ),
                 ExerciseDefinition(
-                    muscle = "Ischio-jambiers (Étirement)",
+                    muscle = "Chaîne Postérieure (Ischios & Fessiers)",
+                    sets = "3 x 8-10",
+                    numSets = 3,
+                    repMin = 8,
+                    repMax = 10,
+                    rir = "RIR 1-2",
+                    rest = "2.5 min",
+                    restSec = 150,
+                    variants = listOf(
+                        ExerciseVariant(
+                            name = "Soulevé de terre Roumain (RDL cadre guidé)",
+                            grip = "Barre guidée prise pronation largeur d'épaules (sangles recommandées)",
+                            bio = "Genoux très légèrement déverrouillés et dos plat : pousse les hanches loin en arrière en descendant lentement (2-3s) jusqu'à l'étirement maximal des ischios (mi-tibia), puis contracte les fessiers pour remonter."
+                        ),
+                        ExerciseVariant(
+                            name = "Hip Thrust machine (ou cadre guidé)",
+                            grip = "Ceinture/boudin calé sur le bassin • Tibias verticaux en haut",
+                            bio = "Alternative 100 % guidée (sans RDL) : garde le menton rentré et les côtes basses, pousse par les talons jusqu'à extension complète des hanches avec 1s de contraction en haut."
+                        ),
+                        ExerciseVariant(
+                            name = "Presse à cuisses 45° pieds hauts (ischios/fessiers)",
+                            grip = "Mains poignées du siège • Pieds tout en haut du plateau, largeur épaules",
+                            bio = "Alternative 100 % guidée (sans RDL) : pieds placés en haut du plateau et poussée par les talons pour maximiser l'extension de hanche (fessiers et haut des ischios)."
+                        )
+                    ),
+                    bio = "Genoux très légèrement déverrouillés et dos plat : pousse les hanches loin en arrière en descendant lentement (2-3s) jusqu'à l'étirement maximal des ischios (mi-tibia), puis contracte les fessiers pour remonter."
+                ),
+                ExerciseDefinition(
+                    muscle = "Ischio-jambiers (Flexion genou)",
                     sets = "3 x 8-10",
                     numSets = 3,
                     repMin = 8,
@@ -417,21 +445,21 @@ object PpluProgram {
                     variants = listOf(
                         ExerciseVariant(
                             name = "Leg Curl assis",
-                            grip = "Mains poignées du boudin • Chevilles fléchies (dorsiflexion)",
-                            bio = "Penche le buste de 15° en avant sur le Leg Curl assis pour placer les ischios en étirement maximal à la hanche (supérieur au leg curl allongé)."
+                            grip = "Boudin bien serré sur les cuisses • Chevilles fléchies (dorsiflexion)",
+                            bio = "Hanches fléchies (buste légèrement penché en avant) pour étirer les ischios au maximum : flexion explosive et retour contrôlé sur 2s."
                         ),
                         ExerciseVariant(
-                            name = "Leg Curl debout unilatéral",
-                            grip = "Avant-bras sur coussins poignées neutres • Pied fléchi",
-                            bio = "Garde la hanche plaquée contre l'appui sans cambrer les lombaires, fléchis le genou de façon explosive et contrôle le retour 2s."
+                            name = "Leg Curl allongé (ou debout unilatéral)",
+                            grip = "Poignées verrouillées • Bassin plaqué contre le banc",
+                            bio = "Maintiens fermement les hanches collées au banc sans cambrer les lombaires, fléchis complètement les genoux et retiens 2s le retour."
                         ),
                         ExerciseVariant(
-                            name = "Presse à cuisses 45° pieds hauts (ischios/fessiers)",
-                            grip = "Mains poignées du siège • Pieds tout en haut du plateau, largeur épaules",
-                            bio = "Pieds placés tout en haut du plateau et poussée par les talons : maximise l'extension de hanche pour recruter fessiers et haut des ischios sans banc à lombaires."
+                            name = "Leg Curl assis unilatéral",
+                            grip = "Boudin verrouillé • Une jambe à la fois, cheville fléchie",
+                            bio = "Corrige les déséquilibres droite/gauche avec un étirement maximal à la hanche et un contrôle strict sur chaque répétition."
                         )
                     ),
-                    bio = "Penche le buste de 15° en avant sur le Leg Curl assis pour placer les ischios en étirement maximal à la hanche (supérieur au leg curl allongé)."
+                    bio = "Hanches fléchies (buste légèrement penché en avant) pour étirer les ischios au maximum : flexion explosive et retour contrôlé sur 2s."
                 ),
                 ExerciseDefinition(
                     muscle = "Quadriceps (Droit Fémoral)",
@@ -446,7 +474,7 @@ object PpluProgram {
                         ExerciseVariant(
                             name = "Leg Extension assis",
                             grip = "Mains verrouillées poignées siège • Dossier reculé d'un cran",
-                            bio = "Reculer le dossier ouvre l'angle de la hanche et cible spécifiquement le droit fémoral (seul chef du quadriceps non recruté par le Hack Squat)."
+                            bio = "Reculer le dossier ouvre l'angle de la hanche et cible spécifiquement le droit fémoral (seul chef du quadriceps peu recruté par le Hack Squat)."
                         ),
                         ExerciseVariant(
                             name = "Leg Extension unilatéral",
@@ -454,15 +482,43 @@ object PpluProgram {
                             bio = "Aligne parfaitement le genou sur l'axe de rotation, verrouille les hanches via les poignées et contrôle 2s chaque descente."
                         ),
                         ExerciseVariant(
-                            name = "Leg Extension pause 2s en haut",
-                            grip = "Mains poignées du siège • Pause isométrique 2s jambes tendues",
-                            bio = "Marque une pause isométrique nette de 2s en extension complète pour maximiser la contraction du droit fémoral sans élan."
+                            name = "Fentes bulgares cadre guidé (ou haltères)",
+                            grip = "Pied arrière sur banc, buste droit ou légèrement incliné",
+                            bio = "Descends le genou arrière vers le sol en amplitude complète pour un étirement puissant des quadriceps et fessiers."
                         )
                     ),
-                    bio = "Reculer le dossier ouvre l'angle de la hanche et cible spécifiquement le droit fémoral (seul chef du quadriceps non recruté par le Hack Squat)."
+                    bio = "Reculer le dossier ouvre l'angle de la hanche et cible spécifiquement le droit fémoral (seul chef du quadriceps peu recruté par le Hack Squat)."
                 ),
                 ExerciseDefinition(
-                    muscle = "Mollets (Gastrocnémiens & Soléaire)",
+                    muscle = "Adducteurs (Intérieur cuisse)",
+                    sets = "3 x 10-12",
+                    numSets = 3,
+                    repMin = 10,
+                    repMax = 12,
+                    rir = "RIR 0-1",
+                    rest = "2 min",
+                    restSec = 120,
+                    variants = listOf(
+                        ExerciseVariant(
+                            name = "Machine Adducteurs assise",
+                            grip = "Mains poignées du siège • Ouverture réglée à amplitude maximale confortable",
+                            bio = "Laisse les boudins s'ouvrir lentement (2s) jusqu'à un étirement profond de l'intérieur des cuisses, marque une micro-pause puis resserre avec contrôle."
+                        ),
+                        ExerciseVariant(
+                            name = "Adduction hanche poulie basse (sangle)",
+                            grip = "Sangle de cheville sur poulie basse, main en appui sur la colonne",
+                            bio = "Ramène la jambe tendue devant la jambe d'appui sans tourner le bassin, avec un retour lent en étirement complet."
+                        ),
+                        ExerciseVariant(
+                            name = "Presse à cuisses 45° pieds larges (sumo)",
+                            grip = "Pieds placés très larges et pointes ouvertes à 45° sur le plateau",
+                            bio = "Descends profondément en ouvrant les genoux dans l'axe des pointes de pieds pour recruter fortement le grand adducteur et les fessiers."
+                        )
+                    ),
+                    bio = "Laisse les boudins s'ouvrir lentement (2s) jusqu'à un étirement profond de l'intérieur des cuisses, marque une micro-pause puis resserre avec contrôle."
+                ),
+                ExerciseDefinition(
+                    muscle = "Mollets (Jambes tendues)",
                     sets = "3 x 8-12",
                     numSets = 3,
                     repMin = 8,
@@ -473,21 +529,21 @@ object PpluProgram {
                     variants = listOf(
                         ExerciseVariant(
                             name = "Mollets à la presse 45°",
-                            grip = "Mains poignées de sécurité • Avant-pieds bord inférieur",
-                            bio = "Genoux tendus (sans hyperextension) : marque 2 secondes complètes d'arrêt en bas en étirement pour dissiper le réflexe élastique du tendon d'Achille."
+                            grip = "Mains poignées de sécurité • Avant-pieds bord inférieur du plateau",
+                            bio = "Genoux tendus (sans hyperextension) : marque 2 secondes complètes d'arrêt en bas en étirement profond pour dissiper le rebond du tendon d'Achille."
                         ),
                         ExerciseVariant(
                             name = "Mollets debout machine",
                             grip = "Mains poignées d'épaules • Avant-pieds sur cale",
-                            bio = "Genoux tendus et gainés : descends à amplitude maximale avec 2s de pause en bas avant une poussée explosive sur le gros orteil."
+                            bio = "Genoux tendus et gainés : descends talons au plus bas avec 2s de pause en étirement avant une poussée explosive sur le gros orteil."
                         ),
                         ExerciseVariant(
-                            name = "Mollets assis machine",
-                            grip = "Mains poignées du boudin • Avant-pieds sur cale",
-                            bio = "Genoux fléchis à 90° (cible le soléaire) : marque 2 secondes d'étirement complet talon bas à chaque rep pour éliminer le rebond."
+                            name = "Mollets debout cadre guidé (sur cale)",
+                            grip = "Barre sur trapèzes • Avant-pieds sur step ou cale stable",
+                            bio = "Genoux tendus, amplitude maximale en étirement complet avec pause de 2s en bas à chaque répétition."
                         )
                     ),
-                    bio = "Genoux tendus (sans hyperextension) : marque 2 secondes complètes d'arrêt en bas en étirement pour dissiper le réflexe élastique du tendon d'Achille."
+                    bio = "Genoux tendus (sans hyperextension) : marque 2 secondes complètes d'arrêt en bas en étirement profond pour dissiper le rebond du tendon d'Achille."
                 ),
                 ExerciseDefinition(
                     muscle = "Sangle Abdominale",
@@ -501,21 +557,21 @@ object PpluProgram {
                     variants = listOf(
                         ExerciseVariant(
                             name = "Crunch poulie haute à genoux",
-                            grip = "Corde double en prise neutre maintenue contre les tempes",
-                            bio = "Enroule la colonne lombaire (sternum vers pubis) hanches fixes sans tirer avec les bras. Ne jamais se suspendre bras tendus à une barre fixe."
+                            grip = "Corde double maintenue contre les tempes/nuque",
+                            bio = "Enroule la colonne lombaire (sternum vers pubis) hanches fixes sans tirer avec les bras, puis remonte en contrôlant l'étirement."
+                        ),
+                        ExerciseVariant(
+                            name = "Relevé de jambes suspendu barre fixe",
+                            grip = "Prise pronation barre fixe (ou sangles de coudes / chaise romaine)",
+                            bio = "Enroule activement le bassin vers le sternum en haut du mouvement (flexion spinale pure, pas seulement lever les jambes) et retiens 2s la descente."
                         ),
                         ExerciseVariant(
                             name = "Crunch machine assis",
-                            grip = "Poignées hautes en prise neutre, coudes sur boudins",
-                            bio = "Expire fort en enroulant le buste vers le pubis (flexion spinale pure, pas de flexion de hanche) et retiens le retour 2s."
-                        ),
-                        ExerciseVariant(
-                            name = "Relevé de genoux chaise romaine",
-                            grip = "Avant-bras posés sur coussins + poignées neutres",
-                            bio = "Avant-bras calés sur les coussins (zéro suspension bras tendus) : enroule le bassin vers le nombril en haut du mouvement."
+                            grip = "Poignées hautes en prise neutre, coudes calés sur les boudins",
+                            bio = "Expire fort en enroulant le buste vers le pubis sous charge progressive et contrôle le retour sur 2s."
                         )
                     ),
-                    bio = "Enroule la colonne lombaire (sternum vers pubis) sous charge progressive. Ne jamais se suspendre bras tendus à une barre fixe."
+                    bio = "Enroule la colonne lombaire (sternum vers pubis) hanches fixes sans tirer avec les bras, puis remonte en contrôlant l'étirement."
                 )
             )
         ),
@@ -525,7 +581,7 @@ object PpluProgram {
             subTab = "7 Exos • 21 S.",
             tab = "4. UPPER (7 Exos)",
             title = "SÉANCE 4 : UPPER",
-            subtitle = "Alternance Pecs / Dos • Épaules • Biceps • Triceps (3 séries par exercice)",
+            subtitle = "Alternance Pecs / Dos • Épaules • Biceps Étiré • Triceps Overhead",
             exercises = listOf(
                 ExerciseDefinition(
                     muscle = "Pectoraux (Claviculaire)",
@@ -539,21 +595,21 @@ object PpluProgram {
                     variants = listOf(
                         ExerciseVariant(
                             name = "Développé incliné haltères (30°)",
-                            grip = "Prise semi-pronation à 30-45° ou prise neutre",
-                            bio = "Les haltères en semi-pronation (30-45°) respectent le plan scapulaire sans verrouiller l'épaule. Contrôle la descente (2s) bras parallèles au buste."
+                            grip = "Prise semi-pronation à 30-45°",
+                            bio = "Banc incliné à 30° : descends profondément (2s) de chaque côté du haut des pectoraux pour un étirement maximal du faisceau claviculaire."
                         ),
                         ExerciseVariant(
-                            name = "Chest Press prise neutre (siège bas)",
-                            grip = "Poignées verticales en prise neutre, trajectoire haute",
-                            bio = "Siège abaissé pour orienter la poussée vers le haut des pectoraux en prise neutre stricte, épaules basses et plaquées au dossier."
+                            name = "Machine Développé incliné convergente",
+                            grip = "Poignées ergonomiques pronation ou semi-pronation, épaules basses",
+                            bio = "Stabilité maximale et trajectoire convergente : règle le siège pour obtenir un étirement complet du haut des pecs en bas avant de pousser."
                         ),
                         ExerciseVariant(
-                            name = "Développé incliné guidé (30°)",
-                            grip = "Prise pronation modérée, coudes rentrés à 45°, butées à 4 cm du torse",
-                            bio = "Coudes rentrés à 45° dans le plan scapulaire et butées de sécurité réglées pour stopper 3-4 cm au-dessus du torse avant toute hyperextension."
+                            name = "Développé incliné cadre guidé (30°)",
+                            grip = "Prise pronation 1,5x largeur d'épaules, poignets alignés",
+                            bio = "Banc à 30°, descends la barre sous contrôle (2s) jusqu'à effleurer le haut du torse avant de pousser de manière explosive."
                         )
                     ),
-                    bio = "Les haltères en semi-pronation (30-45°) ou la Chest Press neutre respectent le plan scapulaire sans verrouiller l'épaule en rotation interne."
+                    bio = "Banc incliné à 30° : descends profondément (2s) de chaque côté du haut des pectoraux pour un étirement maximal du faisceau claviculaire."
                 ),
                 ExerciseDefinition(
                     muscle = "Grand Dorsal (Fibres basses)",
@@ -568,23 +624,23 @@ object PpluProgram {
                         ExerciseVariant(
                             name = "Tirage vertical prise serrée",
                             grip = "Triangle double (poignée V) en prise neutre serrée",
-                            bio = "Tire les coudes devant toi dans le plan sagittal vers les hanches. La prise neutre serrée protège le long biceps et recrute le grand dorsal bas."
+                            bio = "Laisse les bras s'étirer complètement en haut, puis tire les coudes devant toi dans le plan sagittal vers les hanches pour recruter le grand dorsal bas."
                         ),
                         ExerciseVariant(
-                            name = "Tractions assistées machine",
-                            grip = "Poignées parallèles en prise neutre (jamais supination)",
-                            bio = "Prise neutre parallèle stricte : conserve une légère flexion des coudes en bas de descente (5-10°) sans relâcher passivement les épaules."
+                            name = "Tractions lestées / assistées",
+                            grip = "Poignées parallèles prise neutre ou pronation",
+                            bio = "Amplitude complète bras tendus en bas pour un étirement maximal du grand dorsal, puis monte le torse vers la barre sous contrôle."
                         ),
                         ExerciseVariant(
                             name = "Tirage poulie haute unilatéral",
-                            grip = "Poignée D en prise neutre (paume vers le buste)",
-                            bio = "Tire le coude dans l'axe de la hanche en prise neutre et arrête la remontée juste avant la tension passive complète sur l'épaule."
+                            grip = "Poignée D ou sangle en prise neutre",
+                            bio = "Étirement complet en haut puis tirage du coude vers la hanche dans le plan sagittal, buste fixe."
                         )
                     ),
-                    bio = "Tire les coudes devant toi dans le plan sagittal vers les hanches. La prise neutre protège le long biceps et recrute le brachio-radial."
+                    bio = "Laisse les bras s'étirer complètement en haut, puis tire les coudes devant toi dans le plan sagittal vers les hanches pour recruter le grand dorsal bas."
                 ),
                 ExerciseDefinition(
-                    muscle = "Pectoraux (Isolation)",
+                    muscle = "Pectoraux (Isolation & Étirement)",
                     sets = "3 x 10-12",
                     numSets = 3,
                     repMin = 10,
@@ -595,21 +651,21 @@ object PpluProgram {
                     variants = listOf(
                         ExerciseVariant(
                             name = "Pec Deck assis (Butterfly)",
-                            grip = "Poignées verticales en prise neutre (paumes face à face)",
-                            bio = "Garde les paumes face à face (prise neutre) et règle les bras de la machine pour stopper impérativement le retour dans l'alignement du buste."
+                            grip = "Poignées verticales ou horizontales, coudes légèrement fléchis",
+                            bio = "Règle les bras en arrière pour aller chercher un étirement profond et contrôlé des pectoraux (2s), puis rassemble les coudes devant la poitrine."
                         ),
                         ExerciseVariant(
-                            name = "Écarté poulie vis-à-vis debout",
-                            grip = "Poignées D en prise neutre (poulies hauteur d'épaules)",
-                            bio = "Coudes légèrement fléchis, ramène les poignées devant toi en prise neutre sans jamais laisser les mains passer derrière le plan du buste."
+                            name = "Écarté poulie vis-à-vis (banc assis ou debout)",
+                            grip = "Poignées D ou sangles (poulies hauteur d'épaules/pectoraux)",
+                            bio = "Dos calé sur un banc à 80° (ou debout stable) : ouvre grand les bras en arrière pour étirer les pecs au maximum, puis ferme devant le sternum."
                         ),
                         ExerciseVariant(
-                            name = "Écarté poulie banc assis 80°",
-                            grip = "Sangles de poignets ou poignées D en prise neutre",
-                            bio = "Dos calé au banc à 80° pour une stabilité maximale : prise neutre stricte et arrêt net dès que les coudes alignent le buste."
+                            name = "Dips lestés (buste penché)",
+                            grip = "Barres parallèles largeur moyenne, buste incliné à 30° en avant",
+                            bio = "Descends profondément en ouvrant légèrement les coudes pour un étirement massif des pectoraux, puis repousse sans verrouiller brusquement."
                         )
                     ),
-                    bio = "Garde les paumes face à face (prise neutre) et stoppe impérativement le retour quand les bras arrivent dans l'alignement du buste."
+                    bio = "Règle les bras en arrière pour aller chercher un étirement profond et contrôlé des pectoraux (2s), puis rassemble les coudes devant la poitrine."
                 ),
                 ExerciseDefinition(
                     muscle = "Haut du Dos & Arrière d'Épaule",
@@ -622,22 +678,22 @@ object PpluProgram {
                     restSec = 120,
                     variants = listOf(
                         ExerciseVariant(
-                            name = "Rowing poulie basse barre MAG large",
-                            grip = "Poignées ergonomiques MAG larges en semi-pronation",
-                            bio = "Tire avec les coudes ouverts à 45-60° en prise semi-pronation pour cibler trapèzes moyens, rhomboïdes et deltoïde postérieur sans conflit d'épaule."
+                            name = "Rowing poulie basse barre large / MAG",
+                            grip = "Barre large pronation ou barre MAG large",
+                            bio = "Laisse les omoplates partir en protraction complète en avant, puis tire vers le bas du sternum coudes ouverts à 45-60°."
                         ),
                         ExerciseVariant(
                             name = "Rowing T-Bar appuyé",
-                            grip = "Poignées inclinées en semi-pronation ou neutres larges",
-                            bio = "Poitrine calée sur l'appui, tire coudes ouverts à 45-60° en resserrant les omoplates et retiens 2s la descente."
+                            grip = "Poignées larges en pronation ou semi-pronation",
+                            bio = "Poitrine collée à l'appui : étirement complet en bas (protraction) puis tirage coudes ouverts à 45-60° en serrant les omoplates."
                         ),
                         ExerciseVariant(
-                            name = "Machine Rowing haut du dos",
-                            grip = "Poignées hautes en semi-pronation, coudes à 45-60°",
-                            bio = "Siège réglé pour tirer à hauteur du sternum avec coudes à 45-60°, sans hausser les trapèzes supérieurs."
+                            name = "Machine Rowing haut du dos (convergente)",
+                            grip = "Poignées hautes pronation/semi-pronation, coudes à 45-60°",
+                            bio = "Siège réglé pour tirer à hauteur du sternum avec étirement profond en avant et contraction nette du haut du dos."
                         )
                     ),
-                    bio = "Tire avec les coudes ouverts à 45-60° en prise semi-pronation/neutre pour cibler trapèzes moyens, rhomboïdes et deltoïde postérieur sans conflit d'épaule."
+                    bio = "Laisse les omoplates partir en protraction complète en avant, puis tire vers le bas du sternum coudes ouverts à 45-60°."
                 ),
                 ExerciseDefinition(
                     muscle = "Deltoïdes Latéraux",
@@ -652,23 +708,23 @@ object PpluProgram {
                         ExerciseVariant(
                             name = "Élévations latérales machine",
                             grip = "Mains ouvertes relâchées, poussée uniquement par les coudes",
-                            bio = "Pousse uniquement avec les coudes contre les boudins sans serrer les poignées pour isoler le deltoïde moyen."
+                            bio = "Pousse uniquement avec les coudes contre les boudins jusqu'à l'horizontale avec un contrôle de 2s à la descente pour isoler le deltoïde moyen."
                         ),
                         ExerciseVariant(
-                            name = "Élévations latérales poulie basse",
-                            grip = "Poignée D ou sangle en prise neutre, câble devant le bassin",
-                            bio = "Passe le câble devant le bassin (jamais derrière le dos) et élève le bras dans le plan scapulaire (30° devant soi) jusqu'à l'horizontale."
+                            name = "Élévations latérales poulie (hauteur hanche)",
+                            grip = "Poignée D ou sangle, poulie réglée à hauteur de hanche",
+                            bio = "Tension maximale en position étirée : croise devant la cuisse puis élève dans le plan scapulaire (30° avant) jusqu'à l'horizontale."
                         ),
                         ExerciseVariant(
                             name = "Élévations latérales haltères",
-                            grip = "Prise neutre, paumes tournées vers les cuisses (plan à 30°)",
+                            grip = "Prise neutre, paumes tournées vers les cuisses",
                             bio = "Monte dans le plan scapulaire (30° vers l'avant) jusqu'à l'horizontale sans élan du buste ni haussement d'épaules."
                         )
                     ),
-                    bio = "Pousse uniquement avec les coudes contre les boudins sans serrer les poignées pour isoler le deltoïde moyen."
+                    bio = "Pousse uniquement avec les coudes contre les boudins jusqu'à l'horizontale avec un contrôle de 2s à la descente pour isoler le deltoïde moyen."
                 ),
                 ExerciseDefinition(
-                    muscle = "Biceps & Dessus Avant-bras",
+                    muscle = "Biceps (Chef Long — Étirement)",
                     sets = "3 x 10-12",
                     numSets = 3,
                     repMin = 10,
@@ -678,25 +734,25 @@ object PpluProgram {
                     restSec = 120,
                     variants = listOf(
                         ExerciseVariant(
-                            name = "Curl poulie basse face poulie",
+                            name = "Bayesian Curl (dos à la poulie basse)",
+                            grip = "Poignée D ou sangle en supination • Dos à la poulie basse (unilatéral ou bilatéral)",
+                            bio = "Fais un pas en avant dos à la poulie pour placer le coude derrière le buste : étirement maximal du chef long du biceps sous tension continue tout au long du mouvement."
+                        ),
+                        ExerciseVariant(
+                            name = "Curl incliné haltères (banc 45°)",
+                            grip = "Prise supination, bras pendants verticalement derrière le buste",
+                            bio = "Dos calé sur un banc à 45°, garde les coudes fixes légèrement en arrière du torse pour un étirement maximal du chef long à chaque rep."
+                        ),
+                        ExerciseVariant(
+                            name = "Curl poulie basse barre EZ (face poulie)",
                             grip = "Barre EZ courte sur le pli extérieur en semi-supination",
-                            bio = "Reste toujours face à la poulie avec les coudes légèrement devant le buste (jamais dos à la poulie type Bayesian curl)."
-                        ),
-                        ExerciseVariant(
-                            name = "Spider Curl banc incliné 45°",
-                            grip = "Barre EZ pli extérieur en semi-supination (bras devant le buste)",
-                            bio = "Ventre calé sur banc à 45°, bras verticaux devant le buste : détend le tendon du long biceps proximal tout en maximisant la tension en haut."
-                        ),
-                        ExerciseVariant(
-                            name = "Curl marteau corde poulie basse",
-                            grip = "Corde double en prise neutre (focus brachio-radial)",
-                            bio = "Coudes verrouillés légèrement devant les côtes en prise neutre stricte, contrôle 2s la descente sans tension dans la gouttière bicipitale."
+                            bio = "Face à la poulie basse, coudes fixes le long des côtes : flexion complète et retour contrôlé sur 2s avec tension constante."
                         )
                     ),
-                    bio = "Reste toujours face à la poulie avec les coudes légèrement devant le buste (jamais dos à la poulie type Bayesian curl)."
+                    bio = "Fais un pas en avant dos à la poulie pour placer le coude derrière le buste : étirement maximal du chef long du biceps sous tension continue tout au long du mouvement."
                 ),
                 ExerciseDefinition(
-                    muscle = "Triceps",
+                    muscle = "Triceps (Chef Long — Overhead Poulie)",
                     sets = "3 x 10-12",
                     numSets = 3,
                     repMin = 10,
@@ -706,22 +762,22 @@ object PpluProgram {
                     restSec = 120,
                     variants = listOf(
                         ExerciseVariant(
-                            name = "Extensions triceps unilatérales",
-                            grip = "Prise directe sur la boule du câble en prise neutre",
-                            bio = "Saisir directement la boule en caoutchouc aligne librement le poignet, le coude et l'épaule sans aucune torsion articulaire."
+                            name = "Extensions triceps Overhead poulie unilatéral",
+                            grip = "Sangle, poignée D ou boule du câble • Coude fixe aligné au câble",
+                            bio = "Un bras à la fois, bras au-dessus de la tête aligné au câble : flexion complète du coude en bas pour étirer au maximum le chef long, puis extension complète."
                         ),
                         ExerciseVariant(
-                            name = "Extensions poulie haute corde",
-                            grip = "Corde double en prise neutre (paumes face à face)",
-                            bio = "Épaules basses verrouillées et coudes contre les côtes : tends complètement les bras en ouvrant légèrement la corde en bas."
+                            name = "Extensions triceps Overhead poulie (corde)",
+                            grip = "Corde double en prise neutre • Dos à la poulie (hauteur bassin/milieu)",
+                            bio = "Dos à la poulie, coudes fixes pointés vers le haut : laisse la corde descendre loin derrière la nuque (étirement complet) puis tends fermement les bras."
                         ),
                         ExerciseVariant(
-                            name = "Extensions poulie haute barre en V",
-                            grip = "Barre en V en prise semi-pronation à 45°",
-                            bio = "Poignets neutres sur la barre en V et coudes fixes contre les côtes pour pousser lourd sans enroulement d'épaule."
+                            name = "Extensions poulie haute (barre V ou corde)",
+                            grip = "Barre en V ou corde double en prise neutre/semi-pronation",
+                            bio = "Coudes verrouillés le long des côtes : extension complète vers le bas avec phase négative contrôlée de 2s."
                         )
                     ),
-                    bio = "Saisir directement la boule en caoutchouc aligne librement le poignet, le coude et l'épaule sans aucune torsion articulaire."
+                    bio = "Un bras à la fois, bras au-dessus de la tête aligné au câble : flexion complète du coude en bas pour étirer au maximum le chef long, puis extension complète."
                 )
             )
         )
@@ -732,27 +788,27 @@ object PpluProgram {
         VolumeMetric("Dos (Grand Dorsal, Trapèzes, Rhomboïdes)", 12, "10-14 séries (6 Pull + 6 Upper)"),
         VolumeMetric("Épaules (Antérieur, Latéral, Postérieur)", 12, "10-14 séries (6 Push + 3 Pull + 3 Upper)"),
         VolumeMetric("Biceps & Brachio-radial (Avant-bras)", 9, "8-12 séries (6 Pull + 3 Upper)"),
-        VolumeMetric("Triceps (Latéral, Médial, Chef Long)", 9, "8-12 séries (6 Push + 3 Upper)"),
-        VolumeMetric("Quadriceps & Fessiers (Hack Squat + Leg Ext.)", 6, "6 séries RIR 0-1 (Zéro Junk Volume)"),
-        VolumeMetric("Ischios, Mollets & Sangle Abdominale", 9, "3 Ischios + 3 Mollets + 3 Abdos")
+        VolumeMetric("Triceps (Chef Long, Latéral & Médial)", 9, "8-12 séries (6 Push + 3 Upper)"),
+        VolumeMetric("Quadriceps, Fessiers & Adducteurs", 9, "6 Quads + 3 Adducteurs (Haute intensité)"),
+        VolumeMetric("Ischios, Mollets & Sangle Abdominale", 12, "6 Ischios/Fessiers + 3 Mollets + 3 Abdos")
     )
 
     val biomechanicsRules: List<BiomechanicsRule> = listOf(
         BiomechanicsRule(
             title = "3 séries effectives (Zéro Junk Volume)",
-            desc = "100 % des exercices sont calibrés en 3 séries (6-12 reps, repos 2 à 3 min) pour maximiser le recrutement moteur sans usure tendineuse parasite."
+            desc = "100 % des exercices sont calibrés en 3 séries (6-12 reps, RIR 0-2, repos 2 à 3 min) pour maximiser le recrutement moteur sans fatigue parasite."
         ),
         BiomechanicsRule(
-            title = "Zéro hyperextension d'épaule",
-            desc = "Aucun Dips, aucun Bayesian Curl dos à la poulie. Extensions triceps Overhead à la poulie autorisées en prise neutre si 100 % indolores."
+            title = "Amplitude complète & Étirement sous tension",
+            desc = "Descends sous contrôle (2s) jusqu'à l'étirement maximal du muscle cible sur chaque exercice (pectoraux, dos, ischios, biceps, triceps Overhead)."
         ),
         BiomechanicsRule(
-            title = "Plan scapulaire & Prises neutres",
-            desc = "Poussées et tirages coudes à 30-45° en prise neutre ou semi-pronation (jamais de barre droite pronation coudes hauts)."
+            title = "Stabilité & Surcharge Progressive",
+            desc = "Priorité aux machines guidées/convergentes, poulies et appuis thoraciques pour pousser proche de l'échec en sécurité et progresser séance après séance."
         ),
         BiomechanicsRule(
-            title = "Exclusions strictes",
-            desc = "Aucun soulevé de terre, aucun leg curl allongé, aucune machine convergente, ni tirage vertical prise large."
+            title = "Profils de résistance complémentaires",
+            desc = "Chaque muscle est stimulé en position étirée (Overhead, Bayesian, RDL, Incliné) et en position raccourcie/milieu (Pupitre, Pushdown, Pec Deck)."
         )
     )
 

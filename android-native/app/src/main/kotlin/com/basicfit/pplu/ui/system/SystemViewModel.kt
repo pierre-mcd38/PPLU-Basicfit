@@ -140,7 +140,7 @@ class SystemViewModel(
             pendingImportState.value = null
             _messages.tryEmit(
                 if (mode == ImportMode.REPLACE) {
-                    if (prepared.preview.migratedFromV5) "Sauvegarde v5 migrée et importée dans Room"
+                    if (prepared.preview.migratedFromV5) "Sauvegarde v${prepared.preview.sourceVersion} migrée vers v7 et importée dans Room"
                     else "Sauvegarde importée avec succès"
                 } else {
                     "Sauvegarde fusionnée sans écraser les données locales"

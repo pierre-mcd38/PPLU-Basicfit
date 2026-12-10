@@ -717,7 +717,7 @@ export function render() {
                     </div>
 
                     <div class="sys-block" style="margin-top:4px;">
-                        <div style="font-size:11px; font-weight:900; color:#34d399; text-transform:uppercase; margin-bottom:6px;">🛡️ Sécurité Biomécanique Long Biceps</div>
+                        <div style="font-size:11px; font-weight:900; color:#34d399; text-transform:uppercase; margin-bottom:6px;">🎯 Principes d'Hypertrophie &amp; Exécution</div>
                         <ul style="list-style:none; display:flex; flex-direction:column; gap:5px; font-size:11.5px; color:#cbd5e1;">
                             ${BIOMECHANICS_RULES.map(
                                 r => `

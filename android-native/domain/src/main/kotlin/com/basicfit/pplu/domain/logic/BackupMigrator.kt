@@ -59,7 +59,7 @@ object BackupMigrator {
      * Reproduit exactement la migration v5 -> v6 de www/js/store/storage.js.
      */
     fun migrateLegacyV5ToV6(snapshot: BackupSnapshot): BackupSnapshot {
-        if (snapshot.version >= BackupSnapshot.CURRENT_SCHEMA_VERSION) {
+        if (snapshot.version >= 6) {
             return snapshot
         }
 
@@ -148,6 +148,140 @@ object BackupMigrator {
         }
 
         return snapshot.copy(
+            version = 6,
+            selectedVariants = nextSv,
+            records = newRec
+        )
+    }
+
+    /**
+     * Reproduit exactement la migration v6 -> v7 de www/js/store/storage.js.
+     */
+    fun migrateV6ToV7(snapshot: BackupSnapshot): BackupSnapshot {
+        if (snapshot.version >= BackupSnapshot.CURRENT_SCHEMA_VERSION) {
+            return snapshot
+        }
+
+        val oldRec = snapshot.records
+        val newRec = oldRec.toMutableMap()
+
+        fun remapRecordKey(pairs: List<Pair<String, String>>) {
+            val captured = mutableMapOf<String, ExerciseRecord>()
+            pairs.forEach { (fromKey, _) ->
+                oldRec[fromKey]?.let {
+                    captured[fromKey] = it
+                    newRec.remove(fromKey)
+                }
+            }
+            pairs.forEach { (fromKey, toKey) ->
+                captured[fromKey]?.let { rec ->
+                    newRec[toKey] = rec
+                }
+            }
+        }
+
+        // 1. PUSH : Triceps Pushdown (4 -> 5) & Overhead Poulie passé en Principal (5 -> 4)
+        remapRecordKey(
+            listOf(
+                "0_4_0" to "0_5_0",
+                "0_4_1" to "0_5_1",
+                "0_4_2" to "0_5_2",
+                "0_5_1" to "0_4_0",
+                "0_5_2" to "0_4_1",
+                "0_5_0" to "0_4_2"
+            )
+        )
+
+        // 2. PULL : Tirage unilatéral V1 <-> V2 (1_0), Oiseau croisé V1 <-> V2 (1_3)
+        remapRecordKey(
+            listOf(
+                "1_0_1" to "1_0_2",
+                "1_0_2" to "1_0_1",
+                "1_3_1" to "1_3_2",
+                "1_3_2" to "1_3_1"
+            )
+        )
+
+        // 3. LEGS : Insertion Chaîne postérieure (pos 1) & Adducteurs (pos 4)
+        remapRecordKey(
+            listOf(
+                "2_1_0" to "2_2_0",
+                "2_1_1" to "2_2_1",
+                "2_1_2" to "2_2_2",
+                "2_2_0" to "2_3_0",
+                "2_2_1" to "2_3_1",
+                "2_2_2" to "2_3_2",
+                "2_3_0" to "2_5_0",
+                "2_3_1" to "2_5_1",
+                "2_3_2" to "2_5_2",
+                "2_4_0" to "2_6_0",
+                "2_4_1" to "2_6_2",
+                "2_4_2" to "2_6_1"
+            )
+        )
+
+        // 4. UPPER : Ancien Curl face poulie (3_5_0) déplacé en V2 (3_5_2), 3_5_0 vierge pour Bayesian Curl
+        remapRecordKey(
+            listOf(
+                "3_5_0" to "3_5_2"
+            )
+        )
+
+        val nextSv = snapshot.selectedVariants.toMutableMap()
+        if (snapshot.selectedVariants.isNotEmpty()) {
+            val oldSv = snapshot.selectedVariants
+
+            val snap04 = oldSv["0_4"]
+            val snap05 = oldSv["0_5"]
+            if (snap04 != null) nextSv["0_5"] = snap04 else nextSv.remove("0_5")
+            if (snap05 != null) {
+                nextSv["0_4"] = when (snap05) {
+                    0 -> 2
+                    1 -> 0
+                    2 -> 1
+                    else -> snap05
+                }
+            } else {
+                nextSv.remove("0_4")
+            }
+
+            when (oldSv["1_0"]) {
+                1 -> nextSv["1_0"] = 2
+                2 -> nextSv["1_0"] = 1
+            }
+            when (oldSv["1_3"]) {
+                1 -> nextSv["1_3"] = 2
+                2 -> nextSv["1_3"] = 1
+            }
+
+            val snap21 = oldSv["2_1"]
+            val snap22 = oldSv["2_2"]
+            val snap23 = oldSv["2_3"]
+            val snap24 = oldSv["2_4"]
+            if (snap21 != null) nextSv["2_2"] = snap21 else nextSv.remove("2_2")
+            if (snap22 != null) nextSv["2_3"] = snap22 else nextSv.remove("2_3")
+            if (snap23 != null) nextSv["2_5"] = snap23 else nextSv.remove("2_5")
+            if (snap24 != null) {
+                nextSv["2_6"] = when (snap24) {
+                    0 -> 0
+                    1 -> 2
+                    2 -> 1
+                    else -> snap24
+                }
+            } else {
+                nextSv.remove("2_6")
+            }
+            nextSv.remove("2_1")
+            nextSv.remove("2_4")
+
+            if (oldSv["3_5"] == 0) {
+                nextSv["3_5"] = 2
+            } else {
+                nextSv.remove("3_5")
+            }
+        }
+
+        return snapshot.copy(
             version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             selectedVariants = nextSv,
             records = newRec
@@ -166,7 +300,7 @@ object BackupMigrator {
     }
 
     fun normalize(input: BackupSnapshot): BackupSnapshot {
-        val migrated = migrateLegacyV5ToV6(input)
+        val migrated = migrateV6ToV7(migrateLegacyV5ToV6(input))
 
         val cleanedStartTimes = migrated.sessionStartTimes.filterValues { it > 0L }
 

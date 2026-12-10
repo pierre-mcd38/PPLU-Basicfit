@@ -121,7 +121,7 @@ export function getWarmupPlan(wIdx, origIdx, vIdx, posIdx) {
     const lastKgStr = String(convertedLastKg || "").replace(",", ".").trim();
     const refKg = Number.parseFloat(curKgStr) || Number.parseFloat(lastKgStr) || 0;
 
-    // Groupe musculaire froid : 1er exo de la séance, ou 1er exo Ischios (Legs pos 1), ou 1er exo Dos en Upper (origIdx 1)
+    // Groupe musculaire froid : 1er exo de la séance, ou 1er exo Chaîne postérieure (Legs pos 1), ou 1er exo Dos en Upper (origIdx 1)
     const isColdMuscle =
         posIdx === 0 ||
         (wIdx === 2 && origIdx === 1) ||

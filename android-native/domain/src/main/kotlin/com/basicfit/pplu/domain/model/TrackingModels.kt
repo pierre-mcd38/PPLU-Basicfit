@@ -105,7 +105,7 @@ data class RecordKey(
 }
 
 /**
- * Modèle racine strictement compatible avec le format JSON v6 de PPLU Basic-Fit.
+ * Modèle racine strictement compatible avec le format JSON v7 (et migrations v5/v6) de PPLU Basic-Fit.
  */
 @Serializable
 data class BackupSnapshot(
@@ -117,7 +117,7 @@ data class BackupSnapshot(
     val records: Map<String, ExerciseRecord> = emptyMap()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 6
+        const val CURRENT_SCHEMA_VERSION = 7
     }
 }
 
