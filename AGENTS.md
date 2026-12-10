@@ -6,15 +6,17 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
 
 ## 1. Préférences de communication et de travail
 
-- **Langue** : répondre en français, de manière claire et concise.
+- **Langue & style** : répondre en français, de manière concise et orientée résultat (peu de jargon technique, sauf demande explicite).
 - **Format des plans pour l'utilisateur** : décrire uniquement les changements concrets et fonctionnels (ex. « ajouter un graphique », « rendre l'objectif cliquable »), **sans citer de noms de fichiers, classes, modules ni jargon technique**, sauf demande explicite.
-- **Alimentation continue des règles** : lorsque l'utilisateur formule une nouvelle préférence, contrainte produit ou règle durable, l'ajouter directement dans ce fichier `AGENTS.md` pour qu'elle s'applique aux prochaines conversations.
+- **Validation avant action & Git** : toujours proposer un plan concret et attendre le feu vert de l'utilisateur avant d'agir ; dès que l'utilisateur valide le plan ou la modification, exécuter, vérifier (tests et compilation) et pousser directement sur Git dans la foulée sans redemander confirmation (sauf instruction contraire).
+- **Tests & vérification systématiques** : toujours lancer les tests et vérifier que le projet compile proprement avant de conclure ou de pousser sur Git.
+- **Alimentation continue des règles** : lorsque l'utilisateur formule une nouvelle préférence, contrainte produit ou règle durable pour ce projet, l'ajouter directement dans ce fichier `AGENTS.md` pour qu'elle s'applique aux prochaines conversations.
 
 ---
 
 ## 2. Règles produit (PPLU Basic-Fit)
 
-- **Philosophie « Zéro friction »** : application Android 100 % native (Kotlin + Jetpack Compose Material 3), 100 % hors-ligne, sans compte ni abonnement.
+- **Philosophie « Zéro friction » & Design minimaliste** : application Android 100 % native (Kotlin + Jetpack Compose Material 3), 100 % hors-ligne, sans compte ni abonnement. Privilégier des interfaces épurées sans boutons, réglages ni textes superflus (notamment sur les notifications et écrans rapides).
 - **Notification chrono / Écran verrouillé / Samsung Now Bar** : garder un affichage minimaliste et épuré (uniquement `Pause/Reprendre` et `Arrêter`). Ne **pas** ajouter de bouton `+15s` ni de texte indiquant l'exercice suivant sur la notification (les réglages rapides restent dans l'app).
 - **Données & Mises à jour Obtainium** :
   - Conserver 100 % de rétrocompatibilité avec les sauvegardes JSON `v5`, `v6` et `v7`.
