@@ -12,6 +12,7 @@ coroutines = "1.10.1"
 serializationJson = "1.8.0"
 junit = "4.13.2"
 robolectric = "4.14.1"
+robolectricAndroidAll15 = "15-robolectric-12650502-i7"
 androidxTestCore = "1.6.1"
 
 [libraries]
@@ -42,6 +43,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+robolectric-android-all15 = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroidAll15" }
 androidx-test-core-ktx = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }
 
 [plugins]
