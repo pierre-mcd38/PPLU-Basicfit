@@ -47,7 +47,8 @@ object PpluProgram {
                             bio = "Coudes à 45°, contrôle la descente (2s) jusqu'à effleurer le milieu des pectoraux pour maximiser l'étirement sous tension."
                         )
                     ),
-                    bio = "Descends lentement (2s) jusqu'à l'étirement complet des pectoraux en bas, puis pousse de manière explosive sans décoller les épaules du dossier."
+                    bio = "Descends lentement (2s) jusqu'à l'étirement complet des pectoraux en bas, puis pousse de manière explosive sans décoller les épaules du dossier.",
+                    orderGroup = null
                 ),
                 ExerciseDefinition(
                     muscle = "Deltoïdes Antérieurs & Moyens",
@@ -75,7 +76,8 @@ object PpluProgram {
                             bio = "Banc à 80° devant la barre, descends sous contrôle jusqu'au niveau du menton/clavicules pour une surcharge maximale très stable."
                         )
                     ),
-                    bio = "Pousse dans le plan scapulaire (coudes à 30° devant soi) avec une descente contrôlée (2s) en amplitude complète jusqu'à hauteur des épaules/oreilles."
+                    bio = "Pousse dans le plan scapulaire (coudes à 30° devant soi) avec une descente contrôlée (2s) en amplitude complète jusqu'à hauteur des épaules/oreilles.",
+                    orderGroup = "push_secondary"
                 ),
                 ExerciseDefinition(
                     muscle = "Haut des Pectoraux (Claviculaire)",
@@ -103,7 +105,8 @@ object PpluProgram {
                             bio = "Banc à 30°, descends la barre sous contrôle jusqu'à effleurer le haut des pectoraux (sous les clavicules) avant de pousser."
                         )
                     ),
-                    bio = "Trajectoire diagonale de bas en haut alignée sur les fibres claviculaires : laisse les bras s'étirer pleinement en bas/arrière (2s) puis rassemble les mains devant le haut du sternum."
+                    bio = "Trajectoire diagonale de bas en haut alignée sur les fibres claviculaires : laisse les bras s'étirer pleinement en bas/arrière (2s) puis rassemble les mains devant le haut du sternum.",
+                    orderGroup = "push_secondary"
                 ),
                 ExerciseDefinition(
                     muscle = "Deltoïdes Latéraux",
@@ -131,7 +134,8 @@ object PpluProgram {
                             bio = "Buste gainé sans élan, monte dans le plan scapulaire (30° devant soi) jusqu'à l'horizontale et retiens 2s à la descente."
                         )
                     ),
-                    bio = "Poulie réglée à hauteur de hanche pour placer la tension maximale en position étirée : croise légèrement devant la cuisse puis élève dans le plan scapulaire (30° avant) jusqu'à l'horizontale."
+                    bio = "Poulie réglée à hauteur de hanche pour placer la tension maximale en position étirée : croise légèrement devant la cuisse puis élève dans le plan scapulaire (30° avant) jusqu'à l'horizontale.",
+                    orderGroup = "push_isolations"
                 ),
                 ExerciseDefinition(
                     muscle = "Triceps (Chef Long — Étirement)",
@@ -159,7 +163,8 @@ object PpluProgram {
                             bio = "Excellente stabilité pour charger lourd en position étirée : garde les coudes fixes et descends les mains loin derrière la tête avant d'étendre complètement."
                         )
                     ),
-                    bio = "Dos à la poulie, buste légèrement penché et coudes fixes pointés vers l'avant/haut : laisse les avant-bras plier au maximum derrière la tête pour un étirement complet du chef long, puis étends à fond."
+                    bio = "Dos à la poulie, buste légèrement penché et coudes fixes pointés vers l'avant/haut : laisse les avant-bras plier au maximum derrière la tête pour un étirement complet du chef long, puis étends à fond.",
+                    orderGroup = "push_isolations"
                 ),
                 ExerciseDefinition(
                     muscle = "Triceps (Chefs Latéral & Médial)",
@@ -187,7 +192,8 @@ object PpluProgram {
                             bio = "Coudes fixes le long du buste : ouvre légèrement la corde en bas pour obtenir une contraction maximale des chefs latéral et médial."
                         )
                     ),
-                    bio = "Coudes verrouillés contre les côtes et épaules fixes : laisse remonter les avant-bras jusqu'à flexion complète puis verrouille fermement en bas."
+                    bio = "Coudes verrouillés contre les côtes et épaules fixes : laisse remonter les avant-bras jusqu'à flexion complète puis verrouille fermement en bas.",
+                    orderGroup = "push_isolations"
                 )
             )
         ),
@@ -225,7 +231,8 @@ object PpluProgram {
                             bio = "Laisse le bras s'étirer complètement en haut, puis tire le coude devant toi vers la hanche en alignant le buste avec le grand dorsal."
                         )
                     ),
-                    bio = "Laisse les épaules monter en haut pour un étirement complet du grand dorsal, puis tire les coudes vers le bas et les hanches jusqu'au haut du torse."
+                    bio = "Laisse les épaules monter en haut pour un étirement complet du grand dorsal, puis tire les coudes vers le bas et les hanches jusqu'au haut du torse.",
+                    orderGroup = null
                 ),
                 ExerciseDefinition(
                     muscle = "Grand Dorsal (Épaisseur basse)",
@@ -253,7 +260,8 @@ object PpluProgram {
                             bio = "Laisse l'épaule descendre légèrement en bas pour étirer le grand dorsal, puis trace un arc vers la hanche coude proche du buste."
                         )
                     ),
-                    bio = "Poitrine collée au boudin, laisse les épaules partir en protraction en avant pour étirer le grand dorsal, puis tire les coudes vers les hanches."
+                    bio = "Poitrine collée au boudin, laisse les épaules partir en protraction en avant pour étirer le grand dorsal, puis tire les coudes vers les hanches.",
+                    orderGroup = "pull_rows"
                 ),
                 ExerciseDefinition(
                     muscle = "Trapèzes Moyens & Rhomboïdes",
@@ -281,7 +289,8 @@ object PpluProgram {
                             bio = "Poitrine collée au banc à 45°, descends bras tendus en laissant les omoplates s'étirer puis tire coudes ouverts sans cambrer les lombaires."
                         )
                     ),
-                    bio = "Poitrine calée sur l'appui : laisse les omoplates s'écarter complètement en bas (étirement maximal), puis tire coudes ouverts en resserrant fort le haut du dos."
+                    bio = "Poitrine calée sur l'appui : laisse les omoplates s'écarter complètement en bas (étirement maximal), puis tire coudes ouverts en resserrant fort le haut du dos.",
+                    orderGroup = "pull_rows"
                 ),
                 ExerciseDefinition(
                     muscle = "Deltoïdes Postérieurs",
@@ -309,7 +318,8 @@ object PpluProgram {
                             bio = "Tire la corde vers le front/tempes en écartant les mains et en gardant les coudes hauts pour cibler l'arrière d'épaule et les rotateurs externes."
                         )
                     ),
-                    bio = "Pousse les mains vers l'arrière et l'extérieur en gardant les omoplates stables (sans les écraser excessivement) pour isoler le deltoïde postérieur."
+                    bio = "Pousse les mains vers l'arrière et l'extérieur en gardant les omoplates stables (sans les écraser excessivement) pour isoler le deltoïde postérieur.",
+                    orderGroup = "pull_accessories"
                 ),
                 ExerciseDefinition(
                     muscle = "Biceps (Flexion complète)",
@@ -337,7 +347,8 @@ object PpluProgram {
                             bio = "Travail unilatéral sans triche : étire complètement le biceps en bas sous contrôle (2s) puis contracte fort en haut."
                         )
                     ),
-                    bio = "Bras plaqués sur le pupitre pour une stabilité maximale : descends lentement (2s) jusqu'à l'extension complète contrôlée (sans claquer le coude) pour maximiser l'étirement."
+                    bio = "Bras plaqués sur le pupitre pour une stabilité maximale : descends lentement (2s) jusqu'à l'extension complète contrôlée (sans claquer le coude) pour maximiser l'étirement.",
+                    orderGroup = "pull_accessories"
                 ),
                 ExerciseDefinition(
                     muscle = "Brachial & Avant-bras (Brachio-radial)",
@@ -365,7 +376,8 @@ object PpluProgram {
                             bio = "Coudes collés aux côtes et poignets gainés alignés aux avant-bras pour cibler directement le brachio-radial et les extenseurs de l'avant-bras."
                         )
                     ),
-                    bio = "Coudes fixes le long des côtes en prise neutre : tension continue sur le brachio-radial et le brachial antérieur avec contrôle de 2s à la descente."
+                    bio = "Coudes fixes le long des côtes en prise neutre : tension continue sur le brachio-radial et le brachial antérieur avec contrôle de 2s à la descente.",
+                    orderGroup = null
                 )
             )
         ),
@@ -403,7 +415,8 @@ object PpluProgram {
                             bio = "Buste droit et genoux poussés loin vers l'avant en amplitude complète pour un recrutement massif des quadriceps en toute stabilité."
                         )
                     ),
-                    bio = "Amplitude complète (mollets contre ischios) sous contrôle (2s) : maximise la flexion de genou et l'étirement des quadriceps et fessiers sans fatigue lombaire."
+                    bio = "Amplitude complète (mollets contre ischios) sous contrôle (2s) : maximise la flexion de genou et l'étirement des quadriceps et fessiers sans fatigue lombaire.",
+                    orderGroup = null
                 ),
                 ExerciseDefinition(
                     muscle = "Chaîne Postérieure (Ischios & Fessiers)",
@@ -431,7 +444,8 @@ object PpluProgram {
                             bio = "Alternative 100 % guidée (sans RDL) : pieds placés en haut du plateau et poussée par les talons pour maximiser l'extension de hanche (fessiers et haut des ischios)."
                         )
                     ),
-                    bio = "Genoux très légèrement déverrouillés et dos plat : pousse les hanches loin en arrière en descendant lentement (2-3s) jusqu'à l'étirement maximal des ischios (mi-tibia), puis contracte les fessiers pour remonter."
+                    bio = "Genoux très légèrement déverrouillés et dos plat : pousse les hanches loin en arrière en descendant lentement (2-3s) jusqu'à l'étirement maximal des ischios (mi-tibia), puis contracte les fessiers pour remonter.",
+                    orderGroup = null
                 ),
                 ExerciseDefinition(
                     muscle = "Ischio-jambiers (Flexion genou)",
@@ -459,7 +473,8 @@ object PpluProgram {
                             bio = "Corrige les déséquilibres droite/gauche avec un étirement maximal à la hanche et un contrôle strict sur chaque répétition."
                         )
                     ),
-                    bio = "Hanches fléchies (buste légèrement penché en avant) pour étirer les ischios au maximum : flexion explosive et retour contrôlé sur 2s."
+                    bio = "Hanches fléchies (buste légèrement penché en avant) pour étirer les ischios au maximum : flexion explosive et retour contrôlé sur 2s.",
+                    orderGroup = "legs_isolations"
                 ),
                 ExerciseDefinition(
                     muscle = "Quadriceps (Droit Fémoral)",
@@ -487,7 +502,8 @@ object PpluProgram {
                             bio = "Descends le genou arrière vers le sol en amplitude complète pour un étirement puissant des quadriceps et fessiers."
                         )
                     ),
-                    bio = "Reculer le dossier ouvre l'angle de la hanche et cible spécifiquement le droit fémoral (seul chef du quadriceps peu recruté par le Hack Squat)."
+                    bio = "Reculer le dossier ouvre l'angle de la hanche et cible spécifiquement le droit fémoral (seul chef du quadriceps peu recruté par le Hack Squat).",
+                    orderGroup = "legs_isolations"
                 ),
                 ExerciseDefinition(
                     muscle = "Adducteurs (Intérieur cuisse)",
@@ -515,7 +531,8 @@ object PpluProgram {
                             bio = "Descends profondément en ouvrant les genoux dans l'axe des pointes de pieds pour recruter fortement le grand adducteur et les fessiers."
                         )
                     ),
-                    bio = "Laisse les boudins s'ouvrir lentement (2s) jusqu'à un étirement profond de l'intérieur des cuisses, marque une micro-pause puis resserre avec contrôle."
+                    bio = "Laisse les boudins s'ouvrir lentement (2s) jusqu'à un étirement profond de l'intérieur des cuisses, marque une micro-pause puis resserre avec contrôle.",
+                    orderGroup = "legs_isolations"
                 ),
                 ExerciseDefinition(
                     muscle = "Mollets (Jambes tendues)",
@@ -543,7 +560,8 @@ object PpluProgram {
                             bio = "Genoux tendus, amplitude maximale en étirement complet avec pause de 2s en bas à chaque répétition."
                         )
                     ),
-                    bio = "Genoux tendus (sans hyperextension) : marque 2 secondes complètes d'arrêt en bas en étirement profond pour dissiper le rebond du tendon d'Achille."
+                    bio = "Genoux tendus (sans hyperextension) : marque 2 secondes complètes d'arrêt en bas en étirement profond pour dissiper le rebond du tendon d'Achille.",
+                    orderGroup = "legs_finishers"
                 ),
                 ExerciseDefinition(
                     muscle = "Sangle Abdominale",
@@ -571,7 +589,8 @@ object PpluProgram {
                             bio = "Expire fort en enroulant le buste vers le pubis sous charge progressive et contrôle le retour sur 2s."
                         )
                     ),
-                    bio = "Enroule la colonne lombaire (sternum vers pubis) hanches fixes sans tirer avec les bras, puis remonte en contrôlant l'étirement."
+                    bio = "Enroule la colonne lombaire (sternum vers pubis) hanches fixes sans tirer avec les bras, puis remonte en contrôlant l'étirement.",
+                    orderGroup = "legs_finishers"
                 )
             )
         ),
@@ -609,7 +628,8 @@ object PpluProgram {
                             bio = "Banc à 30°, descends la barre sous contrôle (2s) jusqu'à effleurer le haut du torse avant de pousser de manière explosive."
                         )
                     ),
-                    bio = "Banc incliné à 30° : descends profondément (2s) de chaque côté du haut des pectoraux pour un étirement maximal du faisceau claviculaire."
+                    bio = "Banc incliné à 30° : descends profondément (2s) de chaque côté du haut des pectoraux pour un étirement maximal du faisceau claviculaire.",
+                    orderGroup = "upper_primary"
                 ),
                 ExerciseDefinition(
                     muscle = "Grand Dorsal (Fibres basses)",
@@ -637,7 +657,8 @@ object PpluProgram {
                             bio = "Étirement complet en haut puis tirage du coude vers la hanche dans le plan sagittal, buste fixe."
                         )
                     ),
-                    bio = "Laisse les bras s'étirer complètement en haut, puis tire les coudes devant toi dans le plan sagittal vers les hanches pour recruter le grand dorsal bas."
+                    bio = "Laisse les bras s'étirer complètement en haut, puis tire les coudes devant toi dans le plan sagittal vers les hanches pour recruter le grand dorsal bas.",
+                    orderGroup = "upper_primary"
                 ),
                 ExerciseDefinition(
                     muscle = "Pectoraux (Isolation & Étirement)",
@@ -665,7 +686,8 @@ object PpluProgram {
                             bio = "Descends profondément en ouvrant légèrement les coudes pour un étirement massif des pectoraux, puis repousse sans verrouiller brusquement."
                         )
                     ),
-                    bio = "Règle les bras en arrière pour aller chercher un étirement profond et contrôlé des pectoraux (2s), puis rassemble les coudes devant la poitrine."
+                    bio = "Règle les bras en arrière pour aller chercher un étirement profond et contrôlé des pectoraux (2s), puis rassemble les coudes devant la poitrine.",
+                    orderGroup = "upper_secondary"
                 ),
                 ExerciseDefinition(
                     muscle = "Haut du Dos & Arrière d'Épaule",
@@ -693,7 +715,8 @@ object PpluProgram {
                             bio = "Siège réglé pour tirer à hauteur du sternum avec étirement profond en avant et contraction nette du haut du dos."
                         )
                     ),
-                    bio = "Laisse les omoplates partir en protraction complète en avant, puis tire vers le bas du sternum coudes ouverts à 45-60°."
+                    bio = "Laisse les omoplates partir en protraction complète en avant, puis tire vers le bas du sternum coudes ouverts à 45-60°.",
+                    orderGroup = "upper_secondary"
                 ),
                 ExerciseDefinition(
                     muscle = "Deltoïdes Latéraux",
@@ -721,7 +744,8 @@ object PpluProgram {
                             bio = "Monte dans le plan scapulaire (30° vers l'avant) jusqu'à l'horizontale sans élan du buste ni haussement d'épaules."
                         )
                     ),
-                    bio = "Pousse uniquement avec les coudes contre les boudins jusqu'à l'horizontale avec un contrôle de 2s à la descente pour isoler le deltoïde moyen."
+                    bio = "Pousse uniquement avec les coudes contre les boudins jusqu'à l'horizontale avec un contrôle de 2s à la descente pour isoler le deltoïde moyen.",
+                    orderGroup = "upper_isolations"
                 ),
                 ExerciseDefinition(
                     muscle = "Biceps (Chef Long — Étirement)",
@@ -749,7 +773,8 @@ object PpluProgram {
                             bio = "Face à la poulie basse, coudes fixes le long des côtes : flexion complète et retour contrôlé sur 2s avec tension constante."
                         )
                     ),
-                    bio = "Fais un pas en avant dos à la poulie pour placer le coude derrière le buste : étirement maximal du chef long du biceps sous tension continue tout au long du mouvement."
+                    bio = "Fais un pas en avant dos à la poulie pour placer le coude derrière le buste : étirement maximal du chef long du biceps sous tension continue tout au long du mouvement.",
+                    orderGroup = "upper_isolations"
                 ),
                 ExerciseDefinition(
                     muscle = "Triceps (Chef Long — Overhead Poulie)",
@@ -777,7 +802,8 @@ object PpluProgram {
                             bio = "Coudes verrouillés le long des côtes : extension complète vers le bas avec phase négative contrôlée de 2s."
                         )
                     ),
-                    bio = "Un bras à la fois, bras au-dessus de la tête aligné au câble : flexion complète du coude en bas pour étirer au maximum le chef long, puis extension complète."
+                    bio = "Un bras à la fois, bras au-dessus de la tête aligné au câble : flexion complète du coude en bas pour étirer au maximum le chef long, puis extension complète.",
+                    orderGroup = "upper_isolations"
                 )
             )
         )
@@ -815,6 +841,40 @@ object PpluProgram {
     fun defaultOrder(workoutIdx: Int): List<Int> {
         val count = workouts.getOrNull(workoutIdx)?.exercises?.size ?: return emptyList()
         return (0 until count).toList()
+    }
+
+    fun isOrderLocked(workoutIdx: Int, origIdx: Int): Boolean =
+        exerciseAt(workoutIdx, origIdx)?.orderGroup == null
+
+    fun canSwapPositions(workoutIdx: Int, order: List<Int>, posIdx: Int, delta: Int): Boolean {
+        val exercises = workouts.getOrNull(workoutIdx)?.exercises ?: return false
+        val target = posIdx + delta
+        if (posIdx !in order.indices || target !in order.indices) return false
+        val exA = exercises.getOrNull(order[posIdx]) ?: return false
+        val exB = exercises.getOrNull(order[target]) ?: return false
+        return exA.orderGroup != null && exA.orderGroup == exB.orderGroup
+    }
+
+    fun isValidWorkoutOrder(workoutIdx: Int, order: List<Int>?): Boolean {
+        val exercises = workouts.getOrNull(workoutIdx)?.exercises ?: return false
+        if (order == null || order.size != exercises.size) return false
+        val seen = HashSet<Int>(exercises.size)
+        for (value in order) {
+            if (value !in exercises.indices || !seen.add(value)) {
+                return false
+            }
+        }
+        if (seen.size != exercises.size) return false
+        for (pos in exercises.indices) {
+            val defEx = exercises[pos]
+            val curEx = exercises[order[pos]]
+            if (defEx.orderGroup == null) {
+                if (order[pos] != pos) return false
+            } else if (curEx.orderGroup != defEx.orderGroup) {
+                return false
+            }
+        }
+        return true
     }
 
     fun exerciseAt(workoutIdx: Int, origIdx: Int): ExerciseDefinition? =

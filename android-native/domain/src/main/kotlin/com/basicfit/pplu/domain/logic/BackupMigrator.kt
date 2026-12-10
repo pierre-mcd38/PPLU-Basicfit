@@ -305,10 +305,10 @@ object BackupMigrator {
         val cleanedStartTimes = migrated.sessionStartTimes.filterValues { it > 0L }
 
         val normalizedOrder = linkedMapOf<String, List<Int>>()
-        PpluProgram.workouts.forEachIndexed { wIdx, w ->
+        PpluProgram.workouts.forEachIndexed { wIdx, _ ->
             val key = wIdx.toString()
             val cur = migrated.exerciseOrder[key]
-            normalizedOrder[key] = if (isValidOrderPermutation(cur, w.exercises.size)) {
+            normalizedOrder[key] = if (PpluProgram.isValidWorkoutOrder(wIdx, cur)) {
                 cur!!
             } else {
                 PpluProgram.defaultOrder(wIdx)

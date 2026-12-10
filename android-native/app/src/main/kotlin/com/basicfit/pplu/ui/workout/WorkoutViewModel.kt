@@ -125,8 +125,9 @@ class WorkoutViewModel(
 
     fun moveExercise(workoutIdx: Int, posIdx: Int, delta: Int) {
         viewModelScope.launch {
-            repository.moveExerciseOrder(workoutIdx, posIdx, delta)
-            _messages.tryEmit("Ordre des exercices ajusté")
+            if (repository.moveExerciseOrder(workoutIdx, posIdx, delta)) {
+                _messages.tryEmit("Ordre des exercices ajusté")
+            }
         }
     }
 

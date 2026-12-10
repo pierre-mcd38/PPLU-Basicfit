@@ -294,4 +294,31 @@ class BackupMigratorTest {
         assertEquals(2, merged.records["0_0_0"]?.history?.size)
         assertEquals(100L, merged.updatedAt)
     }
+
+    @Test
+    fun repairsOrdersViolatingLocksOrOrderGroups() {
+        val illegalOrderJson = """
+            {
+              "version": 7,
+              "updatedAt": 500,
+              "exerciseOrder": {
+                "0": [0, 1, 3, 2, 4, 5],
+                "1": [1, 0, 2, 3, 4, 5],
+                "2": [0, 1, 4, 2, 3, 6, 5],
+                "3": [1, 0, 3, 2, 6, 4, 5]
+              },
+              "records": {}
+            }
+        """.trimIndent()
+
+        val snap = BackupMigrator.parseAndPrepareImport(illegalOrderJson).getOrThrow().snapshot
+        // PUSH crossed push_secondary/push_isolations -> reset
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), snap.exerciseOrder["0"])
+        // PULL moved locked #0 -> reset
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), snap.exerciseOrder["1"])
+        // LEGS valid within legs_isolations & legs_finishers -> preserved
+        assertEquals(listOf(0, 1, 4, 2, 3, 6, 5), snap.exerciseOrder["2"])
+        // UPPER valid within each of the 3 blocks -> preserved
+        assertEquals(listOf(1, 0, 3, 2, 6, 4, 5), snap.exerciseOrder["3"])
+    }
 }

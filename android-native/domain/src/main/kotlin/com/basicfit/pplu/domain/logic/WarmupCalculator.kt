@@ -32,7 +32,7 @@ object WarmupCalculator {
     fun isColdMuscle(workoutIdx: Int, exerciseOrigIdx: Int, positionIdx: Int): Boolean {
         return positionIdx == 0 ||
             (workoutIdx == 2 && exerciseOrigIdx == 1) ||
-            (workoutIdx == 3 && exerciseOrigIdx == 1)
+            (workoutIdx == 3 && (exerciseOrigIdx == 0 || exerciseOrigIdx == 1))
     }
 
     fun computeWarmupPlan(

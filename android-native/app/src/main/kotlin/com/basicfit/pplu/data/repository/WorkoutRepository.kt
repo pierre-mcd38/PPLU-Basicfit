@@ -90,16 +90,17 @@ class WorkoutRepository(private val dao: PpluDao) {
         touchMetadata()
     }
 
-    suspend fun moveExerciseOrder(workoutIdx: Int, posIdx: Int, delta: Int) = writeMutex.withLock {
+    suspend fun moveExerciseOrder(workoutIdx: Int, posIdx: Int, delta: Int): Boolean = writeMutex.withLock {
         val current = getSnapshot()
         val order = (current.exerciseOrder[workoutIdx.toString()] ?: PpluProgram.defaultOrder(workoutIdx)).toMutableList()
+        if (!PpluProgram.canSwapPositions(workoutIdx, order, posIdx, delta)) return@withLock false
         val target = posIdx + delta
-        if (posIdx !in order.indices || target !in order.indices) return@withLock
         val tmp = order[posIdx]
         order[posIdx] = order[target]
         order[target] = tmp
         dao.upsertWorkoutOrder(WorkoutOrderEntity(workoutIdx, order.joinToString(",")))
         touchMetadata()
+        true
     }
 
     suspend fun resetWorkoutOrder(workoutIdx: Int) = writeMutex.withLock {

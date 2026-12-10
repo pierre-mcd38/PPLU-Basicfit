@@ -31,8 +31,9 @@ class WarmupCalculatorTest {
         assertEquals("80 kg × 2-3 reps MAX", coldPlan.steps[1].load)
         assertEquals(90, coldPlan.steps[1].restSec)
 
-        // Legs index 1 (ischios) and Upper index 1 (dos) are cold even if moved
+        // Legs index 1 (ischios) and Upper index 0/1 (pecs/dos) are cold even if moved
         assertTrue(WarmupCalculator.isColdMuscle(2, 1, 2))
+        assertTrue(WarmupCalculator.isColdMuscle(3, 0, 1))
         assertTrue(WarmupCalculator.isColdMuscle(3, 1, 3))
         assertFalse(WarmupCalculator.isColdMuscle(0, 3, 3))
 

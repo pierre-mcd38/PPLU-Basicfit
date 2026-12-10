@@ -2,6 +2,7 @@ package com.basicfit.pplu.domain
 
 import com.basicfit.pplu.domain.program.PpluProgram
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,5 +31,44 @@ class PpluProgramTest {
 
         assertEquals(7, PpluProgram.volumeData.size)
         assertEquals(4, PpluProgram.biomechanicsRules.size)
+    }
+
+    @Test
+    fun orderLocksAndSwappableGroupsEnforcedAcrossWorkouts() {
+        // Locked anchor exercises
+        assertTrue(PpluProgram.isOrderLocked(0, 0))
+        assertTrue(PpluProgram.isOrderLocked(1, 0))
+        assertTrue(PpluProgram.isOrderLocked(1, 5))
+        assertTrue(PpluProgram.isOrderLocked(2, 0))
+        assertTrue(PpluProgram.isOrderLocked(2, 1))
+
+        // Un-locked swappable exercises
+        assertFalse(PpluProgram.isOrderLocked(0, 1))
+        assertFalse(PpluProgram.isOrderLocked(1, 1))
+        assertFalse(PpluProgram.isOrderLocked(2, 2))
+        assertFalse(PpluProgram.isOrderLocked(3, 0))
+        assertFalse(PpluProgram.isOrderLocked(3, 6))
+
+        val pushDef = PpluProgram.defaultOrder(0)
+        assertFalse(PpluProgram.canSwapPositions(0, pushDef, 0, 1))
+        assertFalse(PpluProgram.canSwapPositions(0, pushDef, 1, -1))
+        assertTrue(PpluProgram.canSwapPositions(0, pushDef, 1, 1))
+        assertFalse(PpluProgram.canSwapPositions(0, pushDef, 2, 1))
+        assertTrue(PpluProgram.canSwapPositions(0, pushDef, 3, 1))
+
+        val pullDef = PpluProgram.defaultOrder(1)
+        assertFalse(PpluProgram.canSwapPositions(1, pullDef, 0, 1))
+        assertTrue(PpluProgram.canSwapPositions(1, pullDef, 1, 1))
+        assertFalse(PpluProgram.canSwapPositions(1, pullDef, 2, 1))
+        assertTrue(PpluProgram.canSwapPositions(1, pullDef, 3, 1))
+        assertFalse(PpluProgram.canSwapPositions(1, pullDef, 4, 1))
+        assertFalse(PpluProgram.canSwapPositions(1, pullDef, 5, -1))
+
+        assertTrue(PpluProgram.isValidWorkoutOrder(0, listOf(0, 2, 1, 5, 3, 4)))
+        assertFalse(PpluProgram.isValidWorkoutOrder(0, listOf(0, 1, 3, 2, 4, 5)))
+        assertFalse(PpluProgram.isValidWorkoutOrder(1, listOf(1, 0, 2, 3, 4, 5)))
+        assertFalse(PpluProgram.isValidWorkoutOrder(2, listOf(0, 2, 1, 3, 4, 5, 6)))
+        assertTrue(PpluProgram.isValidWorkoutOrder(3, listOf(1, 0, 3, 2, 6, 4, 5)))
+        assertFalse(PpluProgram.isValidWorkoutOrder(3, listOf(0, 2, 1, 3, 4, 5, 6)))
     }
 }

@@ -4,7 +4,7 @@
    ========================================================================= */
 
 import { WORKOUTS } from "../data/program.js";
-import { getDB, getDefaultOrder, saveDatabase } from "../store/storage.js";
+import { getDB, getDefaultOrder, isValidWorkoutOrder, saveDatabase } from "../store/storage.js";
 import { hapticTap, startRestTimer } from "./timer.js";
 
 const openHistoryDrawers = {};
@@ -121,11 +121,11 @@ export function getWarmupPlan(wIdx, origIdx, vIdx, posIdx) {
     const lastKgStr = String(convertedLastKg || "").replace(",", ".").trim();
     const refKg = Number.parseFloat(curKgStr) || Number.parseFloat(lastKgStr) || 0;
 
-    // Groupe musculaire froid : 1er exo de la séance, ou 1er exo Chaîne postérieure (Legs pos 1), ou 1er exo Dos en Upper (origIdx 1)
+    // Groupe musculaire froid : 1er exo de la séance, ou 1er exo Chaîne postérieure (Legs pos 1), ou 1er exo Pecs/Dos en Upper (origIdx 0 ou 1)
     const isColdMuscle =
         posIdx === 0 ||
         (wIdx === 2 && origIdx === 1) ||
-        (wIdx === 3 && origIdx === 1);
+        (wIdx === 3 && (origIdx === 0 || origIdx === 1));
 
     if (isColdMuscle) {
         const w50 = refKg > 0 ? `${roundGymWeight(refKg * 0.5)} kg` : "50 % charge";
@@ -279,7 +279,7 @@ export function setVariant(wIdx, origIdx, vIdx, onRender) {
 
 export function getWorkoutOrder(wIdx) {
     const db = getDB();
-    if (!db.exerciseOrder[wIdx] || db.exerciseOrder[wIdx].length !== WORKOUTS[wIdx].exercises.length) {
+    if (!isValidWorkoutOrder(wIdx, db.exerciseOrder[wIdx])) {
         db.exerciseOrder[wIdx] = getDefaultOrder(wIdx);
     }
     return db.exerciseOrder[wIdx];
@@ -289,10 +289,26 @@ export function isCustomOrder(wIdx) {
     return getWorkoutOrder(wIdx).some((val, idx) => val !== idx);
 }
 
-export function moveExerciseOrder(wIdx, posIdx, dir, onRender, showToastFn) {
+export function isExerciseOrderLocked(wIdx, origIdx) {
+    return !WORKOUTS[wIdx]?.exercises?.[origIdx]?.orderGroup;
+}
+
+export function canMoveExerciseOrder(wIdx, posIdx, dir) {
     const ord = getWorkoutOrder(wIdx);
     const target = posIdx + dir;
-    if (target < 0 || target >= ord.length) return;
+    if (posIdx < 0 || posIdx >= ord.length || target < 0 || target >= ord.length) {
+        return false;
+    }
+    const exercises = WORKOUTS[wIdx]?.exercises || [];
+    const exA = exercises[ord[posIdx]];
+    const exB = exercises[ord[target]];
+    return Boolean(exA?.orderGroup && exA.orderGroup === exB?.orderGroup);
+}
+
+export function moveExerciseOrder(wIdx, posIdx, dir, onRender, showToastFn) {
+    if (!canMoveExerciseOrder(wIdx, posIdx, dir)) return;
+    const ord = getWorkoutOrder(wIdx);
+    const target = posIdx + dir;
     hapticTap(12);
     const tmp = ord[posIdx];
     ord[posIdx] = ord[target];

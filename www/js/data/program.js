@@ -16,6 +16,7 @@ export const WORKOUTS = [
         exercises: [
             {
                 muscle: "Pectoraux (Faisceau moyen)",
+                orderGroup: null,
                 sets: "3 x 6-8",
                 numSets: 3,
                 repMin: 6,
@@ -44,6 +45,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Deltoïdes Antérieurs & Moyens",
+                orderGroup: "push_secondary",
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -72,6 +74,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Haut des Pectoraux (Claviculaire)",
+                orderGroup: "push_secondary",
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -100,6 +103,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Deltoïdes Latéraux",
+                orderGroup: "push_isolations",
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,
@@ -128,6 +132,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Triceps (Chef Long — Étirement)",
+                orderGroup: "push_isolations",
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -156,6 +161,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Triceps (Chefs Latéral & Médial)",
+                orderGroup: "push_isolations",
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,
@@ -195,6 +201,7 @@ export const WORKOUTS = [
         exercises: [
             {
                 muscle: "Grand Dorsal (Largeur)",
+                orderGroup: null,
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -223,6 +230,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Grand Dorsal (Épaisseur basse)",
+                orderGroup: "pull_rows",
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -251,6 +259,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Trapèzes Moyens & Rhomboïdes",
+                orderGroup: "pull_rows",
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -279,6 +288,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Deltoïdes Postérieurs",
+                orderGroup: "pull_accessories",
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,
@@ -307,6 +317,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Biceps (Flexion complète)",
+                orderGroup: "pull_accessories",
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -335,6 +346,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Brachial & Avant-bras (Brachio-radial)",
+                orderGroup: null,
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,
@@ -374,6 +386,7 @@ export const WORKOUTS = [
         exercises: [
             {
                 muscle: "Quadriceps (3 Vastes) & Fessiers",
+                orderGroup: null,
                 sets: "3 x 6-8",
                 numSets: 3,
                 repMin: 6,
@@ -402,6 +415,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Chaîne Postérieure (Ischios & Fessiers)",
+                orderGroup: null,
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -430,6 +444,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Ischio-jambiers (Flexion genou)",
+                orderGroup: "legs_isolations",
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -458,6 +473,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Quadriceps (Droit Fémoral)",
+                orderGroup: "legs_isolations",
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,
@@ -486,6 +502,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Adducteurs (Intérieur cuisse)",
+                orderGroup: "legs_isolations",
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,
@@ -514,6 +531,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Mollets (Jambes tendues)",
+                orderGroup: "legs_finishers",
                 sets: "3 x 8-12",
                 numSets: 3,
                 repMin: 8,
@@ -542,6 +560,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Sangle Abdominale",
+                orderGroup: "legs_finishers",
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,
@@ -581,6 +600,7 @@ export const WORKOUTS = [
         exercises: [
             {
                 muscle: "Pectoraux (Claviculaire)",
+                orderGroup: "upper_primary",
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -609,6 +629,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Grand Dorsal (Fibres basses)",
+                orderGroup: "upper_primary",
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -637,6 +658,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Pectoraux (Isolation & Étirement)",
+                orderGroup: "upper_secondary",
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,
@@ -665,6 +687,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Haut du Dos & Arrière d'Épaule",
+                orderGroup: "upper_secondary",
                 sets: "3 x 8-10",
                 numSets: 3,
                 repMin: 8,
@@ -693,6 +716,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Deltoïdes Latéraux",
+                orderGroup: "upper_isolations",
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,
@@ -721,6 +745,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Biceps (Chef Long — Étirement)",
+                orderGroup: "upper_isolations",
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,
@@ -749,6 +774,7 @@ export const WORKOUTS = [
             },
             {
                 muscle: "Triceps (Chef Long — Overhead Poulie)",
+                orderGroup: "upper_isolations",
                 sets: "3 x 10-12",
                 numSets: 3,
                 repMin: 10,

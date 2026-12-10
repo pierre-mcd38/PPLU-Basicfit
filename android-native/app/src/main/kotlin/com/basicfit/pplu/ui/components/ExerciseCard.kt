@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FrontHand
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material.icons.rounded.TrendingUp
@@ -80,7 +81,9 @@ fun ExerciseCard(
     workoutIdx: Int,
     origIdx: Int,
     posIdx: Int,
-    totalExercises: Int,
+    isOrderLocked: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
     exercise: ExerciseDefinition,
     selectedVariantIdx: Int,
     record: ExerciseRecord,
@@ -213,36 +216,54 @@ fun ExerciseCard(
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onMoveOrder(-1)
-                        },
-                        enabled = posIdx > 0,
-                        modifier = Modifier.size(32.dp)
+                if (isOrderLocked) {
+                    Surface(
+                        modifier = Modifier.size(32.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowUpward,
-                            contentDescription = "Monter",
-                            tint = if (posIdx > 0) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = "Ordre verrouillé",
+                                tint = ObsidianColors.TextMuted.copy(alpha = 0.75f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onMoveOrder(1)
-                        },
-                        enabled = posIdx < totalExercises - 1,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowDownward,
-                            contentDescription = "Descendre",
-                            tint = if (posIdx < totalExercises - 1) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
-                            modifier = Modifier.size(18.dp)
-                        )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IconButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onMoveOrder(-1)
+                            },
+                            enabled = canMoveUp,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowUpward,
+                                contentDescription = "Monter",
+                                tint = if (canMoveUp) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onMoveOrder(1)
+                            },
+                            enabled = canMoveDown,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowDownward,
+                                contentDescription = "Descendre",
+                                tint = if (canMoveDown) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }

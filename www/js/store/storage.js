@@ -266,6 +266,23 @@ function isValidOrderPermutation(arr, len) {
     return seen.size === len;
 }
 
+export function isValidWorkoutOrder(wIdx, arr) {
+    const exercises = WORKOUTS[wIdx]?.exercises;
+    if (!exercises || !isValidOrderPermutation(arr, exercises.length)) {
+        return false;
+    }
+    for (let pos = 0; pos < exercises.length; pos++) {
+        const defEx = exercises[pos];
+        const curEx = exercises[arr[pos]];
+        if (!defEx.orderGroup) {
+            if (arr[pos] !== pos) return false;
+        } else if (curEx?.orderGroup !== defEx.orderGroup) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export function normalizeDB(data) {
     if (!data || typeof data !== "object") return createEmptyDB();
     migrateLegacyV5ToV6(data);
@@ -291,7 +308,7 @@ export function normalizeDB(data) {
     WORKOUTS.forEach((w, wIdx) => {
         const def = getDefaultOrder(wIdx);
         const cur = data.exerciseOrder[wIdx];
-        if (!isValidOrderPermutation(cur, def.length)) {
+        if (!isValidWorkoutOrder(wIdx, cur)) {
             data.exerciseOrder[wIdx] = def;
         }
         w.exercises.forEach((ex, origIdx) => {

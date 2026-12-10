@@ -22,7 +22,8 @@ data class ExerciseDefinition(
     val rest: String,
     val restSec: Int,
     val variants: List<ExerciseVariant>,
-    val bio: String
+    val bio: String,
+    val orderGroup: String? = null
 )
 
 /**

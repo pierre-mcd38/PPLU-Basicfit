@@ -193,6 +193,20 @@
     cursor: default;
 }
 
+.order-lock-badge {
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+    opacity: 0.7;
+}
+
 .seg-variants {
     display: inline-flex;
     background-color: var(--bg);

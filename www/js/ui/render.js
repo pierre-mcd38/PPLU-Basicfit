@@ -29,6 +29,8 @@ import {
     setVariant,
     getWorkoutOrder,
     isCustomOrder,
+    isExerciseOrderLocked,
+    canMoveExerciseOrder,
     moveExerciseOrder,
     resetWorkoutOrder,
     getRecord,
@@ -817,6 +819,9 @@ export function render() {
                     const isHistoryOpen = isHistoryDrawerOpen(activeTab, origIdx, vIdx);
                     const isWarmupOpen = isWarmupDrawerOpen(activeTab, origIdx, vIdx);
                     const warmupPlan = isWarmupOpen ? getWarmupPlan(activeTab, origIdx, vIdx, posIdx) : null;
+                    const isLocked = isExerciseOrderLocked(activeTab, origIdx);
+                    const canMoveUp = !isLocked && canMoveExerciseOrder(activeTab, posIdx, -1);
+                    const canMoveDown = !isLocked && canMoveExerciseOrder(activeTab, posIdx, 1);
 
                     return `
                     <article class="card-ex">
@@ -829,10 +834,16 @@ export function render() {
                             </div>
 
                             <div class="card-actions-right">
+                                ${
+                                    isLocked
+                                        ? `<span class="order-lock-badge hide-on-screen" title="Ordre verrouillé (priorité biomécanique)" aria-label="Ordre verrouillé">🔒</span>`
+                                        : `
                                 <div class="swap-group hide-on-screen">
-                                    <button data-action="move-order" data-widx="${activeTab}" data-pos="${posIdx}" data-dir="-1" class="btn-swap" ${posIdx === 0 ? "disabled" : ""} title="Monter">↑</button>
-                                    <button data-action="move-order" data-widx="${activeTab}" data-pos="${posIdx}" data-dir="1" class="btn-swap" ${posIdx === order.length - 1 ? "disabled" : ""} title="Descendre">↓</button>
+                                    <button data-action="move-order" data-widx="${activeTab}" data-pos="${posIdx}" data-dir="-1" class="btn-swap" ${canMoveUp ? "" : "disabled"} title="Monter">↑</button>
+                                    <button data-action="move-order" data-widx="${activeTab}" data-pos="${posIdx}" data-dir="1" class="btn-swap" ${canMoveDown ? "" : "disabled"} title="Descendre">↓</button>
                                 </div>
+                                `
+                                }
                                 <div class="seg-variants">
                                     ${ex.variants
                                         .map(
