@@ -1,8 +1,11 @@
 package com.basicfit.pplu.ui.workout
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
@@ -25,6 +29,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,14 +49,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.logic.PlateCalculator
+import com.basicfit.pplu.domain.logic.ProgressionEngine
+import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WarmupCalculator
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.components.ExerciseCard
 import com.basicfit.pplu.ui.components.HistoryBottomSheet
 import com.basicfit.pplu.ui.components.PlateCalculatorBottomSheet
 import com.basicfit.pplu.ui.components.WarmupBottomSheet
+import com.basicfit.pplu.ui.components.WeightIncrementBottomSheet
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 
@@ -76,13 +87,16 @@ fun WorkoutScreen(
     var warmupTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
     var plateTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
     var historyTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
+    var weightIncrementTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
     var showArchiveConfirm by remember { mutableStateOf(false) }
     var showResetDurationConfirm by remember { mutableStateOf(false) }
+    var showDeloadDialog by remember { mutableStateOf(false) }
 
     if (state.isScreenMode) {
         CondensedScreenMode(
             snapshot = state.snapshot,
             workoutIdx = wIdx,
+            deloadConfig = state.deloadConfig,
             contentPadding = PaddingValues(
                 start = 14.dp,
                 end = 14.dp,
@@ -138,32 +152,73 @@ fun WorkoutScreen(
                             )
                         }
 
-                        if (state.isCustomOrder) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = ObsidianColors.SurfaceVariant,
-                                border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
-                                modifier = Modifier.clickable { viewModel.resetOrder(wIdx) }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (state.isCustomOrder) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = ObsidianColors.SurfaceVariant,
+                                    border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
+                                    modifier = Modifier.clickable { viewModel.resetOrder(wIdx) }
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.RestartAlt,
-                                        contentDescription = null,
-                                        tint = ObsidianColors.TextSecondary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = "Ordre initial",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ObsidianColors.TextSecondary
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.RestartAlt,
+                                            contentDescription = null,
+                                            tint = ObsidianColors.TextSecondary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "Ordre initial",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ObsidianColors.TextSecondary
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (!state.deloadConfig.enabled) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = ObsidianColors.SurfaceVariant,
+                                    border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
+                                    modifier = Modifier.clickable { showDeloadDialog = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PauseCircleOutline,
+                                            contentDescription = null,
+                                            tint = ObsidianColors.WarningLight,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "Deload",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ObsidianColors.WarningLight,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
+
+                    if (state.deloadConfig.enabled) {
+                        DeloadActiveBanner(
+                            deloadConfig = state.deloadConfig,
+                            onChangeMode = { mode -> viewModel.setDeloadConfig(true, mode) },
+                            onDisable = { viewModel.setDeloadConfig(false, state.deloadConfig.mode) }
+                        )
                     }
 
                     // Progression + durée écoulée
@@ -285,6 +340,7 @@ fun WorkoutScreen(
                 exercise = ex,
                 selectedVariantIdx = vIdx,
                 record = rec,
+                deloadConfig = state.deloadConfig,
                 onSelectVariant = { nextV -> viewModel.setVariant(wIdx, origIdx, nextV) },
                 onMoveOrder = { delta -> viewModel.moveExercise(wIdx, posIdx, delta) },
                 onStartRestTimer = { secs -> viewModel.startRestTimer(secs) },
@@ -293,6 +349,9 @@ fun WorkoutScreen(
                 },
                 onOpenPlateCalculator = {
                     plateTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
+                },
+                onOpenWeightIncrement = {
+                    weightIncrementTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
                 },
                 onSetPulleyRatio = { ratio -> viewModel.setPulleyRatio(wIdx, origIdx, vIdx, ratio) },
                 onPrefillSets = { viewModel.prefillFromLastSession(wIdx, origIdx, vIdx) },
@@ -312,6 +371,10 @@ fun WorkoutScreen(
                 onToggleSetDone = { sIdx ->
                     viewModel.toggleSetDone(wIdx, origIdx, vIdx, sIdx)
                 },
+                onSelectFeeling = { feeling ->
+                    viewModel.setCurrentFeeling(wIdx, origIdx, vIdx, feeling)
+                },
+                onEnableDeload = { showDeloadDialog = true },
                 onUpdateNote = { note -> viewModel.updateNote(wIdx, origIdx, vIdx, note) }
             )
         }
@@ -428,16 +491,58 @@ fun WorkoutScreen(
         }
     }
 
+    // BottomSheet Palier de charge par variante
+    weightIncrementTarget?.let { target ->
+        val ex = PpluProgram.exerciseAt(target.workoutIdx, target.origIdx)
+        val variant = ex?.variants?.getOrNull(target.variantIdx)
+        if (ex != null && variant != null) {
+            val rec = SetValidationEngine.normalizeRecord(
+                state.snapshot.records[RecordKey(target.workoutIdx, target.origIdx, target.variantIdx).toStorageKey()],
+                ex.numSets
+            )
+            val isPulley = PulleyCalculator.isPulleyVariant(variant)
+            val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(rec.pulleyRatio) else 1
+            val defaultAuto = if (curRatio == 2) 5.0 else 2.5
+            WeightIncrementBottomSheet(
+                variant = variant,
+                currentCustomIncrementKg = rec.weightIncrementKg,
+                effectiveIncrementKg = ProgressionEngine.resolveWeightStepKg(variant, rec),
+                defaultAutoIncrementKg = defaultAuto,
+                onSelectIncrement = { nextStep ->
+                    viewModel.setWeightIncrement(target.workoutIdx, target.origIdx, target.variantIdx, nextStep)
+                },
+                onDismiss = { weightIncrementTarget = null }
+            )
+        }
+    }
+
+    // Dialogue activation Semaine Deload
+    if (showDeloadDialog) {
+        DeloadActivationDialog(
+            initialMode = state.deloadConfig.mode,
+            onConfirm = { mode ->
+                viewModel.setDeloadConfig(true, mode)
+                showDeloadDialog = false
+            },
+            onDismiss = { showDeloadDialog = false }
+        )
+    }
+
     // Confirmation archivage séance
     if (showArchiveConfirm) {
         val preview = viewModel.getArchivePreview(wIdx)
+        val deloadNote = if (state.deloadConfig.enabled) {
+            " (archivée en mode Deload sans modifier tes charges de référence)"
+        } else {
+            ""
+        }
         AlertDialog(
             onDismissRequest = { showArchiveConfirm = false },
             containerColor = ObsidianColors.Surface,
             title = { Text("Archiver la séance ${workout.shortTab} ?") },
             text = {
                 Text(
-                    "${preview.filledExercises} exercice(s) saisi(s) (${preview.doneSets} / ${preview.totalSets} séries validées). Les champs du jour seront enregistrés dans l'historique puis réinitialisés."
+                    "${preview.filledExercises} exercice(s) saisi(s) (${preview.doneSets} / ${preview.totalSets} séries validées)$deloadNote. Les champs du jour seront enregistrés dans l'historique puis réinitialisés."
                 )
             },
             confirmButton = {
@@ -482,4 +587,169 @@ fun WorkoutScreen(
             }
         )
     }
+}
+
+@Composable
+private fun DeloadActiveBanner(
+    deloadConfig: DeloadConfig,
+    onChangeMode: (DeloadMode) -> Unit,
+    onDisable: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = ObsidianColors.WarningContainer,
+        border = BorderStroke(1.dp, ObsidianColors.Warning.copy(alpha = 0.45f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PauseCircleOutline,
+                        contentDescription = null,
+                        tint = ObsidianColors.WarningLight,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Semaine Deload active",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ObsidianColors.WarningLight,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = ObsidianColors.Warning.copy(alpha = 0.2f),
+                    border = BorderStroke(1.dp, ObsidianColors.Warning.copy(alpha = 0.5f)),
+                    modifier = Modifier.clickable(onClick = onDisable)
+                ) {
+                    Text(
+                        text = "Terminer",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ObsidianColors.WarningLight,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    DeloadMode.LOAD_MINUS_15 to "-15 % charge",
+                    DeloadMode.SETS_MINUS_1 to "-1 série"
+                ).forEach { (mode, label) ->
+                    val selected = deloadConfig.mode == mode
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) ObsidianColors.Warning else ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) ObsidianColors.WarningLight else ObsidianColors.OutlineSubtle
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onChangeMode(mode) }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) ObsidianColors.Background else ObsidianColors.TextPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeloadActivationDialog(
+    initialMode: DeloadMode,
+    onConfirm: (DeloadMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedMode by remember(initialMode) { mutableStateOf(initialMode) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianColors.Surface,
+        title = { Text("Activer la Semaine Deload ?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Réduit temporairement la fatigue tout en préservant tes charges de référence pour la reprise.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ObsidianColors.TextSecondary
+                )
+                listOf(
+                    Triple(
+                        DeloadMode.LOAD_MINUS_15,
+                        "-15 % sur la charge",
+                        "Le coach ajuste automatiquement les poids conseillés au palier de chaque variante."
+                    ),
+                    Triple(
+                        DeloadMode.SETS_MINUS_1,
+                        "-1 série par exercice",
+                        "Retire temporairement 1 série tout en conservant tes charges habituelles."
+                    )
+                ).forEach { (mode, title, desc) ->
+                    val active = selectedMode == mode
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (active) ObsidianColors.WarningContainer else ObsidianColors.SurfaceVariant.copy(alpha = 0.55f))
+                            .border(
+                                1.dp,
+                                if (active) ObsidianColors.Warning else ObsidianColors.OutlineSubtle,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable { selectedMode = mode }
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RadioButton(
+                            selected = active,
+                            onClick = { selectedMode = mode },
+                            colors = RadioButtonDefaults.colors(selectedColor = ObsidianColors.WarningLight)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(title, style = MaterialTheme.typography.labelMedium, color = ObsidianColors.TextPrimary, fontWeight = FontWeight.Bold)
+                            Text(desc, style = MaterialTheme.typography.labelSmall, color = ObsidianColors.TextSecondary)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(selectedMode) }) {
+                Text("Activer", color = ObsidianColors.WarningLight, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annuler", color = ObsidianColors.TextSecondary)
+            }
+        }
+    )
 }

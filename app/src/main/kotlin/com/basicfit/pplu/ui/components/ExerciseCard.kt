@@ -34,8 +34,12 @@ import androidx.compose.material.icons.rounded.FrontHand
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PauseCircleOutline
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +67,9 @@ import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.CurrentSetEntry
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ExerciseDefinition
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.ProgressionAdvice
@@ -81,11 +88,13 @@ fun ExerciseCard(
     exercise: ExerciseDefinition,
     selectedVariantIdx: Int,
     record: ExerciseRecord,
+    deloadConfig: DeloadConfig = DeloadConfig(),
     onSelectVariant: (Int) -> Unit,
     onMoveOrder: (Int) -> Unit,
     onStartRestTimer: (Int) -> Unit,
     onOpenWarmup: () -> Unit,
     onOpenPlateCalculator: () -> Unit,
+    onOpenWeightIncrement: () -> Unit,
     onSetPulleyRatio: (Int) -> Unit,
     onPrefillSets: () -> Unit,
     onApplyProgressionTarget: () -> Unit,
@@ -94,6 +103,8 @@ fun ExerciseCard(
     onUpdateSetMetric: (setIdx: Int, kg: String?, reps: String?) -> Unit,
     onStepSetMetric: (setIdx: Int, kg: String?, reps: String?) -> Unit,
     onToggleSetDone: (setIdx: Int) -> Unit,
+    onSelectFeeling: (EffortFeeling?) -> Unit,
+    onEnableDeload: () -> Unit,
     onUpdateNote: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -107,7 +118,13 @@ fun ExerciseCard(
     val isPlateCompatible = remember(variant) { PlateCalculator.isPlateCompatibleVariant(variant) }
     val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(normRecord.pulleyRatio) else 1
     val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(normRecord.lastPulleyRatio) else 1
-    val weightStepKg = if (isPulley && curRatio == 2) 5.0 else 2.5
+    val activeNumSets = remember(exercise, deloadConfig) {
+        SetValidationEngine.effectiveNumSets(exercise, deloadConfig)
+    }
+    val weightStepKg = remember(variant, normRecord) {
+        ProgressionEngine.resolveWeightStepKg(variant, normRecord)
+    }
+    val hasCustomStep = normRecord.weightIncrementKg != null
     val isConverted = isPulley && curRatio != lastRatio
 
     val lastSummary = remember(normRecord.lastSets) {
@@ -120,8 +137,11 @@ fun ExerciseCard(
             lastSummary
         }
     }
-    val progAdvice = remember(exercise, variant, normRecord) {
-        ProgressionEngine.getAdvice(exercise, variant, normRecord)
+    val progAdvice = remember(exercise, variant, normRecord, deloadConfig) {
+        ProgressionEngine.getAdvice(exercise, variant, normRecord, deloadConfig)
+    }
+    val stagnationStatus = remember(variant, normRecord) {
+        ProgressionEngine.detectStagnation(variant, normRecord)
     }
     val hasCurData = remember(normRecord.currentSets) {
         SetValidationEngine.hasAnyCurrentSetData(normRecord.currentSets)
@@ -313,8 +333,48 @@ fun ExerciseCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SpecTagChip(text = exercise.sets, color = ObsidianColors.TextPrimary, containerColor = ObsidianColors.SurfaceVariant)
+                val isSetsDeload = deloadConfig.enabled && deloadConfig.mode == DeloadMode.SETS_MINUS_1 && activeNumSets < exercise.numSets
+                SpecTagChip(
+                    text = if (isSetsDeload) "${activeNumSets}×${exercise.repMin}-${exercise.repMax} (Deload)" else exercise.sets,
+                    color = if (isSetsDeload) ObsidianColors.WarningLight else ObsidianColors.TextPrimary,
+                    containerColor = if (isSetsDeload) ObsidianColors.WarningContainer else ObsidianColors.SurfaceVariant
+                )
                 SpecTagChip(text = exercise.rir, color = ObsidianColors.TextSecondary, containerColor = ObsidianColors.SurfaceVariant)
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (hasCustomStep) ObsidianColors.InfoContainer else ObsidianColors.SurfaceVariant,
+                    border = BorderStroke(
+                        1.dp,
+                        if (hasCustomStep) ObsidianColors.Info.copy(alpha = 0.45f) else ObsidianColors.OutlineSubtle
+                    ),
+                    modifier = Modifier.clickable {
+                        focusManager.clearFocus()
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onOpenWeightIncrement()
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Palier de charge",
+                            tint = if (hasCustomStep) ObsidianColors.InfoLight else ObsidianColors.TextSecondary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "±${PlateCalculator.formatPreciseWeight(weightStepKg)} kg",
+                            style = TabularNumericStyle.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasCustomStep) ObsidianColors.InfoLight else ObsidianColors.TextSecondary
+                            )
+                        )
+                    }
+                }
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -520,8 +580,9 @@ fun ExerciseCard(
                 ) {
                     if (lastSummary.isNotEmpty()) {
                         val ratioTag = if (isPulley) " • $lastRatio:1" else ""
+                        val feelingTag = normRecord.lastFeeling?.let { " • ${feelingLabel(it)}" }.orEmpty()
                         Text(
-                            text = "Dernière (${normRecord.lastDate ?: "Arch."}$ratioTag) : $lastSummary",
+                            text = "Dernière (${normRecord.lastDate ?: "Arch."}$ratioTag$feelingTag) : $lastSummary",
                             style = TabularNumericStyle.copy(
                                 fontSize = 12.sp,
                                 color = ObsidianColors.TextSecondary,
@@ -592,10 +653,80 @@ fun ExerciseCard(
                         }
                     }
 
+                    if (!deloadConfig.enabled && stagnationStatus.isStagnating) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ObsidianColors.DangerContainer,
+                            border = BorderStroke(1.dp, ObsidianColors.Danger.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WarningAmber,
+                                    contentDescription = null,
+                                    tint = ObsidianColors.Danger,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Stagnation (${stagnationStatus.plateauSessions} séances sans progression)",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = ObsidianColors.Danger
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = ObsidianColors.Danger.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, ObsidianColors.Danger.copy(alpha = 0.45f)),
+                                    modifier = Modifier.clickable {
+                                        focusManager.clearFocus()
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onEnableDeload()
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Deload",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ObsidianColors.Danger,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     if (progAdvice != null) {
-                        val isWeightUp = progAdvice is ProgressionAdvice.UpWeight
-                        val adviceColor = if (isWeightUp) ObsidianColors.WarningLight else ObsidianColors.SuccessLight
-                        val adviceBg = if (isWeightUp) ObsidianColors.WarningContainer else ObsidianColors.SuccessContainer
+                        val adviceColor = when (progAdvice) {
+                            is ProgressionAdvice.UpWeight -> ObsidianColors.WarningLight
+                            is ProgressionAdvice.UpReps -> ObsidianColors.SuccessLight
+                            is ProgressionAdvice.Maintain -> ObsidianColors.InfoLight
+                            is ProgressionAdvice.Deload -> ObsidianColors.WarningLight
+                        }
+                        val adviceBg = when (progAdvice) {
+                            is ProgressionAdvice.UpWeight -> ObsidianColors.WarningContainer
+                            is ProgressionAdvice.UpReps -> ObsidianColors.SuccessContainer
+                            is ProgressionAdvice.Maintain -> ObsidianColors.InfoContainer
+                            is ProgressionAdvice.Deload -> ObsidianColors.WarningContainer
+                        }
+                        val adviceIcon = when (progAdvice) {
+                            is ProgressionAdvice.UpWeight -> Icons.AutoMirrored.Rounded.TrendingUp
+                            is ProgressionAdvice.UpReps -> Icons.Rounded.TrackChanges
+                            is ProgressionAdvice.Maintain -> Icons.Rounded.Shield
+                            is ProgressionAdvice.Deload -> Icons.Rounded.PauseCircleOutline
+                        }
+                        val adviceText = when (progAdvice) {
+                            is ProgressionAdvice.UpWeight -> progAdvice.text
+                            is ProgressionAdvice.UpReps -> progAdvice.text
+                            is ProgressionAdvice.Maintain -> progAdvice.text
+                            is ProgressionAdvice.Deload -> progAdvice.text
+                        }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = adviceBg,
@@ -614,16 +745,13 @@ fun ExerciseCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (isWeightUp) Icons.AutoMirrored.Rounded.TrendingUp else Icons.Rounded.TrackChanges,
+                                    imageVector = adviceIcon,
                                     contentDescription = null,
                                     tint = adviceColor,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = when (progAdvice) {
-                                        is ProgressionAdvice.UpWeight -> progAdvice.text
-                                        is ProgressionAdvice.UpReps -> progAdvice.text
-                                    },
+                                    text = adviceText,
                                     style = TabularNumericStyle.copy(
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
@@ -650,10 +778,10 @@ fun ExerciseCard(
                 }
             }
 
-            // 7. Saisie des 3 séries effectives en lignes horizontales confortables
+            // 7. Saisie des séries effectives en lignes horizontales confortables
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val s1Kg = normRecord.currentSets.firstOrNull()?.kg?.trim().orEmpty()
-                for (sIdx in 0 until exercise.numSets) {
+                for (sIdx in 0 until activeNumSets) {
                     val curSet = normRecord.currentSets.getOrNull(sIdx) ?: CurrentSetEntry()
                     val lastSet = normRecord.lastSets.getOrNull(sIdx) ?: ArchivedSetEntry()
                     val dispLastKg = if (isPulley) {
@@ -696,7 +824,17 @@ fun ExerciseCard(
                 }
             }
 
-            // 8. Note / Réglages machine
+            // 8. Ressenti rapide RIR / RPE
+            EffortFeelingRow(
+                selected = normRecord.currentFeeling,
+                onSelect = { feeling ->
+                    focusManager.clearFocus()
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectFeeling(if (normRecord.currentFeeling == feeling) null else feeling)
+                }
+            )
+
+            // 9. Note / Réglages machine
             NoteInputBar(
                 identityKey = "${workoutIdx}_${origIdx}_$selectedVariantIdx",
                 noteValue = normRecord.note,
@@ -704,4 +842,71 @@ fun ExerciseCard(
             )
         }
     }
+}
+
+@Composable
+private fun EffortFeelingRow(
+    selected: EffortFeeling?,
+    onSelect: (EffortFeeling) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "Ressenti",
+            style = MaterialTheme.typography.labelSmall,
+            color = ObsidianColors.TextMuted,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(end = 2.dp)
+        )
+        EffortFeeling.entries.forEach { feeling ->
+            val isSelected = selected == feeling
+            val accent = feelingAccentColor(feeling)
+            val bg = if (isSelected) feelingContainerColor(feeling) else ObsidianColors.SurfaceVariant.copy(alpha = 0.55f)
+            val border = if (isSelected) accent.copy(alpha = 0.6f) else ObsidianColors.OutlineSubtle
+            val textColor = if (isSelected) accent else ObsidianColors.TextSecondary
+
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = bg,
+                border = BorderStroke(1.dp, border),
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onSelect(feeling) }
+            ) {
+                Box(
+                    modifier = Modifier.padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = feelingLabel(feeling),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                        color = textColor,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal fun feelingLabel(feeling: EffortFeeling): String = when (feeling) {
+    EffortFeeling.EASY -> "Facile"
+    EffortFeeling.TARGET -> "Cible"
+    EffortFeeling.FAILURE -> "Échec"
+}
+
+internal fun feelingAccentColor(feeling: EffortFeeling): Color = when (feeling) {
+    EffortFeeling.EASY -> ObsidianColors.SuccessLight
+    EffortFeeling.TARGET -> ObsidianColors.InfoLight
+    EffortFeeling.FAILURE -> ObsidianColors.Danger
+}
+
+internal fun feelingContainerColor(feeling: EffortFeeling): Color = when (feeling) {
+    EffortFeeling.EASY -> ObsidianColors.SuccessContainer
+    EffortFeeling.TARGET -> ObsidianColors.InfoContainer
+    EffortFeeling.FAILURE -> ObsidianColors.DangerContainer
 }

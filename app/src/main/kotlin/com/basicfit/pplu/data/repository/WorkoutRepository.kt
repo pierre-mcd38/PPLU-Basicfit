@@ -17,6 +17,8 @@ import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.ToggleSetResult
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.CurrentSetEntry
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.ImportMode
@@ -206,6 +208,33 @@ class WorkoutRepository(private val dao: PpluDao) {
         touchMetadata()
     }
 
+    suspend fun setWeightIncrement(
+        workoutIdx: Int,
+        origIdx: Int,
+        variantIdx: Int,
+        incrementKg: Double?
+    ) = writeMutex.withLock {
+        val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
+        val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
+        val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
+        val sanitized = ProgressionEngine.sanitizeWeightIncrement(incrementKg)
+        persistRecordOnly(key, rec.copy(weightIncrementKg = sanitized))
+        touchMetadata()
+    }
+
+    suspend fun setCurrentFeeling(
+        workoutIdx: Int,
+        origIdx: Int,
+        variantIdx: Int,
+        feeling: EffortFeeling?
+    ) = writeMutex.withLock {
+        val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
+        val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
+        val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
+        persistRecordOnly(key, rec.copy(currentFeeling = feeling))
+        touchMetadata()
+    }
+
     suspend fun prefillFromLastSession(
         workoutIdx: Int,
         origIdx: Int,
@@ -225,14 +254,15 @@ class WorkoutRepository(private val dao: PpluDao) {
     suspend fun applyProgressionTarget(
         workoutIdx: Int,
         origIdx: Int,
-        variantIdx: Int
+        variantIdx: Int,
+        deload: DeloadConfig = DeloadConfig()
     ): Pair<Boolean, Boolean> = writeMutex.withLock {
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock (false to false)
         val variant = ex.variants.getOrNull(variantIdx)
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
-        val advice = ProgressionEngine.getAdvice(ex, variant, rec) ?: return@withLock (false to false)
-        val (updatedRec, converted) = SetValidationEngine.applyProgressionTarget(ex, variant, rec, advice)
+        val advice = ProgressionEngine.getAdvice(ex, variant, rec, deload) ?: return@withLock (false to false)
+        val (updatedRec, converted) = SetValidationEngine.applyProgressionTarget(ex, variant, rec, advice, deload)
         if (updatedRec == rec) return@withLock (false to converted)
         persistRecordOnly(key, updatedRec)
         ensureSessionTimerStartedLocked(workoutIdx)
@@ -250,7 +280,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
         val previousSets = rec.currentSets
         val cleared = List(ex.numSets) { CurrentSetEntry() }
-        persistRecordOnly(key, rec.copy(currentSets = cleared))
+        persistRecordOnly(key, rec.copy(currentSets = cleared, currentFeeling = null))
         touchMetadata()
         previousSets
     }
@@ -336,7 +366,9 @@ class WorkoutRepository(private val dao: PpluDao) {
                 sortOrder = idx,
                 dateLabel = entry.date,
                 setsJson = BackupRoomMapper.encodeArchivedSets(entry.sets),
-                pulleyRatio = entry.pulleyRatio
+                pulleyRatio = entry.pulleyRatio,
+                feeling = entry.feeling?.name,
+                isDeload = entry.isDeload
             )
         }
         dao.replaceHistoryForVariant(workoutIdx, origIdx, variantIdx, historyEntities)
@@ -366,7 +398,9 @@ class WorkoutRepository(private val dao: PpluDao) {
                 sortOrder = idx,
                 dateLabel = item.date,
                 setsJson = BackupRoomMapper.encodeArchivedSets(item.sets),
-                pulleyRatio = item.pulleyRatio
+                pulleyRatio = item.pulleyRatio,
+                feeling = item.feeling?.name,
+                isDeload = item.isDeload
             )
         }
         dao.replaceHistoryForVariant(workoutIdx, origIdx, variantIdx, historyEntities)
@@ -389,11 +423,14 @@ class WorkoutRepository(private val dao: PpluDao) {
         touchMetadata()
     }
 
-    suspend fun archiveWorkoutSession(workoutIdx: Int): ArchiveSessionResult = writeMutex.withLock {
+    suspend fun archiveWorkoutSession(
+        workoutIdx: Int,
+        deload: DeloadConfig = DeloadConfig()
+    ): ArchiveSessionResult = writeMutex.withLock {
         val current = getSnapshot()
         val nowMs = System.currentTimeMillis()
         val todayStr = SimpleDateFormat("dd/MM/yy", Locale.FRANCE).format(Date(nowMs))
-        val res = SetValidationEngine.archiveWorkoutSession(current, workoutIdx, todayStr, nowMs)
+        val res = SetValidationEngine.archiveWorkoutSession(current, workoutIdx, todayStr, nowMs, deload)
         if (res.archivedExercisesCount > 0) {
             dao.replaceAllSnapshot(BackupRoomMapper.toRoomBundle(res.updatedSnapshot))
         }
@@ -429,7 +466,10 @@ class WorkoutRepository(private val dao: PpluDao) {
                 lastDate = record.lastDate,
                 note = record.note,
                 pulleyRatio = record.pulleyRatio,
-                lastPulleyRatio = record.lastPulleyRatio
+                lastPulleyRatio = record.lastPulleyRatio,
+                weightIncrementKg = record.weightIncrementKg,
+                currentFeeling = record.currentFeeling?.name,
+                lastFeeling = record.lastFeeling?.name
             )
         )
     }

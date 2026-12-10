@@ -1,6 +1,30 @@
 package com.basicfit.pplu.domain.model
 
 /**
+ * Stratégie de semaine Deload temporaire.
+ */
+enum class DeloadMode {
+    LOAD_MINUS_15,
+    SETS_MINUS_1
+}
+
+/**
+ * État du mode Semaine Deload.
+ */
+data class DeloadConfig(
+    val enabled: Boolean = false,
+    val mode: DeloadMode = DeloadMode.LOAD_MINUS_15
+)
+
+/**
+ * État de détection de stagnation sur une variante.
+ */
+data class StagnationStatus(
+    val isStagnating: Boolean,
+    val plateauSessions: Int
+)
+
+/**
  * Conseil du coach Double Progression.
  */
 sealed interface ProgressionAdvice {
@@ -13,6 +37,20 @@ sealed interface ProgressionAdvice {
 
     data class UpReps(
         val targetRepMax: Int,
+        val repDelta: Int = 1,
+        val text: String
+    ) : ProgressionAdvice
+
+    data class Maintain(
+        val targetKg: Double?,
+        val targetReps: Int?,
+        val text: String
+    ) : ProgressionAdvice
+
+    data class Deload(
+        val targetKg: Double?,
+        val reducedSets: Int?,
+        val mode: DeloadMode,
         val text: String
     ) : ProgressionAdvice
 }

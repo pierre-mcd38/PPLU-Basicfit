@@ -437,6 +437,16 @@ object BackupMigrator {
                 }
                 val mergedNote = incRec.note.ifBlank { locRec.note }
                 val mergedHistory = mergeHistoryLists(locRec.history, incRec.history)
+                val mergedCurrentFeeling = if (SetValidationEngine.hasAnyCurrentSetData(incRec.currentSets) || incRec.currentFeeling != null) {
+                    incRec.currentFeeling
+                } else {
+                    locRec.currentFeeling
+                }
+                val mergedLastFeeling = if (ProgressionEngine.hasAnyArchivedSetData(incRec.lastSets)) {
+                    incRec.lastFeeling ?: locRec.lastFeeling
+                } else {
+                    locRec.lastFeeling
+                }
 
                 mergedRecords[key] = locRec.copy(
                     currentSets = mergedCurrent,
@@ -445,6 +455,9 @@ object BackupMigrator {
                     note = mergedNote,
                     pulleyRatio = incRec.pulleyRatio ?: locRec.pulleyRatio,
                     lastPulleyRatio = incRec.lastPulleyRatio ?: locRec.lastPulleyRatio,
+                    weightIncrementKg = incRec.weightIncrementKg ?: locRec.weightIncrementKg,
+                    currentFeeling = mergedCurrentFeeling,
+                    lastFeeling = mergedLastFeeling,
                     history = mergedHistory
                 )
             }
@@ -473,6 +486,10 @@ object BackupMigrator {
             append(entry.date.trim())
             append('|')
             append(entry.pulleyRatio ?: -1)
+            append('|')
+            append(entry.feeling?.name ?: "")
+            append('|')
+            append(if (entry.isDeload) '1' else '0')
             entry.sets.forEach { s ->
                 append('|').append(s.kg.trim()).append('x').append(s.reps.trim())
             }

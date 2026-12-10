@@ -68,7 +68,13 @@ data class ExerciseRecordEntity(
     @ColumnInfo(name = "pulley_ratio")
     val pulleyRatio: Int?,
     @ColumnInfo(name = "last_pulley_ratio")
-    val lastPulleyRatio: Int?
+    val lastPulleyRatio: Int?,
+    @ColumnInfo(name = "weight_increment_kg")
+    val weightIncrementKg: Double? = null,
+    @ColumnInfo(name = "current_feeling")
+    val currentFeeling: String? = null,
+    @ColumnInfo(name = "last_feeling")
+    val lastFeeling: String? = null
 )
 
 @Entity(
@@ -96,7 +102,11 @@ data class HistoryEntryEntity(
     @ColumnInfo(name = "sets_json")
     val setsJson: String,
     @ColumnInfo(name = "pulley_ratio")
-    val pulleyRatio: Int?
+    val pulleyRatio: Int?,
+    @ColumnInfo(name = "feeling")
+    val feeling: String? = null,
+    @ColumnInfo(name = "is_deload", defaultValue = "0")
+    val isDeload: Boolean = false
 )
 
 @Entity(
@@ -128,5 +138,7 @@ data class WorkoutSessionLogEntity(
     @ColumnInfo(name = "pr_count")
     val prCount: Int,
     @ColumnInfo(name = "sets_by_volume_group_json")
-    val setsByVolumeGroupJson: String
+    val setsByVolumeGroupJson: String,
+    @ColumnInfo(name = "is_deload", defaultValue = "0")
+    val isDeload: Boolean = false
 )

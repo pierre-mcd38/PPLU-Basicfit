@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.basicfit.pplu.domain.logic.EquipmentBarCategory
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.DeloadMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -38,6 +40,8 @@ class UserPreferencesStore(private val context: Context) {
         val PLATE_BAR_SMITH_KG = doublePreferencesKey("plate_bar_smith_kg")
         val PLATE_BAR_EZ_KG = doublePreferencesKey("plate_bar_ez_kg")
         val PLATE_BAR_PRESS_KG = doublePreferencesKey("plate_bar_press_kg")
+        val DELOAD_ENABLED = booleanPreferencesKey("deload_enabled")
+        val DELOAD_MODE = stringPreferencesKey("deload_mode")
     }
 
     val keepScreenOn: Flow<Boolean> = context.ppluDataStore.data.map { prefs ->
@@ -65,6 +69,14 @@ class UserPreferencesStore(private val context: Context) {
             EquipmentBarCategory.EZ_BAR to (prefs[Keys.PLATE_BAR_EZ_KG] ?: EquipmentBarCategory.EZ_BAR.defaultBarKg),
             EquipmentBarCategory.PRESS_MACHINE to (prefs[Keys.PLATE_BAR_PRESS_KG] ?: EquipmentBarCategory.PRESS_MACHINE.defaultBarKg)
         )
+    }
+
+    val deloadConfig: Flow<DeloadConfig> = context.ppluDataStore.data.map { prefs ->
+        val enabled = prefs[Keys.DELOAD_ENABLED] ?: false
+        val mode = prefs[Keys.DELOAD_MODE]
+            ?.let { raw -> runCatching { DeloadMode.valueOf(raw) }.getOrNull() }
+            ?: DeloadMode.LOAD_MINUS_15
+        DeloadConfig(enabled = enabled, mode = mode)
     }
 
     suspend fun setKeepScreenOn(enabled: Boolean) {
@@ -116,6 +128,13 @@ class UserPreferencesStore(private val context: Context) {
         }
         context.ppluDataStore.edit { prefs ->
             prefs[key] = weightKg.coerceIn(0.0, 100.0)
+        }
+    }
+
+    suspend fun setDeloadConfig(enabled: Boolean, mode: DeloadMode) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.DELOAD_ENABLED] = enabled
+            prefs[Keys.DELOAD_MODE] = mode.name
         }
     }
 }

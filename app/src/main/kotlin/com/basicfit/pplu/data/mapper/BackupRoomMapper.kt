@@ -12,6 +12,7 @@ import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.CurrentSetEntry
+import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.RecordKey
@@ -78,7 +79,10 @@ object BackupRoomMapper {
                     lastDate = rec.lastDate,
                     note = rec.note,
                     pulleyRatio = rec.pulleyRatio,
-                    lastPulleyRatio = rec.lastPulleyRatio
+                    lastPulleyRatio = rec.lastPulleyRatio,
+                    weightIncrementKg = rec.weightIncrementKg,
+                    currentFeeling = rec.currentFeeling?.name,
+                    lastFeeling = rec.lastFeeling?.name
                 )
             )
             rec.history.forEachIndexed { sortOrder, entry ->
@@ -90,7 +94,9 @@ object BackupRoomMapper {
                         sortOrder = sortOrder,
                         dateLabel = entry.date,
                         setsJson = json.encodeToString(entry.sets),
-                        pulleyRatio = entry.pulleyRatio
+                        pulleyRatio = entry.pulleyRatio,
+                        feeling = entry.feeling?.name,
+                        isDeload = entry.isDeload
                     )
                 )
             }
@@ -124,7 +130,9 @@ object BackupRoomMapper {
                 HistoryEntry(
                     date = h.dateLabel,
                     sets = hSets,
-                    pulleyRatio = h.pulleyRatio
+                    pulleyRatio = h.pulleyRatio,
+                    feeling = EffortFeeling.fromStorage(h.feeling),
+                    isDeload = h.isDeload
                 )
             }
         if (entity == null) {
@@ -144,6 +152,9 @@ object BackupRoomMapper {
             note = entity.note,
             pulleyRatio = entity.pulleyRatio,
             lastPulleyRatio = entity.lastPulleyRatio,
+            weightIncrementKg = entity.weightIncrementKg,
+            currentFeeling = EffortFeeling.fromStorage(entity.currentFeeling),
+            lastFeeling = EffortFeeling.fromStorage(entity.lastFeeling),
             history = historyList
         )
     }
@@ -162,7 +173,8 @@ object BackupRoomMapper {
             exercisesCount = log.exercisesCount,
             totalVolumeKg = log.totalVolumeKg,
             prCount = log.prCount,
-            setsByVolumeGroupJson = json.encodeToString(stringKeyMap)
+            setsByVolumeGroupJson = json.encodeToString(stringKeyMap),
+            isDeload = log.isDeload
         )
     }
 
@@ -186,7 +198,8 @@ object BackupRoomMapper {
             exercisesCount = entity.exercisesCount,
             totalVolumeKg = entity.totalVolumeKg,
             prCount = entity.prCount,
-            setsByVolumeGroup = intKeyMap
+            setsByVolumeGroup = intKeyMap,
+            isDeload = entity.isDeload
         )
     }
 
@@ -231,7 +244,9 @@ object BackupRoomMapper {
                 HistoryEntry(
                     date = h.dateLabel,
                     sets = hSets,
-                    pulleyRatio = h.pulleyRatio
+                    pulleyRatio = h.pulleyRatio,
+                    feeling = EffortFeeling.fromStorage(h.feeling),
+                    isDeload = h.isDeload
                 )
             }
 
@@ -242,6 +257,9 @@ object BackupRoomMapper {
                 note = entity.note,
                 pulleyRatio = entity.pulleyRatio,
                 lastPulleyRatio = entity.lastPulleyRatio,
+                weightIncrementKg = entity.weightIncrementKg,
+                currentFeeling = EffortFeeling.fromStorage(entity.currentFeeling),
+                lastFeeling = EffortFeeling.fromStorage(entity.lastFeeling),
                 history = historyList
             )
         }
@@ -256,7 +274,9 @@ object BackupRoomMapper {
                     HistoryEntry(
                         date = h.dateLabel,
                         sets = hSets,
-                        pulleyRatio = h.pulleyRatio
+                        pulleyRatio = h.pulleyRatio,
+                        feeling = EffortFeeling.fromStorage(h.feeling),
+                        isDeload = h.isDeload
                     )
                 }
                 records[key] = ExerciseRecord(history = historyList)

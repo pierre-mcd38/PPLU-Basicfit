@@ -5,6 +5,9 @@ import com.basicfit.pplu.domain.logic.ProgressionEngine
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.CurrentSetEntry
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.program.PpluProgram
@@ -181,5 +184,72 @@ class SetValidationEngineTest {
         assertEquals("9", SetValidationEngine.stepRepsValue("", "10", -1))
         assertEquals("0", SetValidationEngine.stepRepsValue("0", "10", -1))
         assertEquals("1", SetValidationEngine.stepRepsValue("", "reps", 1))
+    }
+
+    @Test
+    fun deloadArchivePreservesReferenceLastSetsAndSavesIsDeloadFlag() {
+        val ex = PpluProgram.exerciseAt(0, 0)!! // 3 sets
+        val refLast = listOf(
+            ArchivedSetEntry("80", "8"),
+            ArchivedSetEntry("80", "7"),
+            ArchivedSetEntry("80", "7")
+        )
+        val snapshot = BackupMigrator.createEmptySnapshot().copy(
+            records = mapOf(
+                "0_0_0" to ExerciseRecord(
+                    currentSets = listOf(
+                        CurrentSetEntry("67.5", "8", true),
+                        CurrentSetEntry("67.5", "8", true),
+                        CurrentSetEntry("80", "8", false) // ignored when SETS_MINUS_1
+                    ),
+                    lastSets = refLast,
+                    lastDate = "01/12/26",
+                    currentFeeling = EffortFeeling.EASY,
+                    lastFeeling = EffortFeeling.TARGET
+                )
+            )
+        )
+
+        val deload = DeloadConfig(enabled = true, mode = DeloadMode.SETS_MINUS_1)
+        assertEquals(2, SetValidationEngine.effectiveNumSets(ex, deload))
+
+        val res = SetValidationEngine.archiveWorkoutSession(
+            snapshot = snapshot,
+            workoutIdx = 0,
+            todayDateLabel = "10/12/26",
+            nowMs = 1765300000000L,
+            deload = deload
+        )
+        val rec = requireNotNull(res.updatedSnapshot.records["0_0_0"])
+        // Reference lastSets/lastDate/lastFeeling kept intact during Deload
+        assertEquals(refLast, rec.lastSets)
+        assertEquals("01/12/26", rec.lastDate)
+        assertEquals(EffortFeeling.TARGET, rec.lastFeeling)
+        assertNull(rec.currentFeeling)
+
+        // History & log record Deload = true and only 2 active sets
+        assertTrue(rec.history.first().isDeload)
+        assertEquals(EffortFeeling.EASY, rec.history.first().feeling)
+        assertEquals(2, rec.history.first().sets.size)
+        assertTrue(requireNotNull(res.createdLog).isDeload)
+    }
+
+    @Test
+    fun normalArchiveStoresFeelingAndAppliesEasyPlus2Reps() {
+        val ex = PpluProgram.exerciseAt(0, 0)!!
+        val v = ex.variants[0]
+        val rec = ExerciseRecord(
+            lastFeeling = EffortFeeling.EASY,
+            lastSets = listOf(
+                ArchivedSetEntry("70", "6"),
+                ArchivedSetEntry("70", "6"),
+                ArchivedSetEntry("70", "6")
+            )
+        )
+        val advice = requireNotNull(ProgressionEngine.getAdvice(ex, v, rec))
+        val (applied, _) = SetValidationEngine.applyProgressionTarget(ex, v, rec, advice)
+        assertEquals("8", applied.currentSets[0].reps)
+        assertEquals("8", applied.currentSets[1].reps)
+        assertEquals("8", applied.currentSets[2].reps)
     }
 }

@@ -8,6 +8,9 @@ import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.CurrentSetEntry
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.ImportMode
 import kotlinx.coroutines.test.runTest
@@ -186,5 +189,47 @@ class WorkoutRepositoryOperationsTest {
         assertEquals(1, restoredLogs.size)
         assertEquals(log.id, restoredLogs[0].id)
         assertEquals(6200.0, restoredLogs[0].totalVolumeKg, 0.01)
+    }
+
+    @Test
+    fun coachingOperationsPersistIncrementFeelingAndDeloadArchive() = runTest {
+        val seedJson = """
+            {
+              "version": 7,
+              "updatedAt": 3000,
+              "records": {
+                "0_0_0": {
+                  "lastSets": [
+                    {"kg": "70", "reps": "8"},
+                    {"kg": "70", "reps": "8"},
+                    {"kg": "70", "reps": "8"}
+                  ],
+                  "lastDate": "01/12/26"
+                }
+              }
+            }
+        """.trimIndent()
+        repository.importPreparedBackup(
+            BackupMigrator.parseAndPrepareImport(seedJson).getOrThrow(),
+            ImportMode.REPLACE
+        )
+
+        repository.setWeightIncrement(0, 0, 0, 7.0)
+        repository.setCurrentFeeling(0, 0, 0, EffortFeeling.TARGET)
+        val deload = DeloadConfig(enabled = true, mode = DeloadMode.LOAD_MINUS_15)
+        val (applied, _) = repository.applyProgressionTarget(0, 0, 0, deload)
+        assertTrue(applied)
+
+        val midRec = repository.getSnapshot().records["0_0_0"]!!
+        assertEquals(7.0, midRec.weightIncrementKg!!, 0.001)
+        assertEquals(EffortFeeling.TARGET, midRec.currentFeeling)
+        assertEquals("56", midRec.currentSets[0].kg)
+
+        val archiveRes = repository.archiveWorkoutSession(0, deload)
+        assertTrue(requireNotNull(archiveRes.createdLog).isDeload)
+        val after = repository.getSnapshot().records["0_0_0"]!!
+        assertEquals("01/12/26", after.lastDate)
+        assertTrue(after.history.first().isDeload)
+        assertEquals(EffortFeeling.TARGET, after.history.first().feeling)
     }
 }

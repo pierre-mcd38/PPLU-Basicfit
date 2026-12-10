@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.BackupSnapshot
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.theme.ObsidianColors
@@ -37,6 +39,7 @@ import com.basicfit.pplu.ui.theme.TabularNumericStyle
 fun CondensedScreenMode(
     snapshot: BackupSnapshot,
     workoutIdx: Int,
+    deloadConfig: DeloadConfig = DeloadConfig(),
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier
 ) {
@@ -65,6 +68,15 @@ fun CondensedScreenMode(
                     style = MaterialTheme.typography.bodySmall,
                     color = ObsidianColors.TextSecondary
                 )
+                if (deloadConfig.enabled) {
+                    val modeTxt = if (deloadConfig.mode == DeloadMode.LOAD_MINUS_15) "-15 % charge" else "-1 série"
+                    Text(
+                        text = "Semaine Deload active ($modeTxt)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ObsidianColors.WarningLight,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
 
@@ -146,8 +158,14 @@ fun CondensedScreenMode(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val activeSets = SetValidationEngine.effectiveNumSets(ex, deloadConfig)
+                        val setsTxt = if (deloadConfig.enabled && deloadConfig.mode == DeloadMode.SETS_MINUS_1 && activeSets < ex.numSets) {
+                            "${activeSets}×${ex.repMin}-${ex.repMax}"
+                        } else {
+                            ex.sets
+                        }
                         Text(
-                            text = "${ex.sets} • ${ex.rest}",
+                            text = "$setsTxt • ${ex.rest}",
                             style = TabularNumericStyle.copy(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,

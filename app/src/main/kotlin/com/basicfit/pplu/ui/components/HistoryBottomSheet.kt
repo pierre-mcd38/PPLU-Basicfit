@@ -231,6 +231,34 @@ fun HistoryBottomSheet(
                                             )
                                         )
                                     }
+                                    entry.feeling?.let { feeling ->
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = feelingContainerColor(feeling)
+                                        ) {
+                                            Text(
+                                                text = feelingLabel(feeling),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = feelingAccentColor(feeling),
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
+                                    if (entry.isDeload) {
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = ObsidianColors.WarningContainer
+                                        ) {
+                                            Text(
+                                                text = "Deload",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = ObsidianColors.WarningLight,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
                                 }
                                 Text(
                                     text = PulleyCalculator.formatSetsSummary(entry.sets),

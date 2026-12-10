@@ -12,6 +12,8 @@ import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.AnalyticsDashboard
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
@@ -44,7 +46,8 @@ data class SystemUiState(
         System.currentTimeMillis()
     ),
     val autoBackup: AutoBackupSettings = AutoBackupSettings(),
-    val isAutoBackupRunning: Boolean = false
+    val isAutoBackupRunning: Boolean = false,
+    val deloadConfig: DeloadConfig = DeloadConfig()
 )
 
 class SystemViewModel(
@@ -64,6 +67,13 @@ class SystemViewModel(
         _messages.tryEmit(UiSnackbarMessage(text))
     }
 
+    private data class RightSysInputs(
+        val notifStatus: NotificationPermissionStatus,
+        val pendingImport: PreparedImport?,
+        val isAutoBackupRunning: Boolean,
+        val deloadConfig: DeloadConfig
+    )
+
     val uiState: StateFlow<SystemUiState> = combine(
         combine(
             repository.snapshotFlow,
@@ -75,23 +85,24 @@ class SystemViewModel(
         combine(
             notifStatusState,
             pendingImportState,
-            autoBackupRunningState
-        ) { notifStatus, pendingImport, isAutoBackupRunning ->
-            Triple(notifStatus, pendingImport, isAutoBackupRunning)
+            autoBackupRunningState,
+            preferencesStore.deloadConfig
+        ) { notifStatus, pendingImport, isAutoBackupRunning, deloadConfig ->
+            RightSysInputs(notifStatus, pendingImport, isAutoBackupRunning, deloadConfig)
         }
     ) { left, right ->
         val (snapshot, keepScreenOn, autoBackup) = left
-        val (notifStatus, pendingImport, isAutoBackupRunning) = right
         SystemUiState(
             keepScreenOn = keepScreenOn,
-            notifStatus = notifStatus,
-            pendingImport = pendingImport,
+            notifStatus = right.notifStatus,
+            pendingImport = right.pendingImport,
             totalRecords = snapshot.records.size,
             totalHistoryEntries = snapshot.records.values.sumOf { it.history.size },
             lastUpdatedAt = snapshot.updatedAt,
             analytics = WorkoutAnalyticsEngine.computeDashboard(snapshot, System.currentTimeMillis()),
             autoBackup = autoBackup,
-            isAutoBackupRunning = isAutoBackupRunning
+            isAutoBackupRunning = right.isAutoBackupRunning,
+            deloadConfig = right.deloadConfig
         )
     }.stateIn(
         scope = viewModelScope,
@@ -110,6 +121,18 @@ class SystemViewModel(
                 if (enabled) "Écran maintenu allumé en séance"
                 else "Extinction automatique d'écran rétablie"
             )
+        }
+    }
+
+    fun setDeloadConfig(enabled: Boolean, mode: DeloadMode) {
+        viewModelScope.launch {
+            preferencesStore.setDeloadConfig(enabled, mode)
+            if (enabled) {
+                val modeLabel = if (mode == DeloadMode.LOAD_MINUS_15) "-15 % charge" else "-1 série"
+                emitMessage("Mode Semaine Deload activé ($modeLabel)")
+            } else {
+                emitMessage("Mode Semaine Deload désactivé")
+            }
         }
     }
 

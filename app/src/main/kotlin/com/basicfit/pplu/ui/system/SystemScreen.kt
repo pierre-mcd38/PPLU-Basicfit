@@ -76,6 +76,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.basicfit.pplu.BuildConfig
 import com.basicfit.pplu.domain.model.CalendarDayStatus
+import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
@@ -501,6 +502,80 @@ fun SystemScreen(
                             checkedTrackColor = ObsidianColors.Primary
                         )
                     )
+                }
+
+                // Mode Semaine Deload
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.65f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = "Semaine Deload temporaire",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = ObsidianColors.TextPrimary
+                            )
+                            Text(
+                                text = "Allège la séance tout en conservant vos charges de référence.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ObsidianColors.TextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = state.deloadConfig.enabled,
+                            onCheckedChange = { viewModel.setDeloadConfig(it, state.deloadConfig.mode) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = ObsidianColors.Warning
+                            )
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            DeloadMode.LOAD_MINUS_15 to "-15 % charge",
+                            DeloadMode.SETS_MINUS_1 to "-1 série"
+                        ).forEach { (mode, label) ->
+                            val selected = state.deloadConfig.mode == mode
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) ObsidianColors.WarningContainer else ObsidianColors.Background.copy(alpha = 0.6f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) ObsidianColors.Warning else ObsidianColors.OutlineSubtle
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        viewModel.setDeloadConfig(state.deloadConfig.enabled, mode)
+                                    }
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) ObsidianColors.WarningLight else ObsidianColors.TextSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 FlowRow(
@@ -1100,6 +1175,21 @@ private fun SessionLogRow(
                             color = ObsidianColors.TextPrimary
                         )
                     )
+                    if (log.isDeload) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = ObsidianColors.WarningContainer,
+                            border = BorderStroke(1.dp, ObsidianColors.Warning.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = "Deload",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ObsidianColors.WarningLight,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                     if (log.prCount > 0) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),

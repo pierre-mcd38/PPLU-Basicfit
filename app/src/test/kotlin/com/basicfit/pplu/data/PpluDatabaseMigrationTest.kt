@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.basicfit.pplu.data.local.PpluDatabase
 import com.basicfit.pplu.data.local.entities.WorkoutSessionLogEntity
 import com.basicfit.pplu.data.repository.WorkoutRepository
+import com.basicfit.pplu.domain.model.EffortFeeling
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -62,7 +63,7 @@ class PpluDatabaseMigrationTest {
         }
 
         val migratedDb = Room.databaseBuilder(context, PpluDatabase::class.java, dbName)
-            .addMigrations(PpluDatabase.MIGRATION_1_2)
+            .addMigrations(PpluDatabase.MIGRATION_1_2, PpluDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
 
@@ -91,6 +92,61 @@ class PpluDatabaseMigrationTest {
             val afterLog = repo.getSnapshot()
             assertEquals(1, afterLog.sessionLogs.size)
             assertEquals(44, afterLog.sessionLogs[0].durationMin)
+        } finally {
+            migratedDb.close()
+        }
+    }
+
+    @Test
+    fun migrate2To3PreservesExistingV2DataAndSupportsCoachingFields() = runTest {
+        val dbFile = context.getDatabasePath(dbName)
+        dbFile.parentFile?.mkdirs()
+
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { sqlite ->
+            sqlite.execSQL("CREATE TABLE IF NOT EXISTS `backup_metadata` (`id` INTEGER NOT NULL, `schema_version` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            sqlite.execSQL("CREATE TABLE IF NOT EXISTS `workout_order` (`workout_idx` INTEGER NOT NULL, `order_csv` TEXT NOT NULL, PRIMARY KEY(`workout_idx`))")
+            sqlite.execSQL("CREATE TABLE IF NOT EXISTS `selected_variant` (`workout_idx` INTEGER NOT NULL, `exercise_orig_idx` INTEGER NOT NULL, `variant_idx` INTEGER NOT NULL, PRIMARY KEY(`workout_idx`, `exercise_orig_idx`))")
+            sqlite.execSQL("CREATE TABLE IF NOT EXISTS `session_state` (`workout_idx` INTEGER NOT NULL, `started_at_ms` INTEGER NOT NULL, PRIMARY KEY(`workout_idx`))")
+            sqlite.execSQL("CREATE TABLE IF NOT EXISTS `exercise_record` (`workout_idx` INTEGER NOT NULL, `exercise_orig_idx` INTEGER NOT NULL, `variant_idx` INTEGER NOT NULL, `current_sets_json` TEXT NOT NULL, `last_sets_json` TEXT NOT NULL, `last_date` TEXT, `note` TEXT NOT NULL, `pulley_ratio` INTEGER, `last_pulley_ratio` INTEGER, PRIMARY KEY(`workout_idx`, `exercise_orig_idx`, `variant_idx`))")
+            sqlite.execSQL("CREATE TABLE IF NOT EXISTS `history_entry` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `workout_idx` INTEGER NOT NULL, `exercise_orig_idx` INTEGER NOT NULL, `variant_idx` INTEGER NOT NULL, `sort_order` INTEGER NOT NULL, `date_label` TEXT NOT NULL, `sets_json` TEXT NOT NULL, `pulley_ratio` INTEGER)")
+            sqlite.execSQL("CREATE INDEX IF NOT EXISTS `index_history_entry_workout_idx_exercise_orig_idx_variant_idx_sort_order` ON `history_entry` (`workout_idx`, `exercise_orig_idx`, `variant_idx`, `sort_order`)")
+            sqlite.execSQL("CREATE TABLE IF NOT EXISTS `workout_session_log` (`id` TEXT NOT NULL, `workout_idx` INTEGER NOT NULL, `completed_at_ms` INTEGER NOT NULL, `date_label` TEXT NOT NULL, `duration_min` INTEGER, `completed_sets` INTEGER NOT NULL, `total_sets` INTEGER NOT NULL, `exercises_count` INTEGER NOT NULL, `total_volume_kg` REAL NOT NULL, `pr_count` INTEGER NOT NULL, `sets_by_volume_group_json` TEXT NOT NULL, PRIMARY KEY(`id`))")
+            sqlite.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_session_log_completed_at_ms` ON `workout_session_log` (`completed_at_ms`)")
+
+            sqlite.execSQL("INSERT INTO `backup_metadata` (`id`, `schema_version`, `updated_at`) VALUES (1, 7, 1765280000000)")
+            sqlite.execSQL(
+                """
+                INSERT INTO `exercise_record`
+                (`workout_idx`, `exercise_orig_idx`, `variant_idx`, `current_sets_json`, `last_sets_json`, `last_date`, `note`, `pulley_ratio`, `last_pulley_ratio`)
+                VALUES (0, 0, 0, '[{"kg":"40","reps":"8","done":true}]', '[{"kg":"38","reps":"8"}]', '06/12/26', 'Haltères', NULL, NULL)
+                """.trimIndent()
+            )
+            sqlite.execSQL(
+                """
+                INSERT INTO `workout_session_log`
+                (`id`, `workout_idx`, `completed_at_ms`, `date_label`, `duration_min`, `completed_sets`, `total_sets`, `exercises_count`, `total_volume_kg`, `pr_count`, `sets_by_volume_group_json`)
+                VALUES ('0_1765280000000', 0, 1765280000000, '06/12/26', 42, 18, 18, 6, 4200.0, 0, '{"0":6}')
+                """.trimIndent()
+            )
+            sqlite.version = 2
+        }
+
+        val migratedDb = Room.databaseBuilder(context, PpluDatabase::class.java, dbName)
+            .addMigrations(PpluDatabase.MIGRATION_1_2, PpluDatabase.MIGRATION_2_3)
+            .allowMainThreadQueries()
+            .build()
+
+        try {
+            val repo = WorkoutRepository(migratedDb.ppluDao())
+            val snap = repo.getSnapshot()
+            assertEquals("Haltères", snap.records["0_0_0"]?.note)
+            assertEquals(false, snap.sessionLogs.single().isDeload)
+
+            repo.setWeightIncrement(0, 0, 0, 2.0)
+            repo.setCurrentFeeling(0, 0, 0, EffortFeeling.EASY)
+            val updated = repo.getSnapshot().records["0_0_0"]!!
+            assertEquals(2.0, updated.weightIncrementKg!!, 0.001)
+            assertEquals(EffortFeeling.EASY, updated.currentFeeling)
         } finally {
             migratedDb.close()
         }

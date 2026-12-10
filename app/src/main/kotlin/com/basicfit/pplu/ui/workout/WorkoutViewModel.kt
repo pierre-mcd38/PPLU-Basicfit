@@ -7,10 +7,14 @@ import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.EquipmentBarCategory
+import com.basicfit.pplu.domain.logic.PlateCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.ArchivePreview
 import com.basicfit.pplu.domain.model.BackupSnapshot
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.SessionStats
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.platform.share.AutoBackupManager
@@ -42,7 +46,8 @@ data class WorkoutUiState(
     val timerState: RestTimerState = RestTimerState(),
     val sessionStats: SessionStats = SessionStats(0, 18, 0, null),
     val isCustomOrder: Boolean = false,
-    val plateBarWeights: Map<EquipmentBarCategory, Double> = EquipmentBarCategory.entries.associateWith { it.defaultBarKg }
+    val plateBarWeights: Map<EquipmentBarCategory, Double> = EquipmentBarCategory.entries.associateWith { it.defaultBarKg },
+    val deloadConfig: DeloadConfig = DeloadConfig()
 )
 
 class WorkoutViewModel(
@@ -80,7 +85,8 @@ class WorkoutViewModel(
         val keepScreenOn: Boolean,
         val timerState: RestTimerState,
         val nowMs: Long,
-        val plateBarWeights: Map<EquipmentBarCategory, Double>
+        val plateBarWeights: Map<EquipmentBarCategory, Double>,
+        val deloadConfig: DeloadConfig
     )
 
     val uiState: StateFlow<WorkoutUiState> = combine(
@@ -95,9 +101,10 @@ class WorkoutViewModel(
             preferencesStore.keepScreenOn,
             timerController.state,
             minuteTickerFlow,
-            preferencesStore.plateBarWeights
-        ) { keepScreenOn, timerState, nowMs, plateBarWeights ->
-            RightUiInputs(keepScreenOn, timerState, nowMs, plateBarWeights)
+            preferencesStore.plateBarWeights,
+            preferencesStore.deloadConfig
+        ) { keepScreenOn, timerState, nowMs, plateBarWeights, deloadConfig ->
+            RightUiInputs(keepScreenOn, timerState, nowMs, plateBarWeights, deloadConfig)
         }
     ) { left, right ->
         val (snapshot, tabIdx, screenMode) = left
@@ -105,7 +112,7 @@ class WorkoutViewModel(
         val safeWorkoutIdx = tabIdx.coerceIn(0, PpluProgram.workouts.lastIndex)
         val order = snapshot.exerciseOrder[safeWorkoutIdx.toString()] ?: PpluProgram.defaultOrder(safeWorkoutIdx)
         val isCustomOrd = order != PpluProgram.defaultOrder(safeWorkoutIdx)
-        val stats = SetValidationEngine.computeSessionStats(snapshot, safeWorkoutIdx, right.nowMs)
+        val stats = SetValidationEngine.computeSessionStats(snapshot, safeWorkoutIdx, right.nowMs, right.deloadConfig)
 
         WorkoutUiState(
             snapshot = snapshot,
@@ -115,7 +122,8 @@ class WorkoutViewModel(
             timerState = right.timerState,
             sessionStats = stats,
             isCustomOrder = isCustomOrd,
-            plateBarWeights = right.plateBarWeights
+            plateBarWeights = right.plateBarWeights,
+            deloadConfig = right.deloadConfig
         )
     }.stateIn(
         scope = viewModelScope,
@@ -268,6 +276,37 @@ class WorkoutViewModel(
         }
     }
 
+    fun setWeightIncrement(workoutIdx: Int, origIdx: Int, variantIdx: Int, incrementKg: Double?) {
+        viewModelScope.launch {
+            flushPendingEdits()
+            repository.setWeightIncrement(workoutIdx, origIdx, variantIdx, incrementKg)
+            if (incrementKg == null) {
+                emitMessage("Palier automatique rétabli")
+            } else {
+                emitMessage("Palier ±${PlateCalculator.formatPreciseWeight(incrementKg)} kg enregistré")
+            }
+        }
+    }
+
+    fun setCurrentFeeling(workoutIdx: Int, origIdx: Int, variantIdx: Int, feeling: EffortFeeling?) {
+        viewModelScope.launch {
+            flushPendingEdits()
+            repository.setCurrentFeeling(workoutIdx, origIdx, variantIdx, feeling)
+        }
+    }
+
+    fun setDeloadConfig(enabled: Boolean, mode: DeloadMode) {
+        viewModelScope.launch {
+            preferencesStore.setDeloadConfig(enabled, mode)
+            if (enabled) {
+                val modeLabel = if (mode == DeloadMode.LOAD_MINUS_15) "-15 % charge" else "-1 série"
+                emitMessage("Mode Semaine Deload activé ($modeLabel)")
+            } else {
+                emitMessage("Mode Semaine Deload terminé • Reprise normale")
+            }
+        }
+    }
+
     fun prefillFromLastSession(workoutIdx: Int, origIdx: Int, variantIdx: Int) {
         viewModelScope.launch {
             flushPendingEdits()
@@ -286,7 +325,12 @@ class WorkoutViewModel(
     fun applyProgressionTarget(workoutIdx: Int, origIdx: Int, variantIdx: Int) {
         viewModelScope.launch {
             flushPendingEdits()
-            val (applied, converted) = repository.applyProgressionTarget(workoutIdx, origIdx, variantIdx)
+            val (applied, converted) = repository.applyProgressionTarget(
+                workoutIdx,
+                origIdx,
+                variantIdx,
+                uiState.value.deloadConfig
+            )
             if (!applied) {
                 emitMessage("Toutes les séries sont déjà validées ou objectif indisponible")
             } else {
@@ -361,18 +405,20 @@ class WorkoutViewModel(
     }
 
     fun getArchivePreview(workoutIdx: Int): ArchivePreview =
-        SetValidationEngine.computeArchivePreview(uiState.value.snapshot, workoutIdx)
+        SetValidationEngine.computeArchivePreview(uiState.value.snapshot, workoutIdx, uiState.value.deloadConfig)
 
     fun archiveSession(workoutIdx: Int) {
         viewModelScope.launch {
             flushPendingEdits()
-            val res = repository.archiveWorkoutSession(workoutIdx)
+            val deload = uiState.value.deloadConfig
+            val res = repository.archiveWorkoutSession(workoutIdx, deload)
             val shortName = PpluProgram.workouts.getOrNull(workoutIdx)?.shortTab ?: ""
             if (res.archivedExercisesCount == 0) {
                 emitMessage("Saisissez au moins une série avant d'archiver")
             } else {
                 val prSuffix = res.createdLog?.prCount?.takeIf { it > 0 }?.let { " • $it PR" }.orEmpty()
-                emitMessage("Séance $shortName archivée (${res.archivedExercisesCount} exo(s)$prSuffix)")
+                val deloadSuffix = if (deload.enabled) " • Deload" else ""
+                emitMessage("Séance $shortName archivée (${res.archivedExercisesCount} exo(s)$prSuffix$deloadSuffix)")
                 autoBackupManager?.backupNow(onlyIfEnabled = true)
             }
         }

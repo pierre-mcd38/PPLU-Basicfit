@@ -24,7 +24,7 @@ import com.basicfit.pplu.data.local.entities.WorkoutSessionLogEntity
         HistoryEntryEntity::class,
         WorkoutSessionLogEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class PpluDatabase : RoomDatabase() {
@@ -59,6 +59,17 @@ abstract class PpluDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `exercise_record` ADD COLUMN `weight_increment_kg` REAL")
+                db.execSQL("ALTER TABLE `exercise_record` ADD COLUMN `current_feeling` TEXT")
+                db.execSQL("ALTER TABLE `exercise_record` ADD COLUMN `last_feeling` TEXT")
+                db.execSQL("ALTER TABLE `history_entry` ADD COLUMN `feeling` TEXT")
+                db.execSQL("ALTER TABLE `history_entry` ADD COLUMN `is_deload` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `workout_session_log` ADD COLUMN `is_deload` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile
         private var instance: PpluDatabase? = null
 
@@ -69,7 +80,7 @@ abstract class PpluDatabase : RoomDatabase() {
                     PpluDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

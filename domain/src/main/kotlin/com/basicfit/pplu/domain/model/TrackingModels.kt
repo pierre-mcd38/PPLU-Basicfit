@@ -58,13 +58,30 @@ data class ArchivedSetEntry(
 )
 
 /**
+ * Ressenti RIR / RPE rapide sur un exercice.
+ */
+@Serializable
+enum class EffortFeeling {
+    EASY,
+    TARGET,
+    FAILURE;
+
+    companion object {
+        fun fromStorage(raw: String?): EffortFeeling? =
+            raw?.let { runCatching { valueOf(it) }.getOrNull() }
+    }
+}
+
+/**
  * Entrée chronologique d'historique pour une variante d'exercice.
  */
 @Serializable
 data class HistoryEntry(
     val date: String = "",
     val sets: List<ArchivedSetEntry> = emptyList(),
-    val pulleyRatio: Int? = null
+    val pulleyRatio: Int? = null,
+    val feeling: EffortFeeling? = null,
+    val isDeload: Boolean = false
 )
 
 /**
@@ -79,6 +96,9 @@ data class ExerciseRecord(
     val note: String = "",
     val pulleyRatio: Int? = null,
     val lastPulleyRatio: Int? = null,
+    val weightIncrementKg: Double? = null,
+    val currentFeeling: EffortFeeling? = null,
+    val lastFeeling: EffortFeeling? = null,
     val history: List<HistoryEntry> = emptyList()
 )
 
@@ -119,7 +139,8 @@ data class WorkoutSessionLog(
     val exercisesCount: Int = 0,
     val totalVolumeKg: Double = 0.0,
     val prCount: Int = 0,
-    val setsByVolumeGroup: Map<Int, Int> = emptyMap()
+    val setsByVolumeGroup: Map<Int, Int> = emptyMap(),
+    val isDeload: Boolean = false
 )
 
 /**

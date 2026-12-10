@@ -74,6 +74,9 @@ class BackupRoomRoundTripTest {
                   "note": "Butées cran 5",
                   "pulleyRatio": null,
                   "lastPulleyRatio": null,
+                  "weightIncrementKg": 2.0,
+                  "currentFeeling": "TARGET",
+                  "lastFeeling": "EASY",
                   "history": [
                     {
                       "date": "03/12/26",
@@ -82,7 +85,9 @@ class BackupRoomRoundTripTest {
                         {"kg": "72.5", "reps": "8"},
                         {"kg": "72.5", "reps": "8"}
                       ],
-                      "pulleyRatio": null
+                      "pulleyRatio": null,
+                      "feeling": "EASY",
+                      "isDeload": false
                     },
                     {
                       "date": "26/11/26",
@@ -91,7 +96,9 @@ class BackupRoomRoundTripTest {
                         {"kg": "70", "reps": "8"},
                         {"kg": "70", "reps": "7"}
                       ],
-                      "pulleyRatio": null
+                      "pulleyRatio": null,
+                      "feeling": null,
+                      "isDeload": true
                     }
                   ]
                 },
