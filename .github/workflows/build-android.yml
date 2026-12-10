@@ -4,7 +4,12 @@ on:
   push:
     branches: [ main, master ]
     paths:
-      - 'android-native/**'
+      - 'app/**'
+      - 'domain/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
       - '.github/workflows/build-android.yml'
   workflow_dispatch:
 
@@ -48,13 +53,11 @@ jobs:
           fi
 
       - name: Run Domain & Room Unit Tests
-        working-directory: android-native
         run: |
           chmod +x gradlew
           ./gradlew :domain:test :app:testDebugUnitTest --no-daemon
 
       - name: Build Signed Release APK
-        working-directory: android-native
         run: |
           ./gradlew :app:assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/pplu-native-v3.0.${{ github.run_number }}.apk
@@ -63,7 +66,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PPLU-Native-APK
-          path: android-native/app/build/outputs/apk/release/pplu-native-v3.0.${{ github.run_number }}.apk
+          path: app/build/outputs/apk/release/pplu-native-v3.0.${{ github.run_number }}.apk
           if-no-files-found: error
 
       - name: Publish Release to GitHub Releases (Obtainium compatible)
@@ -75,6 +78,6 @@ jobs:
           make_latest: true
           body: |
             Version native 100 % Kotlin + Jetpack Compose (Material 3) de **PPLU Basic-Fit**.
-            Compatible avec les sauvegardes JSON v5/v6 et mises à jour automatiques via Obtainium.
-          files: android-native/app/build/outputs/apk/release/pplu-native-v3.0.${{ github.run_number }}.apk
+            Compatible avec les sauvegardes JSON v5/v6/v7 et mises à jour automatiques via Obtainium.
+          files: app/build/outputs/apk/release/pplu-native-v3.0.${{ github.run_number }}.apk
           prerelease: false

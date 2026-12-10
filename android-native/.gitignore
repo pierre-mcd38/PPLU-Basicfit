@@ -1,7 +1,0 @@
-.gradle/
-build/
-app/build/
-domain/build/
-local.properties
-*.iml
-.idea/
