@@ -122,7 +122,22 @@ class BackupRoomRoundTripTest {
                     }
                   ]
                 }
-              }
+              },
+              "sessionLogs": [
+                {
+                  "id": "0_1765270000000",
+                  "workoutIdx": 0,
+                  "completedAtMs": 1765270000000,
+                  "dateLabel": "03/12/26",
+                  "durationMin": 48,
+                  "completedSets": 18,
+                  "totalSets": 18,
+                  "exercisesCount": 6,
+                  "totalVolumeKg": 5400.0,
+                  "prCount": 1,
+                  "setsByVolumeGroup": {"0": 6, "2": 6, "4": 6}
+                }
+              ]
             }
         """.trimIndent()
 
@@ -133,6 +148,8 @@ class BackupRoomRoundTripTest {
         val reParsed = BackupMigrator.parseAndPrepareImport(exportedJson).getOrThrow()
 
         assertEquals(prepared.snapshot, reParsed.snapshot)
+        assertEquals(1, reParsed.snapshot.sessionLogs.size)
+        assertEquals(48, reParsed.snapshot.sessionLogs[0].durationMin)
         assertEquals(
             listOf("03/12/26", "26/11/26"),
             reParsed.snapshot.records["0_0_2"]?.history?.map { it.date }

@@ -4,12 +4,15 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.basicfit.pplu.data.local.entities.BackupMetadataEntity
 import com.basicfit.pplu.data.local.entities.ExerciseRecordEntity
 import com.basicfit.pplu.data.local.entities.HistoryEntryEntity
 import com.basicfit.pplu.data.local.entities.SelectedVariantEntity
 import com.basicfit.pplu.data.local.entities.SessionStateEntity
 import com.basicfit.pplu.data.local.entities.WorkoutOrderEntity
+import com.basicfit.pplu.data.local.entities.WorkoutSessionLogEntity
 
 @Database(
     entities = [
@@ -18,16 +21,43 @@ import com.basicfit.pplu.data.local.entities.WorkoutOrderEntity
         SelectedVariantEntity::class,
         SessionStateEntity::class,
         ExerciseRecordEntity::class,
-        HistoryEntryEntity::class
+        HistoryEntryEntity::class,
+        WorkoutSessionLogEntity::class
     ],
-    version = 1,
-    exportSchema = false
+    version = 2,
+    exportSchema = true
 )
 abstract class PpluDatabase : RoomDatabase() {
     abstract fun ppluDao(): PpluDao
 
     companion object {
         private const val DB_NAME = "pplu_basicfit.db"
+
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `workout_session_log` (
+                        `id` TEXT NOT NULL,
+                        `workout_idx` INTEGER NOT NULL,
+                        `completed_at_ms` INTEGER NOT NULL,
+                        `date_label` TEXT NOT NULL,
+                        `duration_min` INTEGER,
+                        `completed_sets` INTEGER NOT NULL,
+                        `total_sets` INTEGER NOT NULL,
+                        `exercises_count` INTEGER NOT NULL,
+                        `total_volume_kg` REAL NOT NULL,
+                        `pr_count` INTEGER NOT NULL,
+                        `sets_by_volume_group_json` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_workout_session_log_completed_at_ms` ON `workout_session_log` (`completed_at_ms`)"
+                )
+            }
+        }
 
         @Volatile
         private var instance: PpluDatabase? = null
@@ -38,7 +68,10 @@ abstract class PpluDatabase : RoomDatabase() {
                     context.applicationContext,
                     PpluDatabase::class.java,
                     DB_NAME
-                ).build().also { instance = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { instance = it }
             }
         }
     }

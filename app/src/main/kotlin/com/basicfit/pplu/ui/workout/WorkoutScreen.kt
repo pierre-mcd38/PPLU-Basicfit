@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +69,7 @@ fun WorkoutScreen(
     val wIdx = state.activeWorkoutIdx
     val workout = PpluProgram.workouts[wIdx]
     val order = state.snapshot.exerciseOrder[wIdx.toString()] ?: PpluProgram.defaultOrder(wIdx)
+    val focusManager = LocalFocusManager.current
 
     var warmupTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
     var historyTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
@@ -230,6 +232,7 @@ fun WorkoutScreen(
 
                     Button(
                         onClick = {
+                            focusManager.clearFocus()
                             val preview = viewModel.getArchivePreview(wIdx)
                             if (preview.filledExercises == 0) {
                                 viewModel.archiveSession(wIdx)
@@ -288,6 +291,7 @@ fun WorkoutScreen(
                 },
                 onSetPulleyRatio = { ratio -> viewModel.setPulleyRatio(wIdx, origIdx, vIdx, ratio) },
                 onPrefillSets = { viewModel.prefillFromLastSession(wIdx, origIdx, vIdx) },
+                onApplyProgressionTarget = { viewModel.applyProgressionTarget(wIdx, origIdx, vIdx) },
                 onOpenHistory = {
                     historyTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
                 },
@@ -308,6 +312,7 @@ fun WorkoutScreen(
         item(key = "workout-footer-$wIdx") {
             Button(
                 onClick = {
+                    focusManager.clearFocus()
                     val preview = viewModel.getArchivePreview(wIdx)
                     if (preview.filledExercises == 0) {
                         viewModel.archiveSession(wIdx)

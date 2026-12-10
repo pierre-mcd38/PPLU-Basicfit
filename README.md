@@ -9,8 +9,8 @@ Contrairement aux applications commerciales lourdes qui imposent création de co
 ## 🎯 Fonctionnalités principales
 
 ### 1. Interface pensée pour la salle (Utilisation à une main)
-- **Navigation au pouce** : Barre d'onglets fixe en bas de l'écran permettant de basculer instantanément entre les 4 séances (`PUSH`, `PULL`, `LEGS`, `UPPER`) et l'onglet `⚙️ SYSTÈME`.
-- **Saisie directe fluide** : Champs `KG` et `REPS` optimisés pour le pavé numérique mobile sans perte de focus.
+- **Navigation au pouce & ouverture intelligente** : Barre d'onglets fixe en bas de l'écran permettant de basculer instantanément entre les 4 séances (`PUSH`, `PULL`, `LEGS`, `UPPER`) et l'onglet `⚙️ SYSTÈME`, avec reprise automatique sur la séance en cours ou la suivante dans la rotation.
+- **Saisie directe fluide** : Champs `KG` et `REPS` optimisés pour le pavé numérique mobile sans perte de focus, avec écriture SQLite ciblée et *debounce*.
 - **Variantes intégrées (`Principal`, `V1`, `V2`)** : Bascule instantanée entre machines/exercices équivalents si un poste est occupé, avec mémoire indépendante de charges, notes et historique par variante.
 - **Ordre biomécanique sécurisé (`↑` / `↓` / `🔒`)** : Les exercices d'ancrage restent verrouillés en position optimale tandis que les exercices d'un même groupe biomécanique peuvent être réorganisés à la volée.
 - **Suivi de séance en direct** : Progression des séries validées, jauge d'avancement et durée écoulée depuis le début de la séance.
@@ -18,7 +18,7 @@ Contrairement aux applications commerciales lourdes qui imposent création de co
 
 ### 2. Surcharge progressive, échauffement & poulies Basic-Fit
 - **Calculateur d'échauffement intelligent (`🔥 Chauffe`)** : Adapte le protocole de chauffe selon la position de l'exercice et lance directement les temps de repos courts.
-- **Coach de Double Progression automatique** : Analyse les performances archivées par rapport à la fourchette cible et indique l'objectif du jour (`Monter la charge` ou `Garder la charge & viser +1 rep`).
+- **Coach de Double Progression automatique (1 tap)** : Analyse les performances archivées par rapport à la fourchette cible, indique l'objectif du jour (`Monter la charge` ou `Garder la charge & viser +1 rep`) et permet de l'appliquer en 1 tap aux séries non validées.
 - **Validation tout-en-un `✓`** : Marque la série validée, auto-complète les champs vides si besoin (depuis la série précédente ou l'historique) et démarre automatiquement le chronomètre de repos calibré.
 - **Conversion poulie `1:1 | 2:1`** : Supporte les poulies démultipliées (tours Basic-Fit / Matrix) avec conversion automatique `×2` / `÷2` et arrondi à `0.5 kg`.
 - **Notes de réglages & Historique multi-dates** : Mémorisation par machine (cran de siège, hauteur poulie) et archivage daté consultable/copiable/supprimable.
@@ -30,7 +30,7 @@ Contrairement aux applications commerciales lourdes qui imposent création de co
 
 ### 4. Partage Story 9:16 & Portabilité JSON
 - **Générateur de fiche PNG HD (`1080×1920`)** : Rendu natif Canvas Android (`StoryCardRenderer`) avec aperçu et partage vers les autres applications.
-- **Persistance locale Room + DataStore** : Sauvegarde 100 % locale sans réseau ni compte, avec export/import `.json` compatible avec les anciennes sauvegardes `v5`, `v6` et `v7` (`BackupMigrator`).
+- **Persistance locale Room v2 + DataStore & Auto-backup SAF** : Sauvegarde 100 % locale sans réseau ni compte, export/import `.json` rétrocompatible `v5`/`v6`/`v7` (`BackupMigrator`), auto-sauvegarde silencieuse configurable vers un dossier SAF après chaque séance, plus tableau de bord d'activité (calendrier 28j, streak, tonnage, durée moyenne et volume hebdomadaire réel sur 7 jours).
 
 ---
 

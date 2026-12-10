@@ -6,17 +6,32 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private val Context.ppluDataStore: DataStore<Preferences> by preferencesDataStore(name = "pplu_user_prefs")
 
+data class AutoBackupSettings(
+    val enabled: Boolean = false,
+    val treeUri: String? = null,
+    val folderLabel: String? = null,
+    val lastSuccessAtMs: Long = 0L,
+    val lastError: String? = null
+)
+
 class UserPreferencesStore(private val context: Context) {
 
     private object Keys {
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val LAST_TAB_INDEX = intPreferencesKey("last_tab_index")
+        val AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
+        val AUTO_BACKUP_TREE_URI = stringPreferencesKey("auto_backup_tree_uri")
+        val AUTO_BACKUP_FOLDER_LABEL = stringPreferencesKey("auto_backup_folder_label")
+        val AUTO_BACKUP_LAST_SUCCESS_AT = longPreferencesKey("auto_backup_last_success_at")
+        val AUTO_BACKUP_LAST_ERROR = stringPreferencesKey("auto_backup_last_error")
     }
 
     val keepScreenOn: Flow<Boolean> = context.ppluDataStore.data.map { prefs ->
@@ -25,6 +40,16 @@ class UserPreferencesStore(private val context: Context) {
 
     val lastTabIndex: Flow<Int> = context.ppluDataStore.data.map { prefs ->
         (prefs[Keys.LAST_TAB_INDEX] ?: 0).coerceIn(0, 4)
+    }
+
+    val autoBackupSettings: Flow<AutoBackupSettings> = context.ppluDataStore.data.map { prefs ->
+        AutoBackupSettings(
+            enabled = prefs[Keys.AUTO_BACKUP_ENABLED] ?: false,
+            treeUri = prefs[Keys.AUTO_BACKUP_TREE_URI],
+            folderLabel = prefs[Keys.AUTO_BACKUP_FOLDER_LABEL],
+            lastSuccessAtMs = prefs[Keys.AUTO_BACKUP_LAST_SUCCESS_AT] ?: 0L,
+            lastError = prefs[Keys.AUTO_BACKUP_LAST_ERROR]
+        )
     }
 
     suspend fun setKeepScreenOn(enabled: Boolean) {
@@ -36,6 +61,34 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun setLastTabIndex(index: Int) {
         context.ppluDataStore.edit { prefs ->
             prefs[Keys.LAST_TAB_INDEX] = index.coerceIn(0, 4)
+        }
+    }
+
+    suspend fun setAutoBackupFolder(treeUri: String, folderLabel: String) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.AUTO_BACKUP_TREE_URI] = treeUri
+            prefs[Keys.AUTO_BACKUP_FOLDER_LABEL] = folderLabel
+            prefs[Keys.AUTO_BACKUP_ENABLED] = true
+            prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR)
+        }
+    }
+
+    suspend fun setAutoBackupEnabled(enabled: Boolean) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.AUTO_BACKUP_ENABLED] = enabled
+        }
+    }
+
+    suspend fun recordAutoBackupSuccess(timestampMs: Long) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.AUTO_BACKUP_LAST_SUCCESS_AT] = timestampMs
+            prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR)
+        }
+    }
+
+    suspend fun recordAutoBackupError(message: String) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.AUTO_BACKUP_LAST_ERROR] = message
         }
     }
 }

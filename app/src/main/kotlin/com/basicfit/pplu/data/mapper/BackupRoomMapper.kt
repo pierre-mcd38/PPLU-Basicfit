@@ -7,6 +7,7 @@ import com.basicfit.pplu.data.local.entities.HistoryEntryEntity
 import com.basicfit.pplu.data.local.entities.SelectedVariantEntity
 import com.basicfit.pplu.data.local.entities.SessionStateEntity
 import com.basicfit.pplu.data.local.entities.WorkoutOrderEntity
+import com.basicfit.pplu.data.local.entities.WorkoutSessionLogEntity
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.BackupSnapshot
@@ -14,6 +15,7 @@ import com.basicfit.pplu.domain.model.CurrentSetEntry
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import kotlinx.serialization.encodeToString
 
 /**
@@ -94,13 +96,97 @@ object BackupRoomMapper {
             }
         }
 
+        val logEntities = normalized.sessionLogs.map { log ->
+            toSessionLogEntity(log)
+        }
+
         return RoomSnapshotBundle(
             metadata = metadata,
             workoutOrders = orders,
             selectedVariants = variants,
             sessionStates = sessions,
             exerciseRecords = recordEntities,
-            historyEntries = historyEntities
+            historyEntries = historyEntities,
+            sessionLogs = logEntities
+        )
+    }
+
+    fun toExerciseRecord(
+        entity: ExerciseRecordEntity?,
+        historyEntities: List<HistoryEntryEntity> = emptyList()
+    ): ExerciseRecord {
+        val historyList = historyEntities
+            .sortedBy { it.sortOrder }
+            .map { h ->
+                val hSets = runCatching {
+                    json.decodeFromString<List<ArchivedSetEntry>>(h.setsJson)
+                }.getOrDefault(emptyList())
+                HistoryEntry(
+                    date = h.dateLabel,
+                    sets = hSets,
+                    pulleyRatio = h.pulleyRatio
+                )
+            }
+        if (entity == null) {
+            return ExerciseRecord(history = historyList)
+        }
+        val curSets = runCatching {
+            json.decodeFromString<List<CurrentSetEntry>>(entity.currentSetsJson)
+        }.getOrDefault(emptyList())
+        val lastSets = runCatching {
+            json.decodeFromString<List<ArchivedSetEntry>>(entity.lastSetsJson)
+        }.getOrDefault(emptyList())
+
+        return ExerciseRecord(
+            currentSets = curSets,
+            lastSets = lastSets,
+            lastDate = entity.lastDate,
+            note = entity.note,
+            pulleyRatio = entity.pulleyRatio,
+            lastPulleyRatio = entity.lastPulleyRatio,
+            history = historyList
+        )
+    }
+
+    fun toSessionLogEntity(log: WorkoutSessionLog): WorkoutSessionLogEntity {
+        val resolvedId = log.id.ifBlank { "${log.workoutIdx}_${log.completedAtMs}" }
+        val stringKeyMap = log.setsByVolumeGroup.mapKeys { it.key.toString() }
+        return WorkoutSessionLogEntity(
+            id = resolvedId,
+            workoutIdx = log.workoutIdx,
+            completedAtMs = log.completedAtMs,
+            dateLabel = log.dateLabel,
+            durationMin = log.durationMin,
+            completedSets = log.completedSets,
+            totalSets = log.totalSets,
+            exercisesCount = log.exercisesCount,
+            totalVolumeKg = log.totalVolumeKg,
+            prCount = log.prCount,
+            setsByVolumeGroupJson = json.encodeToString(stringKeyMap)
+        )
+    }
+
+    fun toDomainSessionLog(entity: WorkoutSessionLogEntity): WorkoutSessionLog {
+        val stringKeyMap = runCatching {
+            json.decodeFromString<Map<String, Int>>(entity.setsByVolumeGroupJson)
+        }.getOrDefault(emptyMap())
+        val intKeyMap = stringKeyMap.mapNotNull { (k, v) ->
+            val idx = k.toIntOrNull() ?: return@mapNotNull null
+            idx to v
+        }.toMap()
+
+        return WorkoutSessionLog(
+            id = entity.id,
+            workoutIdx = entity.workoutIdx,
+            completedAtMs = entity.completedAtMs,
+            dateLabel = entity.dateLabel,
+            durationMin = entity.durationMin,
+            completedSets = entity.completedSets,
+            totalSets = entity.totalSets,
+            exercisesCount = entity.exercisesCount,
+            totalVolumeKg = entity.totalVolumeKg,
+            prCount = entity.prCount,
+            setsByVolumeGroup = intKeyMap
         )
     }
 
@@ -177,13 +263,18 @@ object BackupRoomMapper {
             }
         }
 
+        val sessionLogs = bundle.sessionLogs
+            .map { toDomainSessionLog(it) }
+            .sortedByDescending { it.completedAtMs }
+
         val rawSnapshot = BackupSnapshot(
             version = bundle.metadata?.schemaVersion ?: BackupSnapshot.CURRENT_SCHEMA_VERSION,
             updatedAt = bundle.metadata?.updatedAt ?: 0L,
             selectedVariants = selectedVariants,
             sessionStartTimes = sessionStartTimes,
             exerciseOrder = exerciseOrder,
-            records = records
+            records = records,
+            sessionLogs = sessionLogs
         )
 
         return BackupMigrator.normalize(rawSnapshot)

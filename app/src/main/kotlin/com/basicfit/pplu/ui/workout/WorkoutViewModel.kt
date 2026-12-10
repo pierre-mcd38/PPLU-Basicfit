@@ -7,12 +7,18 @@ import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
+import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.ArchivePreview
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.SessionStats
 import com.basicfit.pplu.domain.program.PpluProgram
+import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +27,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -38,11 +45,13 @@ data class WorkoutUiState(
 class WorkoutViewModel(
     private val repository: WorkoutRepository,
     private val preferencesStore: UserPreferencesStore,
-    private val timerController: RestTimerController
+    private val timerController: RestTimerController,
+    private val autoBackupManager: AutoBackupManager? = null
 ) : ViewModel() {
 
     private val selectedTabState = MutableStateFlow(0)
     private val screenModeState = MutableStateFlow(false)
+    private val pendingEdits = LinkedHashMap<String, Pair<Job, suspend () -> Unit>>()
 
     private val minuteTickerFlow = flow {
         while (true) {
@@ -96,6 +105,22 @@ class WorkoutViewModel(
         initialValue = WorkoutUiState()
     )
 
+    suspend fun resolveInitialTab(): Int {
+        val snapshot = repository.getSnapshot()
+        val lastTab = preferencesStore.lastTabIndex.first()
+        return WorkoutAnalyticsEngine.suggestInitialWorkoutIdx(
+            snapshot = snapshot,
+            lastSavedTab = lastTab,
+            nowMs = System.currentTimeMillis()
+        )
+    }
+
+    fun persistSelectedTab(tabIdx: Int) {
+        viewModelScope.launch {
+            preferencesStore.setLastTabIndex(tabIdx)
+        }
+    }
+
     fun selectWorkout(workoutIdx: Int) {
         selectedTabState.value = workoutIdx.coerceIn(0, PpluProgram.workouts.lastIndex)
     }
@@ -119,12 +144,14 @@ class WorkoutViewModel(
 
     fun setVariant(workoutIdx: Int, origIdx: Int, variantIdx: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             repository.setVariant(workoutIdx, origIdx, variantIdx)
         }
     }
 
     fun moveExercise(workoutIdx: Int, posIdx: Int, delta: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             if (repository.moveExerciseOrder(workoutIdx, posIdx, delta)) {
                 _messages.tryEmit("Ordre des exercices ajusté")
             }
@@ -133,6 +160,7 @@ class WorkoutViewModel(
 
     fun resetOrder(workoutIdx: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             repository.resetWorkoutOrder(workoutIdx)
             _messages.tryEmit("Ordre initial rétabli")
         }
@@ -146,13 +174,22 @@ class WorkoutViewModel(
         kg: String? = null,
         reps: String? = null
     ) {
-        viewModelScope.launch {
+        val editKey = buildString {
+            append("set_")
+            append(workoutIdx).append('_')
+            append(origIdx).append('_')
+            append(variantIdx).append('_')
+            append(setIdx).append('_')
+            append(if (kg != null) "kg" else "reps")
+        }
+        scheduleDebouncedEdit(editKey) {
             repository.updateSetMetric(workoutIdx, origIdx, variantIdx, setIdx, kg, reps)
         }
     }
 
     fun toggleSetDone(workoutIdx: Int, origIdx: Int, variantIdx: Int, setIdx: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             val res = repository.toggleSetDone(workoutIdx, origIdx, variantIdx, setIdx) ?: return@launch
             if (res.shouldStartRestTimer) {
                 _requestNotificationPermission.tryEmit(Unit)
@@ -165,6 +202,7 @@ class WorkoutViewModel(
 
     fun setPulleyRatio(workoutIdx: Int, origIdx: Int, variantIdx: Int, ratio: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             val convertedCount = repository.setPulleyRatio(workoutIdx, origIdx, variantIdx, ratio)
             val suffix = if (convertedCount > 0) " (saisie convertie)" else ""
             _messages.tryEmit(
@@ -175,13 +213,15 @@ class WorkoutViewModel(
     }
 
     fun updateNote(workoutIdx: Int, origIdx: Int, variantIdx: Int, note: String) {
-        viewModelScope.launch {
+        val editKey = "note_${workoutIdx}_${origIdx}_${variantIdx}"
+        scheduleDebouncedEdit(editKey) {
             repository.updateNote(workoutIdx, origIdx, variantIdx, note)
         }
     }
 
     fun prefillFromLastSession(workoutIdx: Int, origIdx: Int, variantIdx: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             val (ok, converted) = repository.prefillFromLastSession(workoutIdx, origIdx, variantIdx)
             if (!ok) {
                 _messages.tryEmit("Aucune séance précédente pour cette variante")
@@ -194,8 +234,24 @@ class WorkoutViewModel(
         }
     }
 
+    fun applyProgressionTarget(workoutIdx: Int, origIdx: Int, variantIdx: Int) {
+        viewModelScope.launch {
+            flushPendingEdits()
+            val (applied, converted) = repository.applyProgressionTarget(workoutIdx, origIdx, variantIdx)
+            if (!applied) {
+                _messages.tryEmit("Toutes les séries sont déjà validées ou objectif indisponible")
+            } else {
+                _messages.tryEmit(
+                    if (converted) "Objectif du coach appliqué (poulie convertie)"
+                    else "Objectif du coach appliqué"
+                )
+            }
+        }
+    }
+
     fun clearCurrentSets(workoutIdx: Int, origIdx: Int, variantIdx: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             repository.clearCurrentSets(workoutIdx, origIdx, variantIdx)
             _messages.tryEmit("Saisie du jour effacée")
         }
@@ -203,6 +259,7 @@ class WorkoutViewModel(
 
     fun restoreHistoryEntry(workoutIdx: Int, origIdx: Int, variantIdx: Int, historyIdx: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             val (date, converted) = repository.restoreHistoryEntry(workoutIdx, origIdx, variantIdx, historyIdx)
             if (date != null) {
                 _messages.tryEmit(
@@ -215,6 +272,7 @@ class WorkoutViewModel(
 
     fun deleteHistoryEntry(workoutIdx: Int, origIdx: Int, variantIdx: Int, historyIdx: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             repository.deleteHistoryEntry(workoutIdx, origIdx, variantIdx, historyIdx)
             _messages.tryEmit("Entrée supprimée de l'historique")
         }
@@ -222,6 +280,7 @@ class WorkoutViewModel(
 
     fun resetSessionTimer(workoutIdx: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             repository.resetSessionTimer(workoutIdx)
             _messages.tryEmit("Durée de séance réinitialisée")
         }
@@ -232,14 +291,51 @@ class WorkoutViewModel(
 
     fun archiveSession(workoutIdx: Int) {
         viewModelScope.launch {
+            flushPendingEdits()
             val res = repository.archiveWorkoutSession(workoutIdx)
             val shortName = PpluProgram.workouts.getOrNull(workoutIdx)?.shortTab ?: ""
             if (res.archivedExercisesCount == 0) {
                 _messages.tryEmit("Saisissez au moins une série avant d'archiver")
             } else {
-                _messages.tryEmit("Séance $shortName archivée (${res.archivedExercisesCount} exo(s))")
+                val prSuffix = res.createdLog?.prCount?.takeIf { it > 0 }?.let { " • $it PR" }.orEmpty()
+                _messages.tryEmit("Séance $shortName archivée (${res.archivedExercisesCount} exo(s)$prSuffix)")
+                autoBackupManager?.backupNow(onlyIfEnabled = true)
             }
         }
+    }
+
+    private fun scheduleDebouncedEdit(key: String, writeAction: suspend () -> Unit) {
+        pendingEdits[key]?.first?.cancel()
+        val job = viewModelScope.launch {
+            delay(EDIT_DEBOUNCE_MS)
+            pendingEdits.remove(key)
+            writeAction()
+        }
+        pendingEdits[key] = job to writeAction
+    }
+
+    private suspend fun flushPendingEdits() {
+        if (pendingEdits.isEmpty()) return
+        val actions = pendingEdits.values.map { (job, action) ->
+            job.cancel()
+            action
+        }
+        pendingEdits.clear()
+        actions.forEach { it() }
+    }
+
+    override fun onCleared() {
+        if (pendingEdits.isNotEmpty()) {
+            val actions = pendingEdits.values.map { (job, action) ->
+                job.cancel()
+                action
+            }
+            pendingEdits.clear()
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                actions.forEach { runCatching { it() } }
+            }
+        }
+        super.onCleared()
     }
 
     fun startRestTimer(seconds: Int) {
@@ -264,11 +360,16 @@ class WorkoutViewModel(
     class Factory(
         private val repository: WorkoutRepository,
         private val preferencesStore: UserPreferencesStore,
-        private val timerController: RestTimerController
+        private val timerController: RestTimerController,
+        private val autoBackupManager: AutoBackupManager? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return WorkoutViewModel(repository, preferencesStore, timerController) as T
+            return WorkoutViewModel(repository, preferencesStore, timerController, autoBackupManager) as T
         }
+    }
+
+    private companion object {
+        const val EDIT_DEBOUNCE_MS = 250L
     }
 }

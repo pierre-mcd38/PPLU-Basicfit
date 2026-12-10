@@ -35,9 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,14 +65,17 @@ internal fun SetInputRow(
 ) {
     var localKg by remember(identityKey) { mutableStateOf(kgValue) }
     var localReps by remember(identityKey) { mutableStateOf(repsValue) }
+    var kgFocused by remember(identityKey) { mutableStateOf(false) }
+    var repsFocused by remember(identityKey) { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
 
-    LaunchedEffect(kgValue) {
-        if (kgValue != localKg) {
+    LaunchedEffect(kgValue, kgFocused) {
+        if (!kgFocused && kgValue != localKg) {
             localKg = kgValue
         }
     }
-    LaunchedEffect(repsValue) {
-        if (repsValue != localReps) {
+    LaunchedEffect(repsValue, repsFocused) {
+        if (!repsFocused && repsValue != localReps) {
             localReps = repsValue
         }
     }
@@ -131,6 +136,7 @@ internal fun SetInputRow(
                 localKg = next
                 onKgChange(next)
             },
+            onFocusChanged = { kgFocused = it },
             modifier = Modifier.weight(1f)
         )
 
@@ -148,6 +154,7 @@ internal fun SetInputRow(
                 localReps = next
                 onRepsChange(next)
             },
+            onFocusChanged = { repsFocused = it },
             modifier = Modifier.weight(0.85f)
         )
 
@@ -161,7 +168,10 @@ internal fun SetInputRow(
                     color = if (isDone) ObsidianColors.Success else ObsidianColors.OutlineSubtle,
                     shape = CircleShape
                 )
-                .clickable(onClick = onToggleDone),
+                .clickable {
+                    focusManager.clearFocus()
+                    onToggleDone()
+                },
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -180,6 +190,7 @@ private fun CompactDecimalInput(
     placeholder: String,
     unitSuffix: String,
     onValueChange: (String) -> Unit,
+    onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BasicTextField(
@@ -203,6 +214,7 @@ private fun CompactDecimalInput(
         ),
         modifier = modifier
             .height(44.dp)
+            .onFocusChanged { onFocusChanged(it.isFocused) }
             .clip(RoundedCornerShape(10.dp))
             .background(ObsidianColors.Background.copy(alpha = 0.7f))
             .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(10.dp))
@@ -244,8 +256,9 @@ internal fun NoteInputBar(
     onNoteChange: (String) -> Unit
 ) {
     var localNote by remember(identityKey) { mutableStateOf(noteValue) }
-    LaunchedEffect(noteValue) {
-        if (noteValue != localNote) {
+    var isFocused by remember(identityKey) { mutableStateOf(false) }
+    LaunchedEffect(noteValue, isFocused) {
+        if (!isFocused && noteValue != localNote) {
             localNote = noteValue
         }
     }
@@ -264,6 +277,7 @@ internal fun NoteInputBar(
         cursorBrush = SolidColor(ObsidianColors.Primary),
         modifier = Modifier
             .fillMaxWidth()
+            .onFocusChanged { isFocused = it.isFocused }
             .clip(RoundedCornerShape(12.dp))
             .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.55f))
             .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(12.dp))

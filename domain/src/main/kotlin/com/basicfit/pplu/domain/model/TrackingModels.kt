@@ -105,6 +105,24 @@ data class RecordKey(
 }
 
 /**
+ * Journal horodaté d'une séance archivée pour le suivi d'activité, durée, tonnage et volume réel.
+ */
+@Serializable
+data class WorkoutSessionLog(
+    val id: String = "",
+    val workoutIdx: Int = 0,
+    val completedAtMs: Long = 0L,
+    val dateLabel: String = "",
+    val durationMin: Int? = null,
+    val completedSets: Int = 0,
+    val totalSets: Int = 0,
+    val exercisesCount: Int = 0,
+    val totalVolumeKg: Double = 0.0,
+    val prCount: Int = 0,
+    val setsByVolumeGroup: Map<Int, Int> = emptyMap()
+)
+
+/**
  * Modèle racine strictement compatible avec le format JSON v7 (et migrations v5/v6) de PPLU Basic-Fit.
  */
 @Serializable
@@ -114,7 +132,8 @@ data class BackupSnapshot(
     val selectedVariants: Map<String, Int> = emptyMap(),
     val sessionStartTimes: Map<String, Long> = emptyMap(),
     val exerciseOrder: Map<String, List<Int>> = emptyMap(),
-    val records: Map<String, ExerciseRecord> = emptyMap()
+    val records: Map<String, ExerciseRecord> = emptyMap(),
+    val sessionLogs: List<WorkoutSessionLog> = emptyList()
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION = 7
@@ -140,7 +159,8 @@ data class ImportPreview(
     val activeRecordsCount: Int,
     val totalHistoryEntries: Int,
     val activeSessionsCount: Int,
-    val selectedVariantsCount: Int
+    val selectedVariantsCount: Int,
+    val sessionLogsCount: Int = 0
 )
 
 /**

@@ -74,3 +74,39 @@ data class PrSummary(
     val bestEstimated1Rm: Double,
     val currentBeatsPr: Boolean
 )
+
+/**
+ * État d'une journée dans le calendrier d'activité sur 28 jours.
+ */
+data class CalendarDayStatus(
+    val epochDay: Long,
+    val dayOfMonth: Int,
+    val dayOfWeekIso: Int,
+    val isToday: Boolean,
+    val isFuture: Boolean,
+    val workoutIndices: List<Int>
+)
+
+/**
+ * Volume hebdomadaire réel (7 derniers jours) comparé à la cible scientifique.
+ */
+data class WeeklyMuscleVolume(
+    val groupIndex: Int,
+    val muscle: String,
+    val actualSets: Int,
+    val targetSets: Int,
+    val targetLabel: String
+)
+
+/**
+ * Agrégats du tableau de bord Activité & Régularité.
+ */
+data class AnalyticsDashboard(
+    val sessionsThisWeek: Int,
+    val streakWeeks: Int,
+    val averageDurationMin: Int?,
+    val volume7DaysKg: Double,
+    val calendarDays: List<CalendarDayStatus>,
+    val weeklyVolume: List<WeeklyMuscleVolume>,
+    val recentLogs: List<WorkoutSessionLog>
+)

@@ -98,3 +98,35 @@ data class HistoryEntryEntity(
     @ColumnInfo(name = "pulley_ratio")
     val pulleyRatio: Int?
 )
+
+@Entity(
+    tableName = "workout_session_log",
+    indices = [
+        androidx.room.Index(value = ["completed_at_ms"])
+    ]
+)
+data class WorkoutSessionLogEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "id")
+    val id: String,
+    @ColumnInfo(name = "workout_idx")
+    val workoutIdx: Int,
+    @ColumnInfo(name = "completed_at_ms")
+    val completedAtMs: Long,
+    @ColumnInfo(name = "date_label")
+    val dateLabel: String,
+    @ColumnInfo(name = "duration_min")
+    val durationMin: Int?,
+    @ColumnInfo(name = "completed_sets")
+    val completedSets: Int,
+    @ColumnInfo(name = "total_sets")
+    val totalSets: Int,
+    @ColumnInfo(name = "exercises_count")
+    val exercisesCount: Int,
+    @ColumnInfo(name = "total_volume_kg")
+    val totalVolumeKg: Double,
+    @ColumnInfo(name = "pr_count")
+    val prCount: Int,
+    @ColumnInfo(name = "sets_by_volume_group_json")
+    val setsByVolumeGroupJson: String
+)

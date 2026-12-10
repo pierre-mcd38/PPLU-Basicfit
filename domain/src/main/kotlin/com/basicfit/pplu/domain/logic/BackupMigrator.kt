@@ -8,6 +8,7 @@ import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.ImportPreview
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -320,13 +321,32 @@ object BackupMigrator {
             normalizedRecords[recKey] = SetValidationEngine.normalizeRecord(rec, numSets)
         }
 
+        val normalizedLogs = normalizeSessionLogs(migrated.sessionLogs)
+
         return migrated.copy(
             version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             selectedVariants = normalizedVariants,
             sessionStartTimes = cleanedStartTimes,
             exerciseOrder = normalizedOrder,
-            records = normalizedRecords
+            records = normalizedRecords,
+            sessionLogs = normalizedLogs
         )
+    }
+
+    private fun normalizeSessionLogs(logs: List<WorkoutSessionLog>): List<WorkoutSessionLog> {
+        if (logs.isEmpty()) return emptyList()
+        val seenKeys = HashSet<String>()
+        return logs.asSequence()
+            .filter { it.workoutIdx in PpluProgram.workouts.indices && it.completedAtMs > 0L }
+            .map { log ->
+                val resolvedId = log.id.ifBlank { "${log.workoutIdx}_${log.completedAtMs}" }
+                log.copy(id = resolvedId)
+            }
+            .sortedByDescending { it.completedAtMs }
+            .filter { log ->
+                seenKeys.add("${log.workoutIdx}_${log.completedAtMs}") && seenKeys.add("id:${log.id}")
+            }
+            .toList()
     }
 
     fun parseAndPrepareImport(rawInput: String): Result<PreparedImport> {
@@ -367,7 +387,8 @@ object BackupMigrator {
                     activeRecordsCount = activeRecordsCount,
                     totalHistoryEntries = totalHistoryEntries,
                     activeSessionsCount = normalized.sessionStartTimes.size,
-                    selectedVariantsCount = normalized.selectedVariants.size
+                    selectedVariantsCount = normalized.selectedVariants.size,
+                    sessionLogsCount = normalized.sessionLogs.size
                 )
             )
         }
@@ -429,13 +450,16 @@ object BackupMigrator {
             }
         }
 
+        val mergedSessionLogs = normalizeSessionLogs(normIncoming.sessionLogs + normLocal.sessionLogs)
+
         return BackupSnapshot(
             version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             updatedAt = maxOf(normLocal.updatedAt, normIncoming.updatedAt),
             selectedVariants = mergedVariants,
             sessionStartTimes = mergedStartTimes,
             exerciseOrder = mergedOrder,
-            records = mergedRecords
+            records = mergedRecords,
+            sessionLogs = mergedSessionLogs
         )
     }
 

@@ -1,6 +1,7 @@
 package com.basicfit.pplu.domain
 
 import com.basicfit.pplu.domain.logic.BackupMigrator
+import com.basicfit.pplu.domain.logic.ProgressionEngine
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.CurrentSetEntry
@@ -69,7 +70,7 @@ class SetValidationEngineTest {
             snapshot = withData,
             workoutIdx = 1,
             todayDateLabel = "09/12/26",
-            nowMs = 5000L
+            nowMs = 180_000L + 1000L // 3 min elapsed
         )
         assertEquals(1, result.archivedExercisesCount)
         assertNull(result.updatedSnapshot.sessionStartTimes["1"])
@@ -79,6 +80,70 @@ class SetValidationEngineTest {
         assertEquals(1, rec.history.size)
         assertEquals("60", rec.lastSets[0].kg)
         assertTrue(rec.currentSets.all { it.kg.isEmpty() && it.reps.isEmpty() && !it.done })
+
+        val log = requireNotNull(result.createdLog)
+        assertEquals(1, log.workoutIdx)
+        assertEquals("09/12/26", log.dateLabel)
+        assertEquals(3, log.durationMin)
+        assertEquals(3, log.completedSets)
+        assertEquals(18, log.totalSets)
+        assertEquals(1, log.exercisesCount)
+        // Pulley 2:1 -> effective kg = 30 -> 30*(10+9+8) = 810 kg
+        assertEquals(810.0, log.totalVolumeKg, 0.01)
+        assertEquals(3, log.setsByVolumeGroup[1])
+        assertEquals(1, result.updatedSnapshot.sessionLogs.size)
+    }
+
+    @Test
+    fun applyProgressionTargetHandlesUpWeightUpRepsAndPreservesDoneSets() {
+        val ex = PpluProgram.exerciseAt(0, 0)!! // 3 x 6-8
+        val v = ex.variants[0]
+
+        // Case 1: UpWeight -> fill non-done sets with nextKg and repMin, preserve S1 done
+        val recUpWeight = ExerciseRecord(
+            currentSets = listOf(
+                CurrentSetEntry("72.5", "6", done = true),
+                CurrentSetEntry("", "", done = false),
+                CurrentSetEntry("", "", done = false)
+            ),
+            lastSets = listOf(
+                ArchivedSetEntry("70", "8"),
+                ArchivedSetEntry("70", "8"),
+                ArchivedSetEntry("70", "8")
+            )
+        )
+        val adviceWeight = requireNotNull(ProgressionEngine.getAdvice(ex, v, recUpWeight))
+        val (updatedW, convertedW) = SetValidationEngine.applyProgressionTarget(ex, v, recUpWeight, adviceWeight)
+        assertFalse(convertedW)
+        assertEquals("72.5", updatedW.currentSets[0].kg)
+        assertTrue(updatedW.currentSets[0].done)
+        assertEquals("72.5", updatedW.currentSets[1].kg)
+        assertEquals("6", updatedW.currentSets[1].reps)
+        assertFalse(updatedW.currentSets[1].done)
+        assertEquals("72.5", updatedW.currentSets[2].kg)
+        assertEquals("6", updatedW.currentSets[2].reps)
+
+        // Case 2: UpReps with pulley conversion (1:1 -> 2:1)
+        val pulleyEx = PpluProgram.exerciseAt(1, 0)!! // 3 x 8-10
+        val pulleyV = pulleyEx.variants[0]
+        val recUpReps = ExerciseRecord(
+            pulleyRatio = 2,
+            lastPulleyRatio = 1,
+            lastSets = listOf(
+                ArchivedSetEntry("25", "10"),
+                ArchivedSetEntry("25", "9"),
+                ArchivedSetEntry("25", "8")
+            )
+        )
+        val adviceReps = requireNotNull(ProgressionEngine.getAdvice(pulleyEx, pulleyV, recUpReps))
+        val (updatedR, convertedR) = SetValidationEngine.applyProgressionTarget(pulleyEx, pulleyV, recUpReps, adviceReps)
+        assertTrue(convertedR)
+        assertEquals("50", updatedR.currentSets[0].kg)
+        assertEquals("10", updatedR.currentSets[0].reps) // capped at repMax=10
+        assertEquals("50", updatedR.currentSets[1].kg)
+        assertEquals("10", updatedR.currentSets[1].reps) // 9 + 1
+        assertEquals("50", updatedR.currentSets[2].kg)
+        assertEquals("9", updatedR.currentSets[2].reps)  // 8 + 1
     }
 
     @Test

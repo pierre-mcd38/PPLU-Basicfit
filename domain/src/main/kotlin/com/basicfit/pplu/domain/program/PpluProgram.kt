@@ -882,4 +882,36 @@ object PpluProgram {
 
     fun variantAt(workoutIdx: Int, origIdx: Int, variantIdx: Int): ExerciseVariant? =
         exerciseAt(workoutIdx, origIdx)?.variants?.getOrNull(variantIdx)
+
+    /**
+     * Associe chaque exercice du programme PPLU à son index dans [volumeData] (0..6).
+     */
+    fun volumeGroupIndexFor(workoutIdx: Int, origIdx: Int): Int? = when (workoutIdx) {
+        0 -> when (origIdx) {
+            0, 2 -> 0 // Pectoraux
+            1, 3 -> 2 // Épaules
+            4, 5 -> 4 // Triceps
+            else -> null
+        }
+        1 -> when (origIdx) {
+            0, 1, 2 -> 1 // Dos
+            3 -> 2       // Épaules (Deltoïdes postérieurs)
+            4, 5 -> 3    // Biceps & Avant-bras
+            else -> null
+        }
+        2 -> when (origIdx) {
+            0, 3, 4 -> 5       // Quadriceps & Adducteurs
+            1, 2, 5, 6 -> 6    // Ischios, Mollets & Abdos
+            else -> null
+        }
+        3 -> when (origIdx) {
+            0, 2 -> 0    // Pectoraux
+            1, 3 -> 1    // Dos
+            4 -> 2       // Épaules
+            5 -> 3       // Biceps
+            6 -> 4       // Triceps
+            else -> null
+        }
+        else -> null
+    }
 }

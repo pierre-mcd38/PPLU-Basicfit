@@ -321,4 +321,72 @@ class BackupMigratorTest {
         // UPPER valid within each of the 3 blocks -> preserved
         assertEquals(listOf(1, 0, 3, 2, 6, 4, 5), snap.exerciseOrder["3"])
     }
+
+    @Test
+    fun normalizesAndDeduplicatesSessionLogsOnImportAndSafeMerge() {
+        val localJson = """
+            {
+              "version": 7,
+              "updatedAt": 100,
+              "records": {},
+              "sessionLogs": [
+                {
+                  "id": "0_1765200000000",
+                  "workoutIdx": 0,
+                  "completedAtMs": 1765200000000,
+                  "dateLabel": "08/12/26",
+                  "durationMin": 45,
+                  "completedSets": 18,
+                  "totalSets": 18,
+                  "exercisesCount": 6,
+                  "totalVolumeKg": 5200.0,
+                  "prCount": 1,
+                  "setsByVolumeGroup": {"0": 6, "2": 6, "4": 6}
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val incomingJson = """
+            {
+              "version": 7,
+              "updatedAt": 200,
+              "records": {},
+              "sessionLogs": [
+                {
+                  "id": "0_1765200000000",
+                  "workoutIdx": 0,
+                  "completedAtMs": 1765200000000,
+                  "dateLabel": "08/12/26",
+                  "completedSets": 18,
+                  "totalSets": 18,
+                  "exercisesCount": 6
+                },
+                {
+                  "id": "1_1765286400000",
+                  "workoutIdx": 1,
+                  "completedAtMs": 1765286400000,
+                  "dateLabel": "09/12/26",
+                  "durationMin": 52,
+                  "completedSets": 18,
+                  "totalSets": 18,
+                  "exercisesCount": 6,
+                  "totalVolumeKg": 6100.0,
+                  "prCount": 2,
+                  "setsByVolumeGroup": {"1": 9, "2": 3, "3": 6}
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val local = BackupMigrator.parseAndPrepareImport(localJson).getOrThrow()
+        val incoming = BackupMigrator.parseAndPrepareImport(incomingJson).getOrThrow()
+        assertEquals(1, local.preview.sessionLogsCount)
+        assertEquals(2, incoming.preview.sessionLogsCount)
+
+        val merged = BackupMigrator.mergeSnapshots(local.snapshot, incoming.snapshot)
+        assertEquals(2, merged.sessionLogs.size)
+        assertEquals(1, merged.sessionLogs[0].workoutIdx)
+        assertEquals(0, merged.sessionLogs[1].workoutIdx)
+    }
 }

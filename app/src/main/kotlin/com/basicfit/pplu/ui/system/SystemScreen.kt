@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +23,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Settings
@@ -35,6 +40,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -61,22 +67,28 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.basicfit.pplu.BuildConfig
+import com.basicfit.pplu.domain.model.CalendarDayStatus
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.platform.share.AndroidFileTransfer
+import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.platform.timer.NotificationPermissions
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -91,6 +103,8 @@ fun SystemScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     var showPasteDialog by remember { mutableStateOf(false) }
     var pasteText by remember { mutableStateOf("") }
+    var showAllSessionLogs by remember { mutableStateOf(false) }
+    var pendingDeleteLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
 
     DisposableEffect(lifecycleOwner, context) {
         viewModel.refreshNotificationStatus(context)
@@ -118,6 +132,14 @@ fun SystemScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.prepareImportFromUri(context, uri)
+        }
+    }
+
+    val openBackupTreeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.onAutoBackupFolderSelected(context, uri)
         }
     }
 
@@ -211,6 +233,234 @@ fun SystemScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // Bloc Auto-sauvegarde silencieuse SAF
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.65f))
+                        .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(14.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = "Auto-sauvegarde après chaque séance",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = ObsidianColors.TextPrimary
+                            )
+                            Text(
+                                text = "Met à jour ${AutoBackupManager.AUTO_BACKUP_FILENAME} automatiquement après archivage.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ObsidianColors.TextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = state.autoBackup.enabled,
+                            enabled = !state.autoBackup.treeUri.isNullOrBlank(),
+                            onCheckedChange = { viewModel.setAutoBackupEnabled(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = ObsidianColors.Success
+                            )
+                        )
+                    }
+
+                    val folderLabel = state.autoBackup.folderLabel
+                    if (!folderLabel.isNullOrBlank()) {
+                        val lastAutoLabel = remember(state.autoBackup.lastSuccessAtMs) {
+                            if (state.autoBackup.lastSuccessAtMs > 0L) {
+                                SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE)
+                                    .format(Date(state.autoBackup.lastSuccessAtMs))
+                            } else {
+                                "En attente d'archivage"
+                            }
+                        }
+                        Text(
+                            text = "Dossier : $folderLabel • Dernière auto : $lastAutoLabel",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianColors.InfoLight,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Text(
+                            text = "Aucun dossier sélectionné (ex. Documents/PPLU ou dossier synchronisé).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianColors.TextMuted
+                        )
+                    }
+
+                    state.autoBackup.lastError?.takeIf { it.isNotBlank() }?.let { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianColors.Danger
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SystemActionButton(
+                            icon = Icons.Rounded.FolderOpen,
+                            label = if (folderLabel.isNullOrBlank()) "Choisir dossier" else "Changer dossier",
+                            containerColor = ObsidianColors.InfoContainer,
+                            contentColor = ObsidianColors.InfoLight,
+                            onClick = { openBackupTreeLauncher.launch(null) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (!state.autoBackup.treeUri.isNullOrBlank()) {
+                            SystemActionButton(
+                                icon = Icons.Rounded.Backup,
+                                label = if (state.isAutoBackupRunning) "En cours..." else "Tester",
+                                containerColor = ObsidianColors.SuccessContainer,
+                                contentColor = ObsidianColors.SuccessLight,
+                                onClick = {
+                                    if (!state.isAutoBackupRunning) {
+                                        viewModel.triggerAutoBackupNow()
+                                    }
+                                },
+                                modifier = Modifier.weight(0.8f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Carte Activité & Régularité (Journal + Calendrier 28 jours)
+        item(key = "sys-activity") {
+            val analytics = state.analytics
+            SystemSectionCard(
+                title = "Activité & Régularité",
+                badge = "${analytics.recentLogs.size} archivée(s)",
+                badgeColor = ObsidianColors.PrimaryLight,
+                badgeBg = ObsidianColors.PrimaryContainer
+            ) {
+                // Grille 2x2 KPIs
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AnalyticsKpiTile(
+                            label = "Séances (sem.)",
+                            value = "${analytics.sessionsThisWeek}",
+                            accent = ObsidianColors.PrimaryLight,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AnalyticsKpiTile(
+                            label = "Streak",
+                            value = "${analytics.streakWeeks} sem.",
+                            accent = if (analytics.streakWeeks > 0) ObsidianColors.SuccessLight else ObsidianColors.TextSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AnalyticsKpiTile(
+                            label = "Durée moy.",
+                            value = analytics.averageDurationMin?.let { "$it min" } ?: "—",
+                            accent = ObsidianColors.InfoLight,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AnalyticsKpiTile(
+                            label = "Tonnage (7j)",
+                            value = formatTonnageLabel(analytics.volume7DaysKg),
+                            accent = ObsidianColors.WarningLight,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Calendrier des 28 derniers jours (4 semaines L -> D)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.55f))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "28 derniers jours",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ObsidianColors.TextSecondary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf("L", "M", "M", "J", "V", "S", "D").forEach { dayLbl ->
+                            Text(
+                                text = dayLbl,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ObsidianColors.TextMuted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    analytics.calendarDays.chunked(7).forEach { weekDays ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            weekDays.forEach { day ->
+                                ActivityCalendarCell(
+                                    day = day,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Liste chronologique des dernières séances archivées
+                if (analytics.recentLogs.isEmpty()) {
+                    Text(
+                        text = "Aucune séance archivée dans le journal pour l'instant. Valide & archive ta prochaine séance pour suivre ta régularité et ton volume réel.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ObsidianColors.TextMuted
+                    )
+                } else {
+                    val displayedLogs = if (showAllSessionLogs) {
+                        analytics.recentLogs
+                    } else {
+                        analytics.recentLogs.take(8)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        displayedLogs.forEach { log ->
+                            SessionLogRow(
+                                log = log,
+                                onDeleteClick = { pendingDeleteLog = log }
+                            )
+                        }
+                        if (analytics.recentLogs.size > 8) {
+                            TextButton(
+                                onClick = { showAllSessionLogs = !showAllSessionLogs },
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) {
+                                Text(
+                                    text = if (showAllSessionLogs) "Réduire le journal" else "Voir tout (${analytics.recentLogs.size})",
+                                    color = ObsidianColors.PrimaryLight,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -299,16 +549,27 @@ fun SystemScreen(
             }
         }
 
-        // 3. Volume Hebdomadaire Scientifique
+        // 4. Volume Hebdomadaire Scientifique (Réel 7j vs Cible)
         item(key = "sys-volume") {
             SystemSectionCard(
                 title = "Volume Hebdomadaire Scientifique",
-                badge = "Zéro Junk Volume",
+                badge = "7 derniers jours",
                 badgeColor = ObsidianColors.InfoLight,
                 badgeBg = ObsidianColors.InfoContainer
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PpluProgram.volumeData.forEach { vol ->
+                    state.analytics.weeklyVolume.forEach { vol ->
+                        val ratio = (vol.actualSets.toFloat() / vol.targetSets.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                        val barColor = when {
+                            vol.actualSets >= vol.targetSets -> ObsidianColors.Success
+                            vol.actualSets > 0 -> ObsidianColors.Primary
+                            else -> ObsidianColors.TextMuted.copy(alpha = 0.45f)
+                        }
+                        val countColor = when {
+                            vol.actualSets >= vol.targetSets -> ObsidianColors.SuccessLight
+                            vol.actualSets > 0 -> ObsidianColors.PrimaryLight
+                            else -> ObsidianColors.TextSecondary
+                        }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -322,26 +583,26 @@ fun SystemScreen(
                                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                                 )
                                 Text(
-                                    text = "${vol.sets} séries",
+                                    text = "${vol.actualSets} / ${vol.targetSets} séries",
                                     style = TabularNumericStyle.copy(
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = ObsidianColors.PrimaryLight
+                                        color = countColor
                                     )
                                 )
                             }
                             LinearProgressIndicator(
-                                progress = { (vol.sets / 16f).coerceIn(0f, 1f) },
+                                progress = { ratio },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(5.dp)
                                     .clip(RoundedCornerShape(999.dp)),
-                                color = ObsidianColors.Primary,
+                                color = barColor,
                                 trackColor = ObsidianColors.SurfaceHighest,
                                 strokeCap = StrokeCap.Round
                             )
                             Text(
-                                text = vol.target,
+                                text = vol.targetLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = ObsidianColors.TextMuted
                             )
@@ -459,6 +720,34 @@ fun SystemScreen(
             onDismiss = { viewModel.dismissPendingImport() }
         )
     }
+
+    // Confirmation suppression entrée du journal de séances
+    pendingDeleteLog?.let { targetLog ->
+        val workoutLabel = PpluProgram.workouts.getOrNull(targetLog.workoutIdx)?.shortTab ?: "Séance"
+        AlertDialog(
+            onDismissRequest = { pendingDeleteLog = null },
+            containerColor = ObsidianColors.Surface,
+            title = { Text("Supprimer du journal ?") },
+            text = {
+                Text("Retirer la séance $workoutLabel du ${targetLog.dateLabel} du journal d'activité ? L'historique par exercice reste conservé.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteSessionLog(targetLog.id)
+                        pendingDeleteLog = null
+                    }
+                ) {
+                    Text("Supprimer", color = ObsidianColors.Danger, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteLog = null }) {
+                    Text("Annuler", color = ObsidianColors.TextSecondary)
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -509,6 +798,9 @@ private fun ImportConfirmationDialog(
                         Text("Date : $dateStr", style = MaterialTheme.typography.bodySmall, color = ObsidianColors.TextPrimary)
                         Text("Variantes actives : ${preview.activeRecordsCount} (${preview.recordCount} fiches)", style = MaterialTheme.typography.bodySmall, color = ObsidianColors.TextSecondary)
                         Text("Séances archivées (historique) : ${preview.totalHistoryEntries}", style = MaterialTheme.typography.bodySmall, color = ObsidianColors.TextSecondary)
+                        if (preview.sessionLogsCount > 0) {
+                            Text("Séances dans le journal : ${preview.sessionLogsCount}", style = MaterialTheme.typography.bodySmall, color = ObsidianColors.TextSecondary)
+                        }
                         Text("Séances en cours : ${preview.activeSessionsCount}", style = MaterialTheme.typography.bodySmall, color = ObsidianColors.TextSecondary)
                     }
                 }
@@ -677,5 +969,195 @@ private fun StatusBadge(text: String, ok: Boolean) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
+    }
+}
+
+@Composable
+private fun AnalyticsKpiTile(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.7f))
+            .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = ObsidianColors.TextSecondary
+        )
+        Text(
+            text = value,
+            style = TabularNumericStyle.copy(
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun ActivityCalendarCell(
+    day: CalendarDayStatus,
+    modifier: Modifier = Modifier
+) {
+    val trained = day.workoutIndices.isNotEmpty()
+    val bgColor = when {
+        trained -> ObsidianColors.SuccessContainer
+        day.isFuture -> ObsidianColors.SurfaceVariant.copy(alpha = 0.25f)
+        else -> ObsidianColors.Background.copy(alpha = 0.6f)
+    }
+    val borderColor = when {
+        day.isToday -> ObsidianColors.PrimaryLight
+        trained -> ObsidianColors.Success.copy(alpha = 0.55f)
+        else -> ObsidianColors.OutlineSubtle.copy(alpha = if (day.isFuture) 0.3f else 0.7f)
+    }
+    val textColor = when {
+        trained -> ObsidianColors.SuccessLight
+        day.isToday -> ObsidianColors.PrimaryLight
+        day.isFuture -> ObsidianColors.TextMuted.copy(alpha = 0.4f)
+        else -> ObsidianColors.TextMuted
+    }
+
+    Box(
+        modifier = modifier
+            .height(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(bgColor)
+            .border(if (day.isToday) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "${day.dayOfMonth}",
+            style = TabularNumericStyle.copy(
+                fontSize = 11.sp,
+                fontWeight = if (trained || day.isToday) FontWeight.ExtraBold else FontWeight.Medium,
+                color = textColor
+            )
+        )
+    }
+}
+
+@Composable
+private fun SessionLogRow(
+    log: WorkoutSessionLog,
+    onDeleteClick: () -> Unit
+) {
+    val workoutLabel = PpluProgram.workouts.getOrNull(log.workoutIdx)?.shortTab ?: "SÉANCE"
+    val durationTxt = log.durationMin?.let { "$it min" }
+    val volumeTxt = if (log.totalVolumeKg > 0.0) formatTonnageLabel(log.totalVolumeKg) else null
+    val metaParts = buildList {
+        add("${log.completedSets}/${log.totalSets} séries")
+        if (durationTxt != null) add(durationTxt)
+        if (volumeTxt != null) add(volumeTxt)
+    }.joinToString(" • ")
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = ObsidianColors.PrimaryContainer
+                    ) {
+                        Text(
+                            text = workoutLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianColors.PrimaryLight,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    Text(
+                        text = log.dateLabel,
+                        style = TabularNumericStyle.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ObsidianColors.TextPrimary
+                        )
+                    )
+                    if (log.prCount > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = ObsidianColors.SuccessContainer,
+                            border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.EmojiEvents,
+                                    contentDescription = null,
+                                    tint = ObsidianColors.SuccessLight,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = "+${log.prCount} PR",
+                                    style = TabularNumericStyle.copy(
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = ObsidianColors.SuccessLight
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                Text(
+                    text = metaParts,
+                    style = TabularNumericStyle.copy(
+                        fontSize = 11.5.sp,
+                        color = ObsidianColors.TextSecondary
+                    )
+                )
+            }
+
+            IconButton(
+                onClick = onDeleteClick,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = "Supprimer cette séance du journal",
+                    tint = ObsidianColors.Danger,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+private fun formatTonnageLabel(volumeKg: Double): String {
+    if (volumeKg <= 0.0) return "0 kg"
+    return if (volumeKg >= 1000.0) {
+        String.format(Locale.FRANCE, "%.1f t", volumeKg / 1000.0)
+    } else {
+        "${volumeKg.roundToInt()} kg"
     }
 }

@@ -71,4 +71,17 @@ class PpluProgramTest {
         assertTrue(PpluProgram.isValidWorkoutOrder(3, listOf(1, 0, 3, 2, 6, 4, 5)))
         assertFalse(PpluProgram.isValidWorkoutOrder(3, listOf(0, 2, 1, 3, 4, 5, 6)))
     }
+
+    @Test
+    fun everyExerciseMapsToValidVolumeGroup() {
+        PpluProgram.workouts.forEachIndexed { wIdx, w ->
+            w.exercises.forEachIndexed { origIdx, _ ->
+                val groupIdx = PpluProgram.volumeGroupIndexFor(wIdx, origIdx)
+                assertTrue(
+                    "Exercise ($wIdx, $origIdx) should map to valid volumeData index",
+                    groupIdx != null && groupIdx in PpluProgram.volumeData.indices
+                )
+            }
+        }
+    }
 }

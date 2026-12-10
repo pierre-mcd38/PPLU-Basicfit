@@ -115,13 +115,15 @@ private fun PpluRootScreen(
         factory = WorkoutViewModel.Factory(
             repository = container.repository,
             preferencesStore = container.preferencesStore,
-            timerController = container.restTimerController
+            timerController = container.restTimerController,
+            autoBackupManager = container.autoBackupManager
         )
     )
     val systemVm: SystemViewModel = viewModel(
         factory = SystemViewModel.Factory(
             repository = container.repository,
-            preferencesStore = container.preferencesStore
+            preferencesStore = container.preferencesStore,
+            autoBackupManager = container.autoBackupManager
         )
     )
 
@@ -129,9 +131,21 @@ private fun PpluRootScreen(
     val systemState by systemVm.uiState.collectAsStateWithLifecycle()
 
     var activeMainTab by rememberSaveable { mutableIntStateOf(0) }
+    var initializedTab by rememberSaveable { mutableStateOf(false) }
     var showStorySheet by remember { mutableStateOf(false) }
     var lastFinishedTimerId by remember { mutableStateOf(0L) }
     var askedNotifOnce by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (!initializedTab) {
+            val initialTab = workoutVm.resolveInitialTab()
+            activeMainTab = initialTab
+            if (initialTab < 4) {
+                workoutVm.selectWorkout(initialTab)
+            }
+            initializedTab = true
+        }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -283,6 +297,7 @@ private fun PpluRootScreen(
                                 onClick = {
                                     activeMainTab = idx
                                     workoutVm.selectWorkout(idx)
+                                    workoutVm.persistSelectedTab(idx)
                                 },
                                 icon = {
                                     Icon(
@@ -310,7 +325,10 @@ private fun PpluRootScreen(
                         }
                         NavigationBarItem(
                             selected = activeMainTab == 4,
-                            onClick = { activeMainTab = 4 },
+                            onClick = {
+                                activeMainTab = 4
+                                workoutVm.persistSelectedTab(4)
+                            },
                             icon = {
                                 Icon(
                                     imageVector = Icons.Rounded.Settings,

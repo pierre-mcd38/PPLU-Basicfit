@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,6 +85,7 @@ fun ExerciseCard(
     onOpenWarmup: () -> Unit,
     onSetPulleyRatio: (Int) -> Unit,
     onPrefillSets: () -> Unit,
+    onApplyProgressionTarget: () -> Unit,
     onOpenHistory: () -> Unit,
     onRequestClearSets: () -> Unit,
     onUpdateSetMetric: (setIdx: Int, kg: String?, reps: String?) -> Unit,
@@ -92,6 +94,7 @@ fun ExerciseCard(
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
     val variant = exercise.variants.getOrNull(selectedVariantIdx) ?: exercise.variants.first()
     val normRecord = remember(record, exercise.numSets) {
         SetValidationEngine.normalizeRecord(record, exercise.numSets)
@@ -280,6 +283,7 @@ fun ExerciseCard(
                             .clip(RoundedCornerShape(9.dp))
                             .background(bg)
                             .clickable {
+                                focusManager.clearFocus()
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onSelectVariant(vIdx)
                             }
@@ -388,6 +392,7 @@ fun ExerciseCard(
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(if (active) ObsidianColors.Info else Color.Transparent)
                                     .clickable {
+                                        focusManager.clearFocus()
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                         onSetPulleyRatio(ratio)
                                     }
@@ -515,6 +520,7 @@ fun ExerciseCard(
                                 tint = ObsidianColors.WarningLight,
                                 containerColor = ObsidianColors.WarningContainer,
                                 onClick = {
+                                    focusManager.clearFocus()
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onPrefillSets()
                                 }
@@ -527,6 +533,7 @@ fun ExerciseCard(
                                 tint = ObsidianColors.InfoLight,
                                 containerColor = ObsidianColors.InfoContainer,
                                 onClick = {
+                                    focusManager.clearFocus()
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onOpenHistory()
                                 }
@@ -539,6 +546,7 @@ fun ExerciseCard(
                                 tint = ObsidianColors.Danger,
                                 containerColor = ObsidianColors.DangerContainer,
                                 onClick = {
+                                    focusManager.clearFocus()
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onRequestClearSets()
                                 }
@@ -553,7 +561,12 @@ fun ExerciseCard(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = adviceBg,
-                            border = BorderStroke(1.dp, adviceColor.copy(alpha = 0.35f))
+                            border = BorderStroke(1.dp, adviceColor.copy(alpha = 0.35f)),
+                            modifier = Modifier.clickable {
+                                focusManager.clearFocus()
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onApplyProgressionTarget()
+                            }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -577,8 +590,22 @@ fun ExerciseCard(
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = adviceColor
-                                    )
+                                    ),
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = adviceColor.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, adviceColor.copy(alpha = 0.4f))
+                                ) {
+                                    Text(
+                                        text = "Appliquer",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = adviceColor,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
                             }
                         }
                     }
