@@ -491,8 +491,13 @@ object SetValidationEngine {
         val variant = ex.variants.getOrNull(vIdx)
         val isPulley = PulleyCalculator.isPulleyVariant(variant)
         val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(rec.pulleyRatio) else null
-        val beatPr = computePrAndHistoryPoints(variant, rec).first.currentBeatsPr
-        val prHighlight = if (beatPr) computeBestPrHighlight(ex, variant, activeCurrent, isPulley, curRatio) else null
+        val prSummary = computePrAndHistoryPoints(variant, rec).first
+        val beatPr = prSummary.currentBeatsPr
+        val prHighlight = if (beatPr) {
+            computeBestPrHighlight(ex, variant, activeCurrent, isPulley, curRatio, prSummary.isBodyweightMode)
+        } else {
+            null
+        }
         val (filledSets, volumeKg) = accumulateSetsVolumeAndCount(activeCurrent, isPulley, curRatio)
 
         val archivedSets = activeCurrent.map { ArchivedSetEntry(kg = it.kg.trim(), reps = it.reps.trim()) }
@@ -545,7 +550,8 @@ object SetValidationEngine {
         variant: ExerciseVariant?,
         activeCurrent: List<CurrentSetEntry>,
         isPulley: Boolean,
-        curRatio: Int?
+        curRatio: Int?,
+        isBodyweightPr: Boolean = false
     ): SessionPrHighlight? {
         val bestSet = activeCurrent
             .mapNotNull { s ->
@@ -555,11 +561,20 @@ object SetValidationEngine {
                 Triple(kg, reps, kg * (1.0 + reps / 30.0))
             }
             .maxWithOrNull(compareBy<Triple<Double, Int, Double>> { it.third }.thenBy { it.first })
-            ?: return null
 
-        val ratioSuffix = if (isPulley && curRatio == 2) " (2:1)" else ""
-        val bestSetLabel = "${PlateCalculator.formatPreciseWeight(bestSet.first)} kg × ${bestSet.second}$ratioSuffix"
-        return SessionPrHighlight(exerciseName = variant?.name ?: ex.muscle, bestSetLabel = bestSetLabel)
+        if (bestSet != null) {
+            val ratioSuffix = if (isPulley && curRatio == 2) " (2:1)" else ""
+            val bestSetLabel = "${PlateCalculator.formatPreciseWeight(bestSet.first)} kg × ${bestSet.second}$ratioSuffix"
+            return SessionPrHighlight(exerciseName = variant?.name ?: ex.muscle, bestSetLabel = bestSetLabel)
+        }
+
+        if (isBodyweightPr) {
+            val bestReps = activeCurrent.mapNotNull { it.reps.trim().toIntOrNull()?.takeIf { r -> r > 0 } }.maxOrNull()
+                ?: return null
+            return SessionPrHighlight(exerciseName = variant?.name ?: ex.muscle, bestSetLabel = "PDC × $bestReps reps")
+        }
+
+        return null
     }
 
     /**
@@ -595,7 +610,11 @@ object SetValidationEngine {
             histBestE1Rm = lastE1Rm
         }
 
-        val currentBeatsPr = histBestKg > 0.0 && record.currentSets.any { s ->
+        if (histBestKg == 0.0) {
+            return computeBodyweightPrAndPoints(record)
+        }
+
+        val currentBeatsPr = record.currentSets.any { s ->
             val metrics = normalizedSetMetrics(s.kg, s.reps, isPulley, curRatio, curRatio)
             metrics != null && (metrics.first > histBestKg || metrics.second > histBestE1Rm + 0.25)
         }
@@ -604,6 +623,32 @@ object SetValidationEngine {
             bestWeightKg = histBestKg,
             bestEstimated1Rm = histBestE1Rm,
             currentBeatsPr = currentBeatsPr
+        ) to pointsChrono
+    }
+
+    private fun computeBodyweightPrAndPoints(record: ExerciseRecord): Pair<PrSummary, List<HistoryPoint>> {
+        var histBestReps = 0
+        val pointsChrono = mutableListOf<HistoryPoint>()
+        record.history.asReversed().forEach { entry ->
+            val maxReps = entry.sets.mapNotNull { it.reps.trim().toIntOrNull()?.takeIf { r -> r > 0 } }.maxOrNull() ?: 0
+            if (maxReps > 0) {
+                histBestReps = max(histBestReps, maxReps)
+                pointsChrono.add(HistoryPoint(entry.date, 0.0, 0.0, maxReps = maxReps))
+            }
+        }
+        if (histBestReps == 0 && record.lastSets.isNotEmpty()) {
+            histBestReps = record.lastSets.mapNotNull { it.reps.trim().toIntOrNull()?.takeIf { r -> r > 0 } }.maxOrNull() ?: 0
+        }
+        if (histBestReps <= 0) {
+            return PrSummary(0.0, 0.0, currentBeatsPr = false) to emptyList()
+        }
+        val currentBeatsPr = record.currentSets.any { (it.reps.trim().toIntOrNull() ?: 0) > histBestReps }
+        return PrSummary(
+            bestWeightKg = 0.0,
+            bestEstimated1Rm = 0.0,
+            currentBeatsPr = currentBeatsPr,
+            bestReps = histBestReps,
+            isBodyweightMode = true
         ) to pointsChrono
     }
 

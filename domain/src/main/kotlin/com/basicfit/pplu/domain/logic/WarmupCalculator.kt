@@ -1,5 +1,7 @@
 package com.basicfit.pplu.domain.logic
 
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.ExerciseVariant
 import com.basicfit.pplu.domain.model.WarmupPlan
@@ -14,14 +16,15 @@ import kotlin.math.max
  */
 object WarmupCalculator {
 
-    fun roundGymWeight(value: Double): Double {
+    fun roundGymWeight(value: Double, isDoublePulley: Boolean = false): Double {
         if (value.isNaN() || value <= 0.0) return 0.0
         if (value < 20.0) return max(1.0, floor(value + 0.5))
-        return floor((value / 2.5) + 0.5) * 2.5
+        val step = if (isDoublePulley) 5.0 else 2.5
+        return floor((value / step) + 0.5) * step
     }
 
-    fun formatGymWeight(value: Double): String {
-        val rounded = roundGymWeight(value)
+    fun formatGymWeight(value: Double, isDoublePulley: Boolean = false): String {
+        val rounded = roundGymWeight(value, isDoublePulley)
         return if (rounded % 1.0 == 0.0) {
             rounded.toLong().toString()
         } else {
@@ -35,16 +38,21 @@ object WarmupCalculator {
             (workoutIdx == 3 && (exerciseOrigIdx == 0 || exerciseOrigIdx == 1))
     }
 
-    fun computeWarmupPlan(
-        workoutIdx: Int,
-        exerciseOrigIdx: Int,
-        positionIdx: Int,
+    private data class WarmupReference(
+        val refKg: Double,
+        val isDoublePulley: Boolean,
+        val isDeloadFromLast: Boolean
+    )
+
+    private fun resolveWarmupReference(
         variant: ExerciseVariant?,
-        record: ExerciseRecord
-    ): WarmupPlan {
+        record: ExerciseRecord,
+        deloadConfig: DeloadConfig
+    ): WarmupReference {
         val isPulley = PulleyCalculator.isPulleyVariant(variant)
         val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(record.pulleyRatio) else 1
         val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(record.lastPulleyRatio) else 1
+        val isDoublePulley = isPulley && curRatio == 2
 
         val curKgStr = record.currentSets.firstOrNull()?.kg?.replace(',', '.')?.trim().orEmpty()
         val rawLastKg = record.lastSets.firstOrNull()?.kg?.trim().orEmpty()
@@ -53,22 +61,44 @@ object WarmupCalculator {
         } else {
             rawLastKg
         }
-        val lastKgStr = convertedLastKg.replace(',', '.').trim()
-        val refKg = curKgStr.toDoubleOrNull() ?: lastKgStr.toDoubleOrNull() ?: 0.0
+        val curKg = curKgStr.toDoubleOrNull()?.takeIf { it > 0.0 }
+        val lastKg = convertedLastKg.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+        val isDeloadFromLast = curKg == null &&
+            lastKg != null &&
+            deloadConfig.enabled &&
+            deloadConfig.mode == DeloadMode.LOAD_MINUS_15
+        val refKg = when {
+            curKg != null -> curKg
+            isDeloadFromLast -> roundGymWeight(lastKg!! * 0.85, isDoublePulley)
+            lastKg != null -> lastKg
+            else -> 0.0
+        }
+        return WarmupReference(refKg, isDoublePulley, isDeloadFromLast)
+    }
+
+    fun computeWarmupPlan(
+        workoutIdx: Int,
+        exerciseOrigIdx: Int,
+        positionIdx: Int,
+        variant: ExerciseVariant?,
+        record: ExerciseRecord,
+        deloadConfig: DeloadConfig = DeloadConfig()
+    ): WarmupPlan {
+        val (refKg, isDoublePulley, isDeloadFromLast) = resolveWarmupReference(variant, record, deloadConfig)
         val refKgDisplay = if (refKg > 0.0) PulleyCalculator.formatWeight(refKg) else ""
 
-        val isCold = isColdMuscle(workoutIdx, exerciseOrigIdx, positionIdx)
-        if (isCold) {
-            val w50 = if (refKg > 0.0) "${formatGymWeight(refKg * 0.5)} kg" else "50 % charge"
-            val w80 = if (refKg > 0.0) "${formatGymWeight(refKg * 0.8)} kg" else "80 % charge"
+        if (isColdMuscle(workoutIdx, exerciseOrigIdx, positionIdx)) {
+            val w50 = if (refKg > 0.0) "${formatGymWeight(refKg * 0.5, isDoublePulley)} kg" else "50 % charge"
+            val w80 = if (refKg > 0.0) "${formatGymWeight(refKg * 0.8, isDoublePulley)} kg" else "80 % charge"
+            val coldSubtitle = when {
+                refKg > 0.0 && isDeloadFromLast -> "Calculé sur ta charge Deload (-15 %) de $refKgDisplay kg :"
+                refKg > 0.0 -> "Calculé sur ta charge de travail de $refKgDisplay kg :"
+                else -> "Saisis ta charge en S1 pour le calcul exact en kg :"
+            }
             return WarmupPlan(
                 isCold = true,
                 title = "Protocole Chauffe à Froid (2 paliers • Zéro fatigue)",
-                subtitle = if (refKg > 0.0) {
-                    "Calculé sur ta charge de travail de $refKgDisplay kg :"
-                } else {
-                    "Saisis ta charge en S1 pour le calcul exact en kg :"
-                },
+                subtitle = coldSubtitle,
                 steps = listOf(
                     WarmupStep(
                         badge = "Chauffe 1 (50%)",
@@ -88,7 +118,7 @@ object WarmupCalculator {
             )
         }
 
-        val w70 = if (refKg > 0.0) "${formatGymWeight(refKg * 0.7)} kg" else "70 % charge"
+        val w70 = if (refKg > 0.0) "${formatGymWeight(refKg * 0.7, isDoublePulley)} kg" else "70 % charge"
         return WarmupPlan(
             isCold = false,
             title = "Muscle déjà chaud (Calibrage optionnel)",

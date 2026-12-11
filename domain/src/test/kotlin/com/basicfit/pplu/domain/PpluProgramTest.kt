@@ -106,4 +106,15 @@ class PpluProgramTest {
             )
         }
     }
+
+    @Test
+    fun upperTricepsExerciseUsesPushdownAsPrincipalAndOverheadAsVariants() {
+        val upper = PpluProgram.workouts[3]
+        assertEquals("Alternance Pecs / Dos • Épaules • Biceps Étiré • Triceps Pushdown", upper.subtitle)
+        val tricepsEx = requireNotNull(PpluProgram.exerciseAt(3, 6))
+        assertEquals("Triceps (Chefs Latéral & Médial — Pushdown)", tricepsEx.muscle)
+        assertEquals("Extensions poulie haute (barre V ou corde)", tricepsEx.variants[0].name)
+        assertEquals("Extensions triceps Overhead poulie unilatéral", tricepsEx.variants[1].name)
+        assertEquals("Extensions triceps Overhead poulie (corde)", tricepsEx.variants[2].name)
+    }
 }

@@ -192,11 +192,13 @@ fun ExerciseCard(
                         else -> "kg"
                     }
                     val repsPlaceholder = lastSet.reps.ifEmpty { "reps" }
-                    val lastHint = if (dispLastKg.isNotEmpty() || lastSet.reps.isNotEmpty()) {
-                        val prefix = if (isConverted && lastSet.kg.isNotEmpty()) "≈" else ""
-                        "$prefix${dispLastKg.ifEmpty { "0" }}×${lastSet.reps.ifEmpty { "0" }}"
-                    } else {
-                        null
+                    val lastHint = when {
+                        PulleyCalculator.isBodyweightSet(dispLastKg, lastSet.reps) -> "PDC×${lastSet.reps.trim()}"
+                        dispLastKg.isNotEmpty() || lastSet.reps.isNotEmpty() -> {
+                            val prefix = if (isConverted && lastSet.kg.isNotEmpty()) "≈" else ""
+                            "$prefix${dispLastKg.ifEmpty { "0" }}×${lastSet.reps.ifEmpty { "0" }}"
+                        }
+                        else -> null
                     }
 
                     SetInputRow(

@@ -99,6 +99,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         }
 
     suspend fun setVariant(workoutIdx: Int, origIdx: Int, variantIdx: Int) = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
         val safeV = variantIdx.coerceIn(ex.variants.indices)
         dao.upsertSelectedVariant(SelectedVariantEntity(workoutIdx, origIdx, safeV))
@@ -106,6 +107,7 @@ class WorkoutRepository(private val dao: PpluDao) {
     }
 
     suspend fun moveExerciseOrder(workoutIdx: Int, posIdx: Int, delta: Int): Boolean = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val rawOrder = dao.getWorkoutOrder(workoutIdx)?.orderCsv
             ?.split(",")
             ?.mapNotNull { it.trim().toIntOrNull() }
@@ -126,6 +128,7 @@ class WorkoutRepository(private val dao: PpluDao) {
     }
 
     suspend fun resetWorkoutOrder(workoutIdx: Int) = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val def = PpluProgram.defaultOrder(workoutIdx)
         dao.upsertWorkoutOrder(WorkoutOrderEntity(workoutIdx, def.joinToString(",")))
         touchMetadata()
@@ -139,6 +142,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         kg: String? = null,
         reps: String? = null
     ) = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
@@ -166,6 +170,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         variantIdx: Int,
         setIdx: Int
     ): ToggleSetResult? = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock null
         val variant = ex.variants.getOrNull(variantIdx)
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
@@ -186,6 +191,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         variantIdx: Int,
         ratio: Int
     ): Int = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock 0
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
@@ -201,6 +207,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         variantIdx: Int,
         note: String
     ) = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
@@ -214,6 +221,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         variantIdx: Int,
         feeling: EffortFeeling?
     ) = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
@@ -226,6 +234,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         origIdx: Int,
         variantIdx: Int
     ): Pair<Boolean, Boolean> = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock (false to false)
         val variant = ex.variants.getOrNull(variantIdx)
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
@@ -243,6 +252,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         variantIdx: Int,
         deload: DeloadConfig = DeloadConfig()
     ): Pair<Boolean, Boolean> = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock (false to false)
         val variant = ex.variants.getOrNull(variantIdx)
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
@@ -261,6 +271,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         origIdx: Int,
         variantIdx: Int
     ): List<CurrentSetEntry> = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock emptyList()
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
@@ -277,6 +288,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         variantIdx: Int,
         sets: List<CurrentSetEntry>
     ) = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
@@ -294,6 +306,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         variantIdx: Int,
         weightKg: String
     ): Int = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock 0
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
@@ -320,6 +333,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         variantIdx: Int,
         historyIdx: Int
     ): Pair<String?, Boolean> = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock (null to false)
         val variant = ex.variants.getOrNull(variantIdx)
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
@@ -337,6 +351,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         variantIdx: Int,
         historyIdx: Int
     ): HistoryEntry? = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock null
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = true)
@@ -361,6 +376,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         index: Int,
         entry: HistoryEntry
     ) = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
         val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
         val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = true)
@@ -377,16 +393,19 @@ class WorkoutRepository(private val dao: PpluDao) {
     }
 
     suspend fun deleteSessionLog(logId: String) = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         dao.deleteSessionLog(logId)
         touchMetadata()
     }
 
     suspend fun restoreSessionLog(log: WorkoutSessionLog) = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         dao.upsertSessionLog(BackupRoomMapper.toSessionLogEntity(log))
         touchMetadata()
     }
 
     suspend fun resetSessionTimer(workoutIdx: Int) = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         dao.deleteSessionState(workoutIdx)
         touchMetadata()
     }
@@ -400,6 +419,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         workoutIdx: Int,
         deload: DeloadConfig = DeloadConfig()
     ): ArchiveSessionResult = writeMutex.withLock {
+        ensureSchemaUpToDateLocked()
         val current = getSnapshot()
         val nowMs = System.currentTimeMillis()
         val todayStr = SimpleDateFormat("dd/MM/yy", Locale.FRANCE).format(Date(nowMs))
@@ -462,6 +482,14 @@ class WorkoutRepository(private val dao: PpluDao) {
         val existing = dao.getSessionState(workoutIdx)?.startedAtMs
         if (existing == null || existing <= 0L || (nowMs - existing) > SetValidationEngine.SESSION_STALE_MS) {
             dao.upsertSessionState(SessionStateEntity(workoutIdx = workoutIdx, startedAtMs = nowMs))
+        }
+    }
+
+    private suspend fun ensureSchemaUpToDateLocked() {
+        val currentVersion = dao.getMetadata()?.schemaVersion ?: return
+        if (currentVersion < BackupSnapshot.CURRENT_SCHEMA_VERSION) {
+            val migrated = BackupRoomMapper.toDomainSnapshot(dao.getSnapshotBundle())
+            dao.replaceAllSnapshot(BackupRoomMapper.toRoomBundle(migrated))
         }
     }
 

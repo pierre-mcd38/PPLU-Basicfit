@@ -297,4 +297,80 @@ class SetValidationEngineTest {
         assertEquals("Chest Press convergente / assise", log.prHighlights.first().exerciseName)
         assertEquals("90 kg × 8", log.prHighlights.first().bestSetLabel)
     }
+
+    @Test
+    fun computesBodyweightPrHistoryPointsAndSessionHighlight() {
+        val pullupVariant = PpluProgram.variantAt(1, 0, 1)!! // Tractions lestées / poids de corps
+        val rec = ExerciseRecord(
+            history = listOf(
+                HistoryEntry(
+                    "08/12/26",
+                    listOf(ArchivedSetEntry("", "12"), ArchivedSetEntry("0", "11"), ArchivedSetEntry("", "10"))
+                ),
+                HistoryEntry(
+                    "01/12/26",
+                    listOf(ArchivedSetEntry("0", "10"), ArchivedSetEntry("0", "10"), ArchivedSetEntry("", "9"))
+                )
+            ),
+            currentSets = listOf(
+                CurrentSetEntry("", "13", true),
+                CurrentSetEntry("0", "11", true),
+                CurrentSetEntry("", "10", true)
+            )
+        )
+        val (pr, points) = SetValidationEngine.computePrAndHistoryPoints(pullupVariant, rec)
+        assertTrue(pr.isBodyweightMode)
+        assertEquals(12, pr.bestReps)
+        assertEquals(0.0, pr.bestWeightKg, 0.001)
+        assertTrue(pr.currentBeatsPr)
+        assertEquals(2, points.size)
+        assertEquals(listOf(10, 12), points.map { it.maxReps })
+
+        val notBeating = rec.copy(
+            currentSets = listOf(CurrentSetEntry("", "12", true), CurrentSetEntry("", "11", true))
+        )
+        assertFalse(SetValidationEngine.computePrAndHistoryPoints(pullupVariant, notBeating).first.currentBeatsPr)
+
+        // Archive session with bodyweight PR creates "PDC × 14 reps" highlight
+        val snapshot = BackupMigrator.createEmptySnapshot().copy(
+            selectedVariants = mapOf("1_0" to 1),
+            records = mapOf(
+                "1_0_1" to rec.copy(
+                    currentSets = listOf(
+                        CurrentSetEntry("", "14", true),
+                        CurrentSetEntry("0", "12", true),
+                        CurrentSetEntry("", "11", true)
+                    )
+                )
+            )
+        )
+        val archived = SetValidationEngine.archiveWorkoutSession(
+            snapshot = snapshot,
+            workoutIdx = 1,
+            todayDateLabel = "11/12/26",
+            nowMs = 1765460000000L
+        )
+        val log = requireNotNull(archived.createdLog)
+        assertEquals(1, log.prCount)
+        assertEquals("PDC × 14 reps", log.prHighlights.first().bestSetLabel)
+    }
+
+    @Test
+    fun applyProgressionTargetAdvancesRepsOnBodyweightAllHitMax() {
+        val pullupEx = PpluProgram.exerciseAt(1, 0)!! // 3 x 8-10
+        val pullupV = pullupEx.variants[1]
+        val rec = ExerciseRecord(
+            lastSets = listOf(
+                ArchivedSetEntry("", "10"),
+                ArchivedSetEntry("", "10"),
+                ArchivedSetEntry("", "10")
+            )
+        )
+        val advice = requireNotNull(ProgressionEngine.getAdvice(pullupEx, pullupV, rec))
+        val (applied, _) = SetValidationEngine.applyProgressionTarget(pullupEx, pullupV, rec, advice)
+        assertEquals("", applied.currentSets[0].kg)
+        assertEquals("11", applied.currentSets[0].reps)
+        assertEquals("11", applied.currentSets[1].reps)
+        assertEquals("11", applied.currentSets[2].reps)
+    }
 }

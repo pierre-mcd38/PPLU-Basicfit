@@ -3,6 +3,7 @@ package com.basicfit.pplu.domain.logic
 import com.basicfit.pplu.domain.model.AnalyticsDashboard
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.CalendarDayStatus
+import com.basicfit.pplu.domain.model.DeloadCompletionStatus
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WeeklyMuscleVolume
@@ -21,6 +22,32 @@ import kotlin.math.roundToInt
  * - Statistiques d'activité, streak hebdomadaire, calendrier 28 jours et volume réel sur 7 jours
  */
 object WorkoutAnalyticsEngine {
+
+    const val DELOAD_CYCLE_SESSIONS_THRESHOLD = 4
+    const val DELOAD_CYCLE_DAYS_THRESHOLD = 7
+    private const val DAY_MS = 24L * 60L * 60L * 1000L
+
+    fun evaluateDeloadCompletion(
+        snapshot: BackupSnapshot,
+        deload: DeloadConfig,
+        nowMs: Long
+    ): DeloadCompletionStatus {
+        val activatedAtMs = deload.activatedAtMs
+        if (!deload.enabled || activatedAtMs == null || activatedAtMs <= 0L) {
+            return DeloadCompletionStatus()
+        }
+        val deloadSessionsCount = snapshot.sessionLogs.count {
+            it.isDeload && it.completedAtMs >= activatedAtMs
+        }
+        val elapsedDays = ((nowMs - activatedAtMs).coerceAtLeast(0L) / DAY_MS).toInt()
+        val shouldSuggestExit = deloadSessionsCount >= DELOAD_CYCLE_SESSIONS_THRESHOLD ||
+            elapsedDays >= DELOAD_CYCLE_DAYS_THRESHOLD
+        return DeloadCompletionStatus(
+            shouldSuggestExit = shouldSuggestExit,
+            deloadSessionsCount = deloadSessionsCount,
+            elapsedDays = elapsedDays
+        )
+    }
 
     fun suggestInitialWorkoutIdx(
         snapshot: BackupSnapshot,

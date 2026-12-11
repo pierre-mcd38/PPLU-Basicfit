@@ -4,10 +4,12 @@ import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.CurrentSetEntry
+import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -243,5 +245,57 @@ class WorkoutAnalyticsEngineTest {
         assertEquals(5400.0, securedInProgress.volume7DaysKg, 0.01)
         assertEquals(setOf(2), securedInProgress.trainedWeekdaysThisWeek)
         assertEquals(4, securedInProgress.todayDayOfWeekIso)
+    }
+
+    @Test
+    fun evaluateDeloadCompletionSuggestsExitAfter4DeloadSessionsOr7Days() {
+        val activatedAt = millisAt("2026-12-01", 10)
+        val dayMs = 24L * 60L * 60L * 1000L
+
+        // Disabled -> false
+        val disabled = WorkoutAnalyticsEngine.evaluateDeloadCompletion(
+            snapshot = BackupMigrator.createEmptySnapshot(),
+            deload = DeloadConfig(enabled = false, activatedAtMs = activatedAt),
+            nowMs = activatedAt + 10 * dayMs
+        )
+        assertFalse(disabled.shouldSuggestExit)
+
+        // Pre-activation & non-deload logs must be ignored; 3 deload logs + 5 days -> false
+        val logs = listOf(
+            WorkoutSessionLog(id = "pre", workoutIdx = 0, completedAtMs = activatedAt - 1000L, isDeload = true),
+            WorkoutSessionLog(id = "normal", workoutIdx = 1, completedAtMs = activatedAt + dayMs, isDeload = false),
+            WorkoutSessionLog(id = "d1", workoutIdx = 0, completedAtMs = activatedAt + dayMs, isDeload = true),
+            WorkoutSessionLog(id = "d2", workoutIdx = 1, completedAtMs = activatedAt + 2 * dayMs, isDeload = true),
+            WorkoutSessionLog(id = "d3", workoutIdx = 2, completedAtMs = activatedAt + 3 * dayMs, isDeload = true)
+        )
+        val snap3 = BackupMigrator.createEmptySnapshot().copy(sessionLogs = logs)
+        val deload = DeloadConfig(enabled = true, activatedAtMs = activatedAt)
+
+        val midCycle = WorkoutAnalyticsEngine.evaluateDeloadCompletion(snap3, deload, activatedAt + 5 * dayMs)
+        assertFalse(midCycle.shouldSuggestExit)
+        assertEquals(3, midCycle.deloadSessionsCount)
+        assertEquals(5, midCycle.elapsedDays)
+
+        // 4th deload session -> suggest exit
+        val snap4 = snap3.copy(
+            sessionLogs = logs + WorkoutSessionLog(
+                id = "d4",
+                workoutIdx = 3,
+                completedAtMs = activatedAt + 5 * dayMs,
+                isDeload = true
+            )
+        )
+        val after4Sessions = WorkoutAnalyticsEngine.evaluateDeloadCompletion(snap4, deload, activatedAt + 5 * dayMs)
+        assertTrue(after4Sessions.shouldSuggestExit)
+        assertEquals(4, after4Sessions.deloadSessionsCount)
+
+        // 7 days elapsed even with 0 sessions -> suggest exit
+        val after7Days = WorkoutAnalyticsEngine.evaluateDeloadCompletion(
+            snapshot = BackupMigrator.createEmptySnapshot(),
+            deload = deload,
+            nowMs = activatedAt + 7 * dayMs
+        )
+        assertTrue(after7Days.shouldSuggestExit)
+        assertEquals(7, after7Days.elapsedDays)
     }
 }

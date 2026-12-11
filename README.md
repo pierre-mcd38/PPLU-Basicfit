@@ -14,8 +14,8 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 - **Outils intégrés** : conversion poulie `1:1 | 2:1`, calculateur de disques à charger et mode condensé 1 écran (**Screen**).
 
 ### Coaching & Suivi
-- **Double progression en 1 tap** : objectif du jour calculé depuis l'historique, détection de stagnation / conseil de décharge (*deload*) et suivi du ressenti d'effort (**RIR**).
-- **Échauffement & mémoire machine** : calculateur `🔥 Chauffe` adapté à la position de l'exercice, notes de réglages et historique multi-dates.
+- **Double progression en 1 tap** : objectif du jour calculé depuis l'historique (charges et répétitions au poids de corps `PDC`), détection de stagnation, semaine **Deload** avec rappel doux en fin de cycle (4 séances ou 7 jours) et suivi du ressenti d'effort (**RIR**).
+- **Échauffement & mémoire machine** : calculateur `🔥 Chauffe` adapté à la position de l'exercice, aux poulies `2:1` et au mode Deload `-15 %`, notes de réglages et historique multi-dates avec suivi PR.
 - **Tableau de bord Activité & Régularité** : calendrier 28 jours, streak, tonnage, durée moyenne et volume hebdomadaire réel sur 7 jours vs cible.
 
 ### Chrono natif, Widgets & Santé Connect
@@ -25,7 +25,7 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 
 ### Bilan, Partage & Sauvegarde locale
 - **Récapitulatif & Story 9:16** : bilan de fin de séance et fiche **PNG HD (`1080×1920`)** prête à partager.
-- **100 % local & portable** : base Room v4 + DataStore, export/import `.json` rétrocompatible `v5`/`v6`/`v7`, auto-sauvegarde SAF configurable et réinitialisation propre (avec export JSON préalable et double confirmation).
+- **100 % local & portable** : base Room v4 + DataStore, export/import `.json` rétrocompatible `v5`/`v6`/`v7`/`v8`, auto-sauvegarde SAF configurable et réinitialisation propre (avec export JSON préalable et double confirmation).
 
 ---
 
@@ -41,11 +41,11 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 ```text
 ├── domain/                          # Kotlin JVM pur (zéro dépendance Android)
 │   └── src/main/kotlin/com/basicfit/pplu/domain/
-│       ├── program/PpluProgram.kt   # Programme PPLU v7 (4 séances, variantes, volume, règles)
+│       ├── program/PpluProgram.kt   # Programme PPLU v8 (4 séances, variantes, volume, règles)
 │       ├── model/                   # Modèles programme, suivi et calculs
 │       └── logic/                   # ProgressionEngine, WarmupCalculator, PulleyCalculator,
 │                                    # PlateCalculator, SetValidationEngine,
-│                                    # WorkoutAnalyticsEngine, BackupMigrator (v5 -> v6 -> v7)
+│                                    # WorkoutAnalyticsEngine, BackupMigrator (v5 -> v6 -> v7 -> v8)
 ├── app/                             # Application Android Jetpack Compose Material 3
 │   └── src/main/kotlin/com/basicfit/pplu/
 │       ├── data/                    # Room v4 (DAO, entités, migrations), DataStore, Repository

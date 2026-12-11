@@ -21,7 +21,7 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
 - **Boutons `-` / `+` de saisie des séries** : incrément fixe de `±1 kg` sur le poids partout (poulies comprises) et `±1` sur les répétitions, pour une saisie simple et universelle malgré les paliers irréguliers des machines Basic-Fit (le conseil du coach et le calculateur de disques conservent leurs paliers standards).
 - **Notification chrono / Écran verrouillé / Samsung Now Bar** : garder un affichage minimaliste et épuré (uniquement `Pause/Reprendre` et `Arrêter`). Ne **pas** ajouter de bouton `+15s` ni de texte indiquant l'exercice suivant sur la notification (les réglages rapides restent dans l'app).
 - **Données & Mises à jour Obtainium** :
-  - Conserver 100 % de rétrocompatibilité avec les sauvegardes JSON `v5`, `v6` et `v7`.
+  - Conserver 100 % de rétrocompatibilité avec les sauvegardes JSON `v5`, `v6`, `v7` et `v8`.
   - Utiliser des migrations Room explicites avec `exportSchema = true` (jamais de `fallbackToDestructiveMigration`), et préserver `applicationId`, schéma de version et keystore.
 
 ---
@@ -29,7 +29,7 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
 ## 3. Contexte technique & Build
 
 - **Architecture Gradle multi-modules** :
-  - `:domain` (`domain/`, Kotlin JVM pur) : programme `PpluProgram` v7 (`PUSH`, `PULL`, `LEGS`, `UPPER`, 3 variantes/exercice, `volumeData`, `biomechanicsRules`, `orderGroup` + verrous), modèles (`ProgramModels`, `TrackingModels`, `WorkoutCalculations`) et moteurs (`ProgressionEngine`, `WarmupCalculator`, `PulleyCalculator`, `PlateCalculator`, `SetValidationEngine`, `WorkoutAnalyticsEngine`, `BackupMigrator`).
+  - `:domain` (`domain/`, Kotlin JVM pur) : programme `PpluProgram` v8 (`PUSH`, `PULL`, `LEGS`, `UPPER`, 3 variantes/exercice, `volumeData`, `biomechanicsRules`, `orderGroup` + verrous), modèles (`ProgramModels`, `TrackingModels`, `WorkoutCalculations`) et moteurs (`ProgressionEngine`, `WarmupCalculator`, `PulleyCalculator`, `PlateCalculator`, `SetValidationEngine`, `WorkoutAnalyticsEngine`, `BackupMigrator`).
   - `:app` (`app/`, Android `com.basicfit.pplu.kt`, `compileSdk`/`targetSdk` 36, `minSdk` 26, AGP `8.9.1`, Kotlin `2.1.10`, Gradle `8.11.1`) :
     - Persistance Room v4 (`PpluDatabase` avec `MIGRATION_1_2` à `MIGRATION_3_4` et schémas dans `app/schemas/`, `PpluDao` avec requêtes ciblées, entités incluant `workout_session_log`), `UserPreferencesStore` (DataStore), `WorkoutRepository`.
     - Plateforme : `RestTimerService` (`ForegroundService` `specialUse` + `AlarmManager` + Now Bar), `HealthConnectManager`, widgets Glance (`PpluExpressWidget`, `PpluStreakWidget`), raccourcis d'application, `StoryCardRenderer` (PNG 9:16), `AndroidFileTransfer`, `AutoBackupManager` (sauvegarde automatique SAF).

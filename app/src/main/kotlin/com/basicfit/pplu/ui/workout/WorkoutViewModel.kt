@@ -11,6 +11,7 @@ import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.ArchivePreview
 import com.basicfit.pplu.domain.model.BackupSnapshot
+import com.basicfit.pplu.domain.model.DeloadCompletionStatus
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.EffortFeeling
@@ -48,7 +49,8 @@ data class WorkoutUiState(
     val sessionStats: SessionStats = SessionStats(0, 18, 0, null),
     val isCustomOrder: Boolean = false,
     val plateBarWeights: Map<EquipmentBarCategory, Double> = EquipmentBarCategory.entries.associateWith { it.defaultBarKg },
-    val deloadConfig: DeloadConfig = DeloadConfig()
+    val deloadConfig: DeloadConfig = DeloadConfig(),
+    val deloadCompletion: DeloadCompletionStatus = DeloadCompletionStatus()
 )
 
 class WorkoutViewModel(
@@ -119,6 +121,11 @@ class WorkoutViewModel(
         val order = snapshot.exerciseOrder[safeWorkoutIdx.toString()] ?: PpluProgram.defaultOrder(safeWorkoutIdx)
         val isCustomOrd = order != PpluProgram.defaultOrder(safeWorkoutIdx)
         val stats = SetValidationEngine.computeSessionStats(snapshot, safeWorkoutIdx, right.nowMs, right.deloadConfig)
+        val deloadCompletion = WorkoutAnalyticsEngine.evaluateDeloadCompletion(
+            snapshot = snapshot,
+            deload = right.deloadConfig,
+            nowMs = right.nowMs
+        )
 
         WorkoutUiState(
             snapshot = snapshot,
@@ -129,7 +136,8 @@ class WorkoutViewModel(
             sessionStats = stats,
             isCustomOrder = isCustomOrd,
             plateBarWeights = right.plateBarWeights,
-            deloadConfig = right.deloadConfig
+            deloadConfig = right.deloadConfig,
+            deloadCompletion = deloadCompletion
         )
     }.stateIn(
         scope = viewModelScope,

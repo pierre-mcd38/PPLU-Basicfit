@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Migration v5 -> v6, normalisation et codec JSON 100 % rétrocompatible avec storage.js.
+ * Migrations v5 -> v6 -> v7 -> v8, normalisation et codec JSON 100 % rétrocompatible avec storage.js.
  */
 object BackupMigrator {
 
@@ -150,7 +150,7 @@ object BackupMigrator {
      * Migre une sauvegarde du schéma v6 vers v7 (réorganisation PPLU hypertrophie v7).
      */
     fun migrateV6ToV7(snapshot: BackupSnapshot): BackupSnapshot {
-        if (snapshot.version >= BackupSnapshot.CURRENT_SCHEMA_VERSION) {
+        if (snapshot.version >= 7) {
             return snapshot
         }
 
@@ -159,6 +159,40 @@ object BackupMigrator {
             remapV6ToV7SelectedVariants(snapshot.selectedVariants)
         } else {
             snapshot.selectedVariants
+        }
+
+        return snapshot.copy(
+            version = 7,
+            selectedVariants = nextSv,
+            records = newRec
+        )
+    }
+
+    /**
+     * Migre une sauvegarde du schéma v7 vers v8 (UPPER Ex 6 : Pushdown en Principal, Overhead en V1/V2).
+     */
+    fun migrateV7ToV8(snapshot: BackupSnapshot): BackupSnapshot {
+        if (snapshot.version >= BackupSnapshot.CURRENT_SCHEMA_VERSION) {
+            return snapshot
+        }
+
+        val oldRec = snapshot.records
+        val newRec = oldRec.toMutableMap()
+        remapRecordKeys(
+            oldRec,
+            newRec,
+            listOf(
+                "3_6_0" to "3_6_1",
+                "3_6_1" to "3_6_2",
+                "3_6_2" to "3_6_0"
+            )
+        )
+
+        val nextSv = snapshot.selectedVariants.toMutableMap()
+        when (snapshot.selectedVariants["3_6"]) {
+            0 -> nextSv["3_6"] = 1
+            1 -> nextSv["3_6"] = 2
+            2 -> nextSv["3_6"] = 0
         }
 
         return snapshot.copy(
@@ -257,7 +291,7 @@ object BackupMigrator {
     }
 
     fun normalize(input: BackupSnapshot): BackupSnapshot {
-        val migrated = migrateV6ToV7(migrateLegacyV5ToV6(input))
+        val migrated = migrateV7ToV8(migrateV6ToV7(migrateLegacyV5ToV6(input)))
 
         val cleanedStartTimes = migrated.sessionStartTimes.filterValues { it > 0L }
 

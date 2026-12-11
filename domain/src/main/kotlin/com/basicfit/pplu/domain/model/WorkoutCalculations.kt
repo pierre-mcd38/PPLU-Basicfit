@@ -15,7 +15,17 @@ enum class DeloadMode {
  */
 data class DeloadConfig(
     val enabled: Boolean = false,
-    val mode: DeloadMode = DeloadMode.LOAD_MINUS_15
+    val mode: DeloadMode = DeloadMode.LOAD_MINUS_15,
+    val activatedAtMs: Long? = null
+)
+
+/**
+ * État de fin de cycle Deload pour rappel doux (4 séances ou 7 jours).
+ */
+data class DeloadCompletionStatus(
+    val shouldSuggestExit: Boolean = false,
+    val deloadSessionsCount: Int = 0,
+    val elapsedDays: Int = 0
 )
 
 /**
@@ -103,7 +113,8 @@ data class ArchivePreview(
 data class HistoryPoint(
     val dateLabel: String,
     val maxKgNormalized: Double,
-    val bestEstimated1Rm: Double
+    val bestEstimated1Rm: Double,
+    val maxReps: Int = 0
 )
 
 /**
@@ -112,7 +123,9 @@ data class HistoryPoint(
 data class PrSummary(
     val bestWeightKg: Double,
     val bestEstimated1Rm: Double,
-    val currentBeatsPr: Boolean
+    val currentBeatsPr: Boolean,
+    val bestReps: Int = 0,
+    val isBodyweightMode: Boolean = false
 )
 
 /**

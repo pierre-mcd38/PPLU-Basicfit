@@ -44,15 +44,22 @@ object PulleyCalculator {
         }
     }
 
+    fun isBodyweightSet(kg: String, reps: String): Boolean {
+        val trimmedKg = kg.trim()
+        val kgNum = trimmedKg.replace(',', '.').toDoubleOrNull()
+        val repsNum = reps.trim().toIntOrNull() ?: 0
+        return (trimmedKg.isEmpty() || (kgNum != null && kgNum == 0.0)) && repsNum > 0
+    }
+
     fun formatSetsSummary(sets: List<ArchivedSetEntry>): String {
         if (sets.isEmpty()) return ""
         return sets.mapIndexedNotNull { idx, s ->
             val kg = s.kg.trim()
             val reps = s.reps.trim()
-            if (kg.isNotEmpty() || reps.isNotEmpty()) {
-                "S${idx + 1}: ${kg.ifEmpty { "0" }}kg×${reps.ifEmpty { "0" }}"
-            } else {
-                null
+            when {
+                isBodyweightSet(kg, reps) -> "S${idx + 1}: PDC×$reps"
+                kg.isNotEmpty() || reps.isNotEmpty() -> "S${idx + 1}: ${kg.ifEmpty { "0" }}kg×${reps.ifEmpty { "0" }}"
+                else -> null
             }
         }.joinToString(" • ")
     }

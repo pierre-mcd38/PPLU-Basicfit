@@ -1,6 +1,7 @@
 package com.basicfit.pplu.domain
 
 import com.basicfit.pplu.domain.logic.PulleyCalculator
+import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.CurrentSetEntry
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.program.PpluProgram
@@ -49,5 +50,31 @@ class PulleyCalculatorTest {
         assertEquals("50", updated.currentSets[0].kg)
         assertEquals("55", updated.currentSets[1].kg)
         assertEquals("", updated.currentSets[2].kg)
+    }
+
+    @Test
+    fun formatsBodyweightSetsAsPdcWhenWeightIsEmptyOrZero() {
+        assertTrue(PulleyCalculator.isBodyweightSet("", "10"))
+        assertTrue(PulleyCalculator.isBodyweightSet("0", "12"))
+        assertTrue(PulleyCalculator.isBodyweightSet("0.0", "8"))
+        assertFalse(PulleyCalculator.isBodyweightSet("10", "8"))
+        assertFalse(PulleyCalculator.isBodyweightSet("", "0"))
+
+        val archived = listOf(
+            ArchivedSetEntry("", "10"),
+            ArchivedSetEntry("0", "12"),
+            ArchivedSetEntry("10", "8"),
+            ArchivedSetEntry("0", "0")
+        )
+        assertEquals(
+            "S1: PDC×10 • S2: PDC×12 • S3: 10kg×8 • S4: 0kg×0",
+            PulleyCalculator.formatSetsSummary(archived)
+        )
+
+        val current = listOf(
+            CurrentSetEntry("", "15", true),
+            CurrentSetEntry("0", "14", true)
+        )
+        assertEquals("S1: PDC×15 • S2: PDC×14", PulleyCalculator.formatCurrentSetsSummary(current))
     }
 }

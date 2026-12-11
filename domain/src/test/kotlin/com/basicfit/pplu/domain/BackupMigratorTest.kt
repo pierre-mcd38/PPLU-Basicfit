@@ -10,10 +10,10 @@ import org.junit.Test
 class BackupMigratorTest {
 
     @Test
-    fun roundTripV7JsonPreservesAllFieldsWithoutLoss() {
-        val prepared = BackupMigrator.parseAndPrepareImport(sampleV7).getOrThrow()
+    fun roundTripV8JsonPreservesAllFieldsWithoutLoss() {
+        val prepared = BackupMigrator.parseAndPrepareImport(sampleV8).getOrThrow()
         assertFalse(prepared.preview.migratedFromV5)
-        assertEquals(7, prepared.preview.sourceVersion)
+        assertEquals(8, prepared.preview.sourceVersion)
         assertEquals(3, prepared.preview.totalHistoryEntries)
 
         val reExported = BackupMigrator.encodeToJson(prepared.snapshot, prettyPrint = true)
@@ -22,9 +22,9 @@ class BackupMigratorTest {
         assertEquals(prepared.snapshot, reParsed.snapshot)
     }
 
-    private val sampleV7 = """
+    private val sampleV8 = """
             {
-              "version": 7,
+              "version": 8,
               "updatedAt": 1765280000123,
               "selectedVariants": {
                 "0_0": 1,
@@ -155,7 +155,7 @@ class BackupMigratorTest {
         assertTrue(prepared.preview.migratedFromV5)
         assertEquals(5, prepared.preview.sourceVersion)
         val snap = prepared.snapshot
-        assertEquals(7, snap.version)
+        assertEquals(8, snap.version)
 
         // Remapping selectedVariants (v5 -> v6 -> v7)
         assertEquals(0, snap.selectedVariants["0_1"])
@@ -208,7 +208,7 @@ class BackupMigratorTest {
         assertTrue(prepared.preview.migratedFromV5)
         assertEquals(6, prepared.preview.sourceVersion)
         val snap = prepared.snapshot
-        assertEquals(7, snap.version)
+        assertEquals(8, snap.version)
 
         assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), snap.exerciseOrder["2"])
 
@@ -235,11 +235,58 @@ class BackupMigratorTest {
     }
 
     @Test
+    fun migratesV7BackupToV8CorrectlyWithoutReRunningV6ToV7() {
+        val sampleV7 = """
+            {
+              "version": 7,
+              "updatedAt": 1765300000000,
+              "selectedVariants": {
+                "0_4": 0,
+                "3_6": 0
+              },
+              "records": {
+                "0_4_0": {"note": "Overhead Push inchangé"},
+                "3_6_0": {"note": "Overhead unilatéral"},
+                "3_6_1": {"note": "Overhead corde"},
+                "3_6_2": {"note": "Pushdown barre V"}
+              }
+            }
+        """.trimIndent()
+
+        val prepared = BackupMigrator.parseAndPrepareImport(sampleV7).getOrThrow()
+        assertTrue(prepared.preview.migratedFromV5)
+        assertEquals(7, prepared.preview.sourceVersion)
+        val snap = prepared.snapshot
+        assertEquals(8, snap.version)
+
+        // v6->v7 keys must not be remapped again
+        assertEquals(0, snap.selectedVariants["0_4"])
+        assertEquals("Overhead Push inchangé", snap.records["0_4_0"]?.note)
+
+        // v7->v8 remapping on UPPER Ex 6 (3_6)
+        assertEquals(1, snap.selectedVariants["3_6"])
+        assertEquals("Overhead unilatéral", snap.records["3_6_1"]?.note)
+        assertEquals("Overhead corde", snap.records["3_6_2"]?.note)
+        assertEquals("Pushdown barre V", snap.records["3_6_0"]?.note)
+
+        // Also test selectedVariants["3_6"] = 1 -> 2 and 2 -> 0
+        val sv1 = BackupMigrator.parseAndPrepareImport(
+            """{"version": 7, "selectedVariants": {"3_6": 1}, "records": {}}"""
+        ).getOrThrow().snapshot
+        assertEquals(2, sv1.selectedVariants["3_6"])
+
+        val sv2 = BackupMigrator.parseAndPrepareImport(
+            """{"version": 7, "selectedVariants": {"3_6": 2}, "records": {}}"""
+        ).getOrThrow().snapshot
+        assertEquals(0, sv2.selectedVariants["3_6"])
+    }
+
+    @Test
     fun extractsJsonFromLegacySelfContainedHtml() {
         val html = """
             <!DOCTYPE html>
             <html><body><script>
-            window.__INITIAL_DB__ = {"version": 7, "updatedAt": 42, "selectedVariants": {"0_0": 2}, "records": {}};
+            window.__INITIAL_DB__ = {"version": 8, "updatedAt": 42, "selectedVariants": {"0_0": 2}, "records": {}};
             </script></body></html>
         """.trimIndent()
 
@@ -252,7 +299,7 @@ class BackupMigratorTest {
     fun repairsInvalidExerciseOrderPermutationsAndMergesSafely() {
         val brokenJson = """
             {
-              "version": 7,
+              "version": 8,
               "updatedAt": 100,
               "exerciseOrder": {
                 "0": [0, 0, 1, 2, 3, 4]
@@ -272,7 +319,7 @@ class BackupMigratorTest {
         val local = BackupMigrator.parseAndPrepareImport(
             """
             {
-              "version": 7,
+              "version": 8,
               "updatedAt": 90,
               "records": {
                 "0_0_0": {
@@ -299,7 +346,7 @@ class BackupMigratorTest {
     fun repairsOrdersViolatingLocksOrOrderGroups() {
         val illegalOrderJson = """
             {
-              "version": 7,
+              "version": 8,
               "updatedAt": 500,
               "exerciseOrder": {
                 "0": [0, 1, 3, 2, 4, 5],
@@ -326,7 +373,7 @@ class BackupMigratorTest {
     fun normalizesAndDeduplicatesSessionLogsOnImportAndSafeMerge() {
         val localJson = """
             {
-              "version": 7,
+              "version": 8,
               "updatedAt": 100,
               "records": {},
               "sessionLogs": [
@@ -349,7 +396,7 @@ class BackupMigratorTest {
 
         val incomingJson = """
             {
-              "version": 7,
+              "version": 8,
               "updatedAt": 200,
               "records": {},
               "sessionLogs": [
@@ -391,10 +438,10 @@ class BackupMigratorTest {
     }
 
     @Test
-    fun roundTripsSessionLogPrHighlightsAndKeepsLegacyV7Compat() {
+    fun roundTripsSessionLogPrHighlightsAndKeepsLegacyCompat() {
         val withHighlightsJson = """
             {
-              "version": 7,
+              "version": 8,
               "updatedAt": 300,
               "records": {},
               "sessionLogs": [

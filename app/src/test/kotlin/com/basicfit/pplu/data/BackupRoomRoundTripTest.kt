@@ -4,8 +4,13 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.basicfit.pplu.data.local.PpluDatabase
+import com.basicfit.pplu.data.local.entities.BackupMetadataEntity
+import com.basicfit.pplu.data.local.entities.ExerciseRecordEntity
+import com.basicfit.pplu.data.local.entities.SelectedVariantEntity
+import com.basicfit.pplu.data.mapper.BackupRoomMapper
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
+import com.basicfit.pplu.domain.model.CurrentSetEntry
 import com.basicfit.pplu.domain.model.ImportMode
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -39,8 +44,8 @@ class BackupRoomRoundTripTest {
     }
 
     @Test
-    fun v7BackupRoundTripsThroughRoomWithoutAnyLoss() = runTest {
-        val prepared = BackupMigrator.parseAndPrepareImport(sampleV7).getOrThrow()
+    fun v8BackupRoundTripsThroughRoomWithoutAnyLoss() = runTest {
+        val prepared = BackupMigrator.parseAndPrepareImport(sampleV8).getOrThrow()
         repository.importPreparedBackup(prepared, ImportMode.REPLACE)
 
         val exportedJson = repository.exportJsonSnapshot(prettyPrint = true)
@@ -55,9 +60,9 @@ class BackupRoomRoundTripTest {
         )
     }
 
-    private val sampleV7 = """
+    private val sampleV8 = """
             {
-              "version": 7,
+              "version": 8,
               "updatedAt": 1765280000123,
               "selectedVariants": {
                 "0_0": 2,
@@ -163,7 +168,7 @@ class BackupRoomRoundTripTest {
         """.trimIndent()
 
     @Test
-    fun v5BackupImportsIntoRoomAndExportsAsV7() = runTest {
+    fun v5BackupImportsIntoRoomAndExportsAsV8() = runTest {
         val rawV5 = """
             {
               "version": 5,
@@ -190,7 +195,7 @@ class BackupRoomRoundTripTest {
         val exportedJson = repository.exportJsonSnapshot(prettyPrint = false)
         val reParsed = BackupMigrator.parseAndPrepareImport(exportedJson).getOrThrow()
 
-        assertEquals(7, reParsed.snapshot.version)
+        assertEquals(8, reParsed.snapshot.version)
         assertEquals(0, reParsed.snapshot.selectedVariants["0_2"])
         assertEquals(2, reParsed.snapshot.selectedVariants["1_0"])
         assertEquals("Banc 30°", reParsed.snapshot.records["0_2_0"]?.note)
@@ -198,10 +203,80 @@ class BackupRoomRoundTripTest {
     }
 
     @Test
+    fun v7BackupImportsIntoRoomAndMigratesUpperTricepsToV8() = runTest {
+        val rawV7 = """
+            {
+              "version": 7,
+              "updatedAt": 1765300000000,
+              "selectedVariants": {
+                "3_6": 0
+              },
+              "records": {
+                "3_6_0": {"note": "Overhead unilatéral"},
+                "3_6_2": {"note": "Pushdown corde"}
+              }
+            }
+        """.trimIndent()
+
+        val prepared = BackupMigrator.parseAndPrepareImport(rawV7).getOrThrow()
+        assertTrue(prepared.preview.migratedFromV5)
+        repository.importPreparedBackup(prepared, ImportMode.REPLACE)
+
+        val snapshot = repository.getSnapshot()
+        assertEquals(8, snapshot.version)
+        assertEquals(1, snapshot.selectedVariants["3_6"])
+        assertEquals("Overhead unilatéral", snapshot.records["3_6_1"]?.note)
+        assertEquals("Pushdown corde", snapshot.records["3_6_0"]?.note)
+    }
+
+    @Test
+    fun rawRoomV7DataMigratesToV8BeforeTargetedWrite() = runTest {
+        val dao = db.ppluDao()
+        dao.upsertMetadata(BackupMetadataEntity(id = 1, schemaVersion = 7, updatedAt = 1000L))
+        dao.upsertSelectedVariant(SelectedVariantEntity(workoutIdx = 3, exerciseOrigIdx = 6, variantIdx = 0))
+        dao.upsertExerciseRecord(
+            ExerciseRecordEntity(
+                workoutIdx = 3,
+                exerciseOrigIdx = 6,
+                variantIdx = 0,
+                currentSetsJson = BackupRoomMapper.encodeCurrentSets(listOf(CurrentSetEntry(), CurrentSetEntry(), CurrentSetEntry())),
+                lastSetsJson = BackupRoomMapper.encodeArchivedSets(emptyList()),
+                lastDate = null,
+                note = "Ancien Principal Overhead",
+                pulleyRatio = 1,
+                lastPulleyRatio = 1
+            )
+        )
+        dao.upsertExerciseRecord(
+            ExerciseRecordEntity(
+                workoutIdx = 3,
+                exerciseOrigIdx = 6,
+                variantIdx = 2,
+                currentSetsJson = BackupRoomMapper.encodeCurrentSets(listOf(CurrentSetEntry(), CurrentSetEntry(), CurrentSetEntry())),
+                lastSetsJson = BackupRoomMapper.encodeArchivedSets(emptyList()),
+                lastDate = null,
+                note = "Ancien V2 Pushdown",
+                pulleyRatio = 1,
+                lastPulleyRatio = 1
+            )
+        )
+
+        // Targeted write on unrelated workout 0 triggers v7 -> v8 Room migration before bumping metadata
+        repository.updateSetMetric(0, 0, 0, 0, kg = "50")
+
+        assertEquals(8, dao.getMetadata()?.schemaVersion)
+        val snap = repository.getSnapshot()
+        assertEquals(1, snap.selectedVariants["3_6"])
+        assertEquals("Ancien Principal Overhead", snap.records["3_6_1"]?.note)
+        assertEquals("Ancien V2 Pushdown", snap.records["3_6_0"]?.note)
+        assertEquals("50", snap.records["0_0_0"]?.currentSets?.get(0)?.kg)
+    }
+
+    @Test
     fun safeMergeKeepsLocalDataAndDeduplicatesHistory() = runTest {
         val localJson = """
             {
-              "version": 7,
+              "version": 8,
               "updatedAt": 100,
               "records": {
                 "2_0_0": {
@@ -217,7 +292,7 @@ class BackupRoomRoundTripTest {
 
         val incomingJson = """
             {
-              "version": 7,
+              "version": 8,
               "updatedAt": 200,
               "records": {
                 "0_0_0": {

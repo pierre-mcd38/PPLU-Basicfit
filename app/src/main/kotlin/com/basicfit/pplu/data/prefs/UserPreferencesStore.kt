@@ -49,6 +49,7 @@ class UserPreferencesStore(private val context: Context) {
         val PLATE_BAR_PRESS_KG = doublePreferencesKey("plate_bar_press_kg")
         val DELOAD_ENABLED = booleanPreferencesKey("deload_enabled")
         val DELOAD_MODE = stringPreferencesKey("deload_mode")
+        val DELOAD_ACTIVATED_AT_MS = longPreferencesKey("deload_activated_at_ms")
         val HC_AUTO_EXPORT_ENABLED = booleanPreferencesKey("hc_auto_export_enabled")
         val HC_LAST_EXPORT_AT = longPreferencesKey("hc_last_export_at")
         val HC_LAST_EXPORTED_LOG_ID = stringPreferencesKey("hc_last_exported_log_id")
@@ -87,7 +88,12 @@ class UserPreferencesStore(private val context: Context) {
         val mode = prefs[Keys.DELOAD_MODE]
             ?.let { raw -> runCatching { DeloadMode.valueOf(raw) }.getOrNull() }
             ?: DeloadMode.LOAD_MINUS_15
-        DeloadConfig(enabled = enabled, mode = mode)
+        val activatedAtMs = if (enabled) {
+            prefs[Keys.DELOAD_ACTIVATED_AT_MS]?.takeIf { it > 0L }
+        } else {
+            null
+        }
+        DeloadConfig(enabled = enabled, mode = mode, activatedAtMs = activatedAtMs)
     }
 
     val healthConnectSettings: Flow<HealthConnectSettings> = context.ppluDataStore.data.map { prefs ->
@@ -151,10 +157,23 @@ class UserPreferencesStore(private val context: Context) {
         }
     }
 
-    suspend fun setDeloadConfig(enabled: Boolean, mode: DeloadMode) {
+    suspend fun setDeloadConfig(
+        enabled: Boolean,
+        mode: DeloadMode,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
         context.ppluDataStore.edit { prefs ->
+            val wasEnabled = prefs[Keys.DELOAD_ENABLED] ?: false
             prefs[Keys.DELOAD_ENABLED] = enabled
             prefs[Keys.DELOAD_MODE] = mode.name
+            if (enabled) {
+                val existingAt = prefs[Keys.DELOAD_ACTIVATED_AT_MS] ?: 0L
+                if (!wasEnabled || existingAt <= 0L) {
+                    prefs[Keys.DELOAD_ACTIVATED_AT_MS] = nowMs
+                }
+            } else {
+                prefs.remove(Keys.DELOAD_ACTIVATED_AT_MS)
+            }
         }
     }
 
@@ -191,6 +210,7 @@ class UserPreferencesStore(private val context: Context) {
             prefs.remove(Keys.PLATE_BAR_PRESS_KG)
             prefs.remove(Keys.DELOAD_ENABLED)
             prefs.remove(Keys.DELOAD_MODE)
+            prefs.remove(Keys.DELOAD_ACTIVATED_AT_MS)
         }
     }
 

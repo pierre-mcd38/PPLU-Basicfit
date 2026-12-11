@@ -135,7 +135,7 @@ fun HistoryBottomSheet(
             }
 
             // Record personnel + courbe d'évolution
-            if (prSummary.bestWeightKg > 0.0) {
+            if (prSummary.bestWeightKg > 0.0 || (prSummary.isBodyweightMode && prSummary.bestReps > 0)) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = ObsidianColors.SurfaceVariant,
@@ -163,7 +163,11 @@ fun HistoryBottomSheet(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Record max : ${PulleyCalculator.formatWeight(prSummary.bestWeightKg)} kg",
+                                    text = if (prSummary.isBodyweightMode) {
+                                        "Record max : PDC × ${prSummary.bestReps} reps"
+                                    } else {
+                                        "Record max : ${PulleyCalculator.formatWeight(prSummary.bestWeightKg)} kg"
+                                    },
                                     style = TabularNumericStyle.copy(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
@@ -172,7 +176,11 @@ fun HistoryBottomSheet(
                                 )
                             }
                             Text(
-                                text = "1RM est. ~${prSummary.bestEstimated1Rm.roundToInt()} kg",
+                                text = if (prSummary.isBodyweightMode) {
+                                    "Poids de corps"
+                                } else {
+                                    "1RM est. ~${prSummary.bestEstimated1Rm.roundToInt()} kg"
+                                },
                                 style = TabularNumericStyle.copy(
                                     fontSize = 12.sp,
                                     color = ObsidianColors.TextSecondary
@@ -181,7 +189,7 @@ fun HistoryBottomSheet(
                         }
 
                         if (points.size >= 2) {
-                            EvolutionSparkline(points = points)
+                            EvolutionSparkline(points = points, isBodyweightMode = prSummary.isBodyweightMode)
                         }
                     }
                 }
@@ -369,10 +377,11 @@ fun HistoryBottomSheet(
 }
 
 @Composable
-private fun EvolutionSparkline(points: List<HistoryPoint>) {
+private fun EvolutionSparkline(points: List<HistoryPoint>, isBodyweightMode: Boolean) {
     val lineColor = ObsidianColors.PrimaryLight
     val fillTop = ObsidianColors.Primary.copy(alpha = 0.28f)
     val dotColor = ObsidianColors.Success
+    val values = points.map { if (isBodyweightMode) it.maxReps.toDouble() else it.maxKgNormalized }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Canvas(
@@ -381,17 +390,17 @@ private fun EvolutionSparkline(points: List<HistoryPoint>) {
                 .height(68.dp)
         ) {
             if (points.size < 2) return@Canvas
-            val minW = points.minOf { it.maxKgNormalized }
-            val maxW = points.maxOf { it.maxKgNormalized }
+            val minW = values.min()
+            val maxW = values.max()
             val range = (maxW - minW).coerceAtLeast(1.0)
             val padX = 10.dp.toPx()
             val padY = 10.dp.toPx()
             val usableW = (size.width - padX * 2).coerceAtLeast(1f)
             val usableH = (size.height - padY * 2).coerceAtLeast(1f)
 
-            val coords = points.mapIndexed { idx, p ->
+            val coords = values.mapIndexed { idx, value ->
                 val x = padX + (idx.toFloat() / (points.size - 1).toFloat()) * usableW
-                val normY = ((p.maxKgNormalized - minW) / range).toFloat()
+                val normY = ((value - minW) / range).toFloat()
                 val y = size.height - padY - normY * usableH
                 Offset(x, y)
             }
@@ -428,16 +437,27 @@ private fun EvolutionSparkline(points: List<HistoryPoint>) {
             }
         }
 
+        val firstLabel = if (isBodyweightMode) {
+            "${points.first().dateLabel} • ${points.first().maxReps} reps"
+        } else {
+            "${points.first().dateLabel} • ${PulleyCalculator.formatWeight(points.first().maxKgNormalized)} kg"
+        }
+        val lastLabel = if (isBodyweightMode) {
+            "${points.last().dateLabel} • ${points.last().maxReps} reps"
+        } else {
+            "${points.last().dateLabel} • ${PulleyCalculator.formatWeight(points.last().maxKgNormalized)} kg"
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${points.first().dateLabel} • ${PulleyCalculator.formatWeight(points.first().maxKgNormalized)} kg",
+                text = firstLabel,
                 style = TabularNumericStyle.copy(fontSize = 11.sp, color = ObsidianColors.TextMuted)
             )
             Text(
-                text = "${points.last().dateLabel} • ${PulleyCalculator.formatWeight(points.last().maxKgNormalized)} kg",
+                text = lastLabel,
                 style = TabularNumericStyle.copy(fontSize = 11.sp, color = ObsidianColors.SuccessLight, fontWeight = FontWeight.Bold)
             )
         }

@@ -32,6 +32,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -314,6 +315,41 @@ class WorkoutViewModelTest {
         } finally {
             recapJob.cancel()
             RestTimerService.resetStateForTest()
+        }
+    }
+
+    @Test
+    fun deloadCompletionTracksActivationPreservesTimestampOnModeSwitchAndSuggestsSoftExit() = runBlocking {
+        // 1. Activate Deload -> records activatedAtMs, not yet complete
+        viewModel.setDeloadConfig(enabled = true, mode = DeloadMode.LOAD_MINUS_15)
+        awaitCondition {
+            viewModel.uiState.value.deloadConfig.enabled &&
+                viewModel.uiState.value.deloadConfig.activatedAtMs != null
+        }
+        val initialActivatedAt = viewModel.uiState.value.deloadConfig.activatedAtMs
+        assertFalse(viewModel.uiState.value.deloadCompletion.shouldSuggestExit)
+
+        // 2. Switching mode preserves activatedAtMs
+        viewModel.setDeloadConfig(enabled = true, mode = DeloadMode.SETS_MINUS_1)
+        awaitCondition { viewModel.uiState.value.deloadConfig.mode == DeloadMode.SETS_MINUS_1 }
+        assertEquals(initialActivatedAt, viewModel.uiState.value.deloadConfig.activatedAtMs)
+
+        // 3. Simulate 4 archived Deload sessions since activation -> soft exit suggestion appears WITHOUT disabling Deload
+        val oldActivationMs = System.currentTimeMillis() - 8L * 24L * 60L * 60L * 1000L
+        preferencesStore.setDeloadConfig(enabled = false, mode = DeloadMode.LOAD_MINUS_15)
+        preferencesStore.setDeloadConfig(enabled = true, mode = DeloadMode.LOAD_MINUS_15, nowMs = oldActivationMs)
+        awaitCondition {
+            viewModel.uiState.value.deloadConfig.activatedAtMs == oldActivationMs &&
+                viewModel.uiState.value.deloadCompletion.shouldSuggestExit
+        }
+        assertTrue(viewModel.uiState.value.deloadConfig.enabled)
+
+        // 4. User taps "Terminer" -> disables Deload and clears activatedAtMs
+        viewModel.setDeloadConfig(enabled = false, mode = DeloadMode.LOAD_MINUS_15)
+        awaitCondition {
+            !viewModel.uiState.value.deloadConfig.enabled &&
+                viewModel.uiState.value.deloadConfig.activatedAtMs == null &&
+                !viewModel.uiState.value.deloadCompletion.shouldSuggestExit
         }
     }
 }

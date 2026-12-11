@@ -600,7 +600,7 @@ object PpluProgram {
             subTab = "7 Exos • 21 S.",
             tab = "4. UPPER (7 Exos)",
             title = "SÉANCE 4 : UPPER",
-            subtitle = "Alternance Pecs / Dos • Épaules • Biceps Étiré • Triceps Overhead",
+            subtitle = "Alternance Pecs / Dos • Épaules • Biceps Étiré • Triceps Pushdown",
             exercises = listOf(
                 ExerciseDefinition(
                     muscle = "Pectoraux (Claviculaire)",
@@ -777,7 +777,7 @@ object PpluProgram {
                     orderGroup = "upper_isolations"
                 ),
                 ExerciseDefinition(
-                    muscle = "Triceps (Chef Long — Overhead Poulie)",
+                    muscle = "Triceps (Chefs Latéral & Médial — Pushdown)",
                     sets = "3 x 10-12",
                     numSets = 3,
                     repMin = 10,
@@ -787,6 +787,11 @@ object PpluProgram {
                     restSec = 120,
                     variants = listOf(
                         ExerciseVariant(
+                            name = "Extensions poulie haute (barre V ou corde)",
+                            grip = "Barre en V ou corde double en prise neutre/semi-pronation",
+                            bio = "Coudes verrouillés le long des côtes : extension complète vers le bas avec phase négative contrôlée de 2s."
+                        ),
+                        ExerciseVariant(
                             name = "Extensions triceps Overhead poulie unilatéral",
                             grip = "Sangle, poignée D ou boule du câble • Coude fixe aligné au câble",
                             bio = "Un bras à la fois, bras au-dessus de la tête aligné au câble : flexion complète du coude en bas pour étirer au maximum le chef long, puis extension complète."
@@ -795,14 +800,9 @@ object PpluProgram {
                             name = "Extensions triceps Overhead poulie (corde)",
                             grip = "Corde double en prise neutre • Dos à la poulie (hauteur bassin/milieu)",
                             bio = "Dos à la poulie, coudes fixes pointés vers le haut : laisse la corde descendre loin derrière la nuque (étirement complet) puis tends fermement les bras."
-                        ),
-                        ExerciseVariant(
-                            name = "Extensions poulie haute (barre V ou corde)",
-                            grip = "Barre en V ou corde double en prise neutre/semi-pronation",
-                            bio = "Coudes verrouillés le long des côtes : extension complète vers le bas avec phase négative contrôlée de 2s."
                         )
                     ),
-                    bio = "Un bras à la fois, bras au-dessus de la tête aligné au câble : flexion complète du coude en bas pour étirer au maximum le chef long, puis extension complète.",
+                    bio = "Coudes verrouillés le long des côtes : extension complète vers le bas avec phase négative contrôlée de 2s.",
                     orderGroup = "upper_isolations"
                 )
             )

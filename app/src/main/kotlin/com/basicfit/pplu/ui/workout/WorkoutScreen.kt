@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.logic.PlateCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WarmupCalculator
+import com.basicfit.pplu.domain.model.DeloadCompletionStatus
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.RecordKey
@@ -212,6 +213,7 @@ fun WorkoutScreen(
                     if (state.deloadConfig.enabled) {
                         DeloadActiveBanner(
                             deloadConfig = state.deloadConfig,
+                            deloadCompletion = state.deloadCompletion,
                             onChangeMode = { mode -> viewModel.setDeloadConfig(true, mode) },
                             onDisable = { viewModel.setDeloadConfig(false, state.deloadConfig.mode) }
                         )
@@ -422,7 +424,8 @@ fun WorkoutScreen(
                 exerciseOrigIdx = target.origIdx,
                 positionIdx = target.posIdx,
                 variant = variant,
-                record = rec
+                record = rec,
+                deloadConfig = state.deloadConfig
             )
             WarmupBottomSheet(
                 exerciseName = variant.name,
@@ -560,6 +563,7 @@ fun WorkoutScreen(
 @Composable
 private fun DeloadActiveBanner(
     deloadConfig: DeloadConfig,
+    deloadCompletion: DeloadCompletionStatus,
     onChangeMode: (DeloadMode) -> Unit,
     onDisable: () -> Unit
 ) {
@@ -596,19 +600,66 @@ private fun DeloadActiveBanner(
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
+                if (!deloadCompletion.shouldSuggestExit) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = ObsidianColors.Warning.copy(alpha = 0.2f),
+                        border = BorderStroke(1.dp, ObsidianColors.Warning.copy(alpha = 0.5f)),
+                        modifier = Modifier.clickable(onClick = onDisable)
+                    ) {
+                        Text(
+                            text = "Terminer",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianColors.WarningLight,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            if (deloadCompletion.shouldSuggestExit) {
+                val reason = if (deloadCompletion.deloadSessionsCount >= 4) {
+                    "${deloadCompletion.deloadSessionsCount} séances Deload"
+                } else {
+                    "${deloadCompletion.elapsedDays} j"
+                }
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = ObsidianColors.Warning.copy(alpha = 0.2f),
-                    border = BorderStroke(1.dp, ObsidianColors.Warning.copy(alpha = 0.5f)),
-                    modifier = Modifier.clickable(onClick = onDisable)
+                    shape = RoundedCornerShape(10.dp),
+                    color = ObsidianColors.SuccessContainer.copy(alpha = 0.75f),
+                    border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onDisable)
                 ) {
-                    Text(
-                        text = "Terminer",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ObsidianColors.WarningLight,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Cycle Deload terminé ($reason) — Reprendre normal ?",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianColors.SuccessLight,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = ObsidianColors.Success.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = "Terminer",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ObsidianColors.SuccessLight,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                 }
             }
 

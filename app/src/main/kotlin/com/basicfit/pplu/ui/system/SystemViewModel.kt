@@ -13,6 +13,7 @@ import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.AnalyticsDashboard
+import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
@@ -294,7 +295,7 @@ class SystemViewModel(
             onWidgetRefresh?.invoke()
             emitMessage(
                 if (mode == ImportMode.REPLACE) {
-                    if (prepared.preview.migratedFromV5) "Sauvegarde v${prepared.preview.sourceVersion} migrée vers v7 et importée dans Room"
+                    if (prepared.preview.migratedFromV5) "Sauvegarde v${prepared.preview.sourceVersion} migrée vers v${BackupSnapshot.CURRENT_SCHEMA_VERSION} et importée dans Room"
                     else "Sauvegarde importée avec succès"
                 } else {
                     "Sauvegarde fusionnée sans écraser les données locales"

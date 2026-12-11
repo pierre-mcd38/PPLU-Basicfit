@@ -173,4 +173,76 @@ class ProgressionEngineTest {
         )
         assertFalse(ProgressionEngine.detectStagnation(v, progressingRec).isStagnating)
     }
+
+    @Test
+    fun handlesPureBodyweightAdviceAndStagnationWithoutWeight() {
+        val ex = PpluProgram.exerciseAt(1, 0)!! // 3 x 8-10
+        val pullup = ex.variants[1] // Tractions lestées / poids de corps
+
+        // Sub-max bodyweight
+        val subMaxRec = ExerciseRecord(
+            lastSets = listOf(
+                ArchivedSetEntry("", "9"),
+                ArchivedSetEntry("0", "8"),
+                ArchivedSetEntry("", "8")
+            )
+        )
+        val subAdvice = ProgressionEngine.getAdvice(ex, pullup, subMaxRec) as ProgressionAdvice.UpReps
+        assertEquals(10, subAdvice.targetRepMax)
+        assertTrue(subAdvice.text.contains("PDC"))
+
+        // Hit repMax bodyweight -> UpReps (+1 rep) instead of UpWeight without kg
+        val maxRec = ExerciseRecord(
+            lastSets = listOf(
+                ArchivedSetEntry("", "10"),
+                ArchivedSetEntry("", "10"),
+                ArchivedSetEntry("", "10")
+            )
+        )
+        val hitMaxAdvice = ProgressionEngine.getAdvice(ex, pullup, maxRec) as ProgressionAdvice.UpReps
+        assertEquals(11, hitMaxAdvice.targetRepMax)
+        assertEquals(1, hitMaxAdvice.repDelta)
+        assertTrue(hitMaxAdvice.text.contains("PDC"))
+
+        // Hit repMax + FAILURE -> Maintain PDC
+        val failureAdvice = ProgressionEngine.getAdvice(
+            ex,
+            pullup,
+            maxRec.copy(lastFeeling = EffortFeeling.FAILURE)
+        ) as ProgressionAdvice.Maintain
+        assertNull(failureAdvice.targetKg)
+        assertTrue(failureAdvice.text.contains("PDC"))
+
+        // Deload PDC
+        val deloadAdvice = ProgressionEngine.getAdvice(
+            ex,
+            pullup,
+            maxRec,
+            DeloadConfig(enabled = true, mode = DeloadMode.LOAD_MINUS_15)
+        ) as ProgressionAdvice.Deload
+        assertNull(deloadAdvice.targetKg)
+        assertTrue(deloadAdvice.text.contains("PDC"))
+
+        // Stagnation detection on pure bodyweight (flat vs progressed maxReps)
+        val flatBw = listOf(ArchivedSetEntry("", "10"), ArchivedSetEntry("", "9"), ArchivedSetEntry("", "9"))
+        val stagnatingBw = ExerciseRecord(
+            history = listOf(
+                HistoryEntry("10/12/26", flatBw),
+                HistoryEntry("05/12/26", flatBw),
+                HistoryEntry("01/12/26", flatBw)
+            )
+        )
+        val stagStatus = ProgressionEngine.detectStagnation(pullup, stagnatingBw)
+        assertTrue(stagStatus.isStagnating)
+        assertEquals(3, stagStatus.plateauSessions)
+
+        val improvedMaxBw = ExerciseRecord(
+            history = listOf(
+                HistoryEntry("10/12/26", listOf(ArchivedSetEntry("", "11"), ArchivedSetEntry("", "9"), ArchivedSetEntry("", "8"))),
+                HistoryEntry("05/12/26", flatBw),
+                HistoryEntry("01/12/26", flatBw)
+            )
+        )
+        assertFalse(ProgressionEngine.detectStagnation(pullup, improvedMaxBw).isStagnating)
+    }
 }
