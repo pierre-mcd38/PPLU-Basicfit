@@ -14,23 +14,14 @@ import kotlin.math.round
 
 /**
  * Coach Double Progression :
- * - Palier personnalisable par variante (ex. 2 kg haltères, 5 ou 7 kg machines Matrix)
+ * - Palier standard (+2,5 kg en 1:1, +5 kg en 2:1)
  * - Mode Semaine Deload temporaire (-15 % charge ou -1 série)
  * - Ressenti rapide (Facile / Cible / Échec) affinant les conseils
  * - Détection de stagnation après 3 séances normales sans progression
  */
 object ProgressionEngine {
 
-    val WEIGHT_INCREMENT_PRESETS_KG: List<Double> = listOf(1.0, 1.25, 2.0, 2.5, 5.0, 7.0, 10.0)
-
-    fun sanitizeWeightIncrement(value: Double?): Double? {
-        if (value == null || !value.isFinite() || value <= 0.0) return null
-        val clamped = value.coerceIn(0.25, 50.0)
-        return round(clamped * 100.0) / 100.0
-    }
-
     fun resolveWeightStepKg(variant: ExerciseVariant?, record: ExerciseRecord): Double {
-        sanitizeWeightIncrement(record.weightIncrementKg)?.let { return it }
         val isPulley = PulleyCalculator.isPulleyVariant(variant)
         val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(record.pulleyRatio) else 1
         return if (curRatio == 2) 5.0 else 2.5

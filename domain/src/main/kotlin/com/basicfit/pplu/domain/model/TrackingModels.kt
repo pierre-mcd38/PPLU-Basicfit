@@ -96,7 +96,6 @@ data class ExerciseRecord(
     val note: String = "",
     val pulleyRatio: Int? = null,
     val lastPulleyRatio: Int? = null,
-    val weightIncrementKg: Double? = null,
     val currentFeeling: EffortFeeling? = null,
     val lastFeeling: EffortFeeling? = null,
     val history: List<HistoryEntry> = emptyList()

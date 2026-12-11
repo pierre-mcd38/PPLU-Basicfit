@@ -208,20 +208,6 @@ class WorkoutRepository(private val dao: PpluDao) {
         touchMetadata()
     }
 
-    suspend fun setWeightIncrement(
-        workoutIdx: Int,
-        origIdx: Int,
-        variantIdx: Int,
-        incrementKg: Double?
-    ) = writeMutex.withLock {
-        val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
-        val key = RecordKey(workoutIdx, origIdx, variantIdx).toStorageKey()
-        val rec = loadSingleRecordLocked(workoutIdx, origIdx, variantIdx, ex.numSets, includeHistory = false)
-        val sanitized = ProgressionEngine.sanitizeWeightIncrement(incrementKg)
-        persistRecordOnly(key, rec.copy(weightIncrementKg = sanitized))
-        touchMetadata()
-    }
-
     suspend fun setCurrentFeeling(
         workoutIdx: Int,
         origIdx: Int,
@@ -467,7 +453,6 @@ class WorkoutRepository(private val dao: PpluDao) {
                 note = record.note,
                 pulleyRatio = record.pulleyRatio,
                 lastPulleyRatio = record.lastPulleyRatio,
-                weightIncrementKg = record.weightIncrementKg,
                 currentFeeling = record.currentFeeling?.name,
                 lastFeeling = record.lastFeeling?.name
             )

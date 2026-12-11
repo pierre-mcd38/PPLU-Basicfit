@@ -74,7 +74,6 @@ class BackupRoomRoundTripTest {
                   "note": "Butées cran 5",
                   "pulleyRatio": null,
                   "lastPulleyRatio": null,
-                  "weightIncrementKg": 2.0,
                   "currentFeeling": "TARGET",
                   "lastFeeling": "EASY",
                   "history": [

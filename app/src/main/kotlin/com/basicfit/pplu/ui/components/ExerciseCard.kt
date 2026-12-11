@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TrackChanges
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,7 +93,6 @@ fun ExerciseCard(
     onStartRestTimer: (Int) -> Unit,
     onOpenWarmup: () -> Unit,
     onOpenPlateCalculator: () -> Unit,
-    onOpenWeightIncrement: () -> Unit,
     onSetPulleyRatio: (Int) -> Unit,
     onPrefillSets: () -> Unit,
     onApplyProgressionTarget: () -> Unit,
@@ -124,7 +122,6 @@ fun ExerciseCard(
     val weightStepKg = remember(variant, normRecord) {
         ProgressionEngine.resolveWeightStepKg(variant, normRecord)
     }
-    val hasCustomStep = normRecord.weightIncrementKg != null
     val isConverted = isPulley && curRatio != lastRatio
 
     val lastSummary = remember(normRecord.lastSets) {
@@ -340,41 +337,6 @@ fun ExerciseCard(
                     containerColor = if (isSetsDeload) ObsidianColors.WarningContainer else ObsidianColors.SurfaceVariant
                 )
                 SpecTagChip(text = exercise.rir, color = ObsidianColors.TextSecondary, containerColor = ObsidianColors.SurfaceVariant)
-
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (hasCustomStep) ObsidianColors.InfoContainer else ObsidianColors.SurfaceVariant,
-                    border = BorderStroke(
-                        1.dp,
-                        if (hasCustomStep) ObsidianColors.Info.copy(alpha = 0.45f) else ObsidianColors.OutlineSubtle
-                    ),
-                    modifier = Modifier.clickable {
-                        focusManager.clearFocus()
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onOpenWeightIncrement()
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = "Palier de charge",
-                            tint = if (hasCustomStep) ObsidianColors.InfoLight else ObsidianColors.TextSecondary,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "±${PlateCalculator.formatPreciseWeight(weightStepKg)} kg",
-                            style = TabularNumericStyle.copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (hasCustomStep) ObsidianColors.InfoLight else ObsidianColors.TextSecondary
-                            )
-                        )
-                    }
-                }
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),

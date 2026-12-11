@@ -142,10 +142,8 @@ class PpluDatabaseMigrationTest {
             assertEquals("Haltères", snap.records["0_0_0"]?.note)
             assertEquals(false, snap.sessionLogs.single().isDeload)
 
-            repo.setWeightIncrement(0, 0, 0, 2.0)
             repo.setCurrentFeeling(0, 0, 0, EffortFeeling.EASY)
             val updated = repo.getSnapshot().records["0_0_0"]!!
-            assertEquals(2.0, updated.weightIncrementKg!!, 0.001)
             assertEquals(EffortFeeling.EASY, updated.currentFeeling)
         } finally {
             migratedDb.close()

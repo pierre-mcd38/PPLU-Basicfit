@@ -7,7 +7,6 @@ import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.EquipmentBarCategory
-import com.basicfit.pplu.domain.logic.PlateCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.ArchivePreview
@@ -273,18 +272,6 @@ class WorkoutViewModel(
         val editKey = "note_${workoutIdx}_${origIdx}_${variantIdx}"
         scheduleDebouncedEdit(editKey) {
             repository.updateNote(workoutIdx, origIdx, variantIdx, note)
-        }
-    }
-
-    fun setWeightIncrement(workoutIdx: Int, origIdx: Int, variantIdx: Int, incrementKg: Double?) {
-        viewModelScope.launch {
-            flushPendingEdits()
-            repository.setWeightIncrement(workoutIdx, origIdx, variantIdx, incrementKg)
-            if (incrementKg == null) {
-                emitMessage("Palier automatique rétabli")
-            } else {
-                emitMessage("Palier ±${PlateCalculator.formatPreciseWeight(incrementKg)} kg enregistré")
-            }
         }
     }
 

@@ -192,7 +192,7 @@ class WorkoutRepositoryOperationsTest {
     }
 
     @Test
-    fun coachingOperationsPersistIncrementFeelingAndDeloadArchive() = runTest {
+    fun coachingOperationsPersistFeelingAndDeloadArchive() = runTest {
         val seedJson = """
             {
               "version": 7,
@@ -214,16 +214,14 @@ class WorkoutRepositoryOperationsTest {
             ImportMode.REPLACE
         )
 
-        repository.setWeightIncrement(0, 0, 0, 7.0)
         repository.setCurrentFeeling(0, 0, 0, EffortFeeling.TARGET)
         val deload = DeloadConfig(enabled = true, mode = DeloadMode.LOAD_MINUS_15)
         val (applied, _) = repository.applyProgressionTarget(0, 0, 0, deload)
         assertTrue(applied)
 
         val midRec = repository.getSnapshot().records["0_0_0"]!!
-        assertEquals(7.0, midRec.weightIncrementKg!!, 0.001)
         assertEquals(EffortFeeling.TARGET, midRec.currentFeeling)
-        assertEquals("56", midRec.currentSets[0].kg)
+        assertEquals("60", midRec.currentSets[0].kg)
 
         val archiveRes = repository.archiveWorkoutSession(0, deload)
         assertTrue(requireNotNull(archiveRes.createdLog).isDeload)

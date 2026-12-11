@@ -49,8 +49,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.logic.PlateCalculator
-import com.basicfit.pplu.domain.logic.ProgressionEngine
-import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WarmupCalculator
 import com.basicfit.pplu.domain.model.DeloadConfig
@@ -61,7 +59,6 @@ import com.basicfit.pplu.ui.components.ExerciseCard
 import com.basicfit.pplu.ui.components.HistoryBottomSheet
 import com.basicfit.pplu.ui.components.PlateCalculatorBottomSheet
 import com.basicfit.pplu.ui.components.WarmupBottomSheet
-import com.basicfit.pplu.ui.components.WeightIncrementBottomSheet
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 
@@ -87,7 +84,6 @@ fun WorkoutScreen(
     var warmupTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
     var plateTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
     var historyTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
-    var weightIncrementTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
     var showArchiveConfirm by remember { mutableStateOf(false) }
     var showResetDurationConfirm by remember { mutableStateOf(false) }
     var showDeloadDialog by remember { mutableStateOf(false) }
@@ -350,9 +346,6 @@ fun WorkoutScreen(
                 onOpenPlateCalculator = {
                     plateTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
                 },
-                onOpenWeightIncrement = {
-                    weightIncrementTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
-                },
                 onSetPulleyRatio = { ratio -> viewModel.setPulleyRatio(wIdx, origIdx, vIdx, ratio) },
                 onPrefillSets = { viewModel.prefillFromLastSession(wIdx, origIdx, vIdx) },
                 onApplyProgressionTarget = { viewModel.applyProgressionTarget(wIdx, origIdx, vIdx) },
@@ -487,31 +480,6 @@ fun WorkoutScreen(
                     viewModel.deleteHistoryEntry(target.workoutIdx, target.origIdx, target.variantIdx, hIdx)
                 },
                 onDismiss = { historyTarget = null }
-            )
-        }
-    }
-
-    // BottomSheet Palier de charge par variante
-    weightIncrementTarget?.let { target ->
-        val ex = PpluProgram.exerciseAt(target.workoutIdx, target.origIdx)
-        val variant = ex?.variants?.getOrNull(target.variantIdx)
-        if (ex != null && variant != null) {
-            val rec = SetValidationEngine.normalizeRecord(
-                state.snapshot.records[RecordKey(target.workoutIdx, target.origIdx, target.variantIdx).toStorageKey()],
-                ex.numSets
-            )
-            val isPulley = PulleyCalculator.isPulleyVariant(variant)
-            val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(rec.pulleyRatio) else 1
-            val defaultAuto = if (curRatio == 2) 5.0 else 2.5
-            WeightIncrementBottomSheet(
-                variant = variant,
-                currentCustomIncrementKg = rec.weightIncrementKg,
-                effectiveIncrementKg = ProgressionEngine.resolveWeightStepKg(variant, rec),
-                defaultAutoIncrementKg = defaultAuto,
-                onSelectIncrement = { nextStep ->
-                    viewModel.setWeightIncrement(target.workoutIdx, target.origIdx, target.variantIdx, nextStep)
-                },
-                onDismiss = { weightIncrementTarget = null }
             )
         }
     }
@@ -704,7 +672,7 @@ private fun DeloadActivationDialog(
                     Triple(
                         DeloadMode.LOAD_MINUS_15,
                         "-15 % sur la charge",
-                        "Le coach ajuste automatiquement les poids conseillés au palier de chaque variante."
+                        "Le coach allège automatiquement les charges conseillées de 15 %."
                     ),
                     Triple(
                         DeloadMode.SETS_MINUS_1,

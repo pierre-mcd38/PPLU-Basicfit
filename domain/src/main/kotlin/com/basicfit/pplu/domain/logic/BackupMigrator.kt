@@ -455,7 +455,6 @@ object BackupMigrator {
                     note = mergedNote,
                     pulleyRatio = incRec.pulleyRatio ?: locRec.pulleyRatio,
                     lastPulleyRatio = incRec.lastPulleyRatio ?: locRec.lastPulleyRatio,
-                    weightIncrementKg = incRec.weightIncrementKg ?: locRec.weightIncrementKg,
                     currentFeeling = mergedCurrentFeeling,
                     lastFeeling = mergedLastFeeling,
                     history = mergedHistory

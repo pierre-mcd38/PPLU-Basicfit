@@ -65,8 +65,7 @@ object SetValidationEngine {
         while (last.size < numSets) last.add(ArchivedSetEntry())
         return base.copy(
             currentSets = cur,
-            lastSets = last,
-            weightIncrementKg = ProgressionEngine.sanitizeWeightIncrement(base.weightIncrementKg)
+            lastSets = last
         )
     }
 

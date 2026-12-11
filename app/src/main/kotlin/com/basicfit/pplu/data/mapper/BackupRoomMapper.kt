@@ -80,7 +80,6 @@ object BackupRoomMapper {
                     note = rec.note,
                     pulleyRatio = rec.pulleyRatio,
                     lastPulleyRatio = rec.lastPulleyRatio,
-                    weightIncrementKg = rec.weightIncrementKg,
                     currentFeeling = rec.currentFeeling?.name,
                     lastFeeling = rec.lastFeeling?.name
                 )
@@ -152,7 +151,6 @@ object BackupRoomMapper {
             note = entity.note,
             pulleyRatio = entity.pulleyRatio,
             lastPulleyRatio = entity.lastPulleyRatio,
-            weightIncrementKg = entity.weightIncrementKg,
             currentFeeling = EffortFeeling.fromStorage(entity.currentFeeling),
             lastFeeling = EffortFeeling.fromStorage(entity.lastFeeling),
             history = historyList
@@ -257,7 +255,6 @@ object BackupRoomMapper {
                 note = entity.note,
                 pulleyRatio = entity.pulleyRatio,
                 lastPulleyRatio = entity.lastPulleyRatio,
-                weightIncrementKg = entity.weightIncrementKg,
                 currentFeeling = EffortFeeling.fromStorage(entity.currentFeeling),
                 lastFeeling = EffortFeeling.fromStorage(entity.lastFeeling),
                 history = historyList

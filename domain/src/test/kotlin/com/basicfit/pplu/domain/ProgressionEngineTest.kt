@@ -74,35 +74,6 @@ class ProgressionEngineTest {
     }
 
     @Test
-    fun usesCustomWeightIncrementPerVariantOverDefault() {
-        val ex = PpluProgram.exerciseAt(0, 0)!!
-        val v = ex.variants[0]
-        val rec7 = ExerciseRecord(
-            weightIncrementKg = 7.0,
-            lastSets = listOf(
-                ArchivedSetEntry("49", "8"),
-                ArchivedSetEntry("49", "8"),
-                ArchivedSetEntry("49", "8")
-            )
-        )
-        val advice7 = ProgressionEngine.getAdvice(ex, v, rec7) as ProgressionAdvice.UpWeight
-        assertEquals(56.0, advice7.nextKg!!, 0.001)
-        assertEquals(7.0, advice7.stepKg, 0.001)
-
-        val rec125 = rec7.copy(
-            weightIncrementKg = 1.25,
-            lastSets = listOf(
-                ArchivedSetEntry("20", "8"),
-                ArchivedSetEntry("20", "8"),
-                ArchivedSetEntry("20", "8")
-            )
-        )
-        val advice125 = ProgressionEngine.getAdvice(ex, v, rec125) as ProgressionAdvice.UpWeight
-        assertEquals(21.25, advice125.nextKg!!, 0.001)
-        assertEquals(1.25, advice125.stepKg, 0.001)
-    }
-
-    @Test
     fun refinesAdviceBasedOnEffortFeeling() {
         val ex = PpluProgram.exerciseAt(0, 0)!! // 3 x 6-8
         val v = ex.variants[0]
@@ -143,7 +114,6 @@ class ProgressionEngineTest {
         val ex = PpluProgram.exerciseAt(0, 0)!! // 3 sets
         val v = ex.variants[0]
         val rec = ExerciseRecord(
-            weightIncrementKg = 5.0,
             lastSets = listOf(
                 ArchivedSetEntry("100", "8"),
                 ArchivedSetEntry("100", "8"),
