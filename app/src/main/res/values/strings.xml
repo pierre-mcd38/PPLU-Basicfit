@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PPLU Native</string>
+    <string name="shortcut_push_short">PUSH</string>
+    <string name="shortcut_push_long">Séance 1 : PUSH</string>
+    <string name="shortcut_pull_short">PULL</string>
+    <string name="shortcut_pull_long">Séance 2 : PULL</string>
+    <string name="shortcut_legs_short">LEGS</string>
+    <string name="shortcut_legs_long">Séance 3 : LEGS</string>
+    <string name="shortcut_upper_short">UPPER</string>
+    <string name="shortcut_upper_long">Séance 4 : UPPER</string>
+    <string name="widget_streak_description">Prochaine séance et série hebdomadaire PPLU</string>
 </resources>

@@ -255,4 +255,46 @@ class SetValidationEngineTest {
         assertEquals("8", applied.currentSets[1].reps)
         assertEquals("8", applied.currentSets[2].reps)
     }
+
+    @Test
+    fun archiveWorkoutSessionPopulatesPrHighlightsWhenPrIsBeaten() {
+        val snapshot = BackupMigrator.createEmptySnapshot().copy(
+            records = mapOf(
+                "0_0_0" to ExerciseRecord(
+                    currentSets = listOf(
+                        CurrentSetEntry("85", "8", true),
+                        CurrentSetEntry("90", "8", true),
+                        CurrentSetEntry("85", "8", true)
+                    ),
+                    lastSets = listOf(
+                        ArchivedSetEntry("80", "8"),
+                        ArchivedSetEntry("80", "8"),
+                        ArchivedSetEntry("80", "8")
+                    ),
+                    history = listOf(
+                        HistoryEntry(
+                            date = "01/12/26",
+                            sets = listOf(
+                                ArchivedSetEntry("80", "8"),
+                                ArchivedSetEntry("80", "8"),
+                                ArchivedSetEntry("80", "8")
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val res = SetValidationEngine.archiveWorkoutSession(
+            snapshot = snapshot,
+            workoutIdx = 0,
+            todayDateLabel = "11/12/26",
+            nowMs = 1765450000000L
+        )
+        val log = requireNotNull(res.createdLog)
+        assertEquals(1, log.prCount)
+        assertEquals(1, log.prHighlights.size)
+        assertEquals("Chest Press convergente / assise", log.prHighlights.first().exerciseName)
+        assertEquals("90 kg × 8", log.prHighlights.first().bestSetLabel)
+    }
 }

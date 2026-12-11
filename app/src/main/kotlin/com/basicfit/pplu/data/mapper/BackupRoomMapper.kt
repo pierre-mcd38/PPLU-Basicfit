@@ -16,6 +16,7 @@ import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.SessionPrHighlight
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import kotlinx.serialization.encodeToString
 
@@ -172,7 +173,8 @@ object BackupRoomMapper {
             totalVolumeKg = log.totalVolumeKg,
             prCount = log.prCount,
             setsByVolumeGroupJson = json.encodeToString(stringKeyMap),
-            isDeload = log.isDeload
+            isDeload = log.isDeload,
+            prHighlightsJson = json.encodeToString(log.prHighlights)
         )
     }
 
@@ -184,6 +186,9 @@ object BackupRoomMapper {
             val idx = k.toIntOrNull() ?: return@mapNotNull null
             idx to v
         }.toMap()
+        val prHighlights = runCatching {
+            json.decodeFromString<List<SessionPrHighlight>>(entity.prHighlightsJson)
+        }.getOrDefault(emptyList())
 
         return WorkoutSessionLog(
             id = entity.id,
@@ -197,7 +202,8 @@ object BackupRoomMapper {
             totalVolumeKg = entity.totalVolumeKg,
             prCount = entity.prCount,
             setsByVolumeGroup = intKeyMap,
-            isDeload = entity.isDeload
+            isDeload = entity.isDeload,
+            prHighlights = prHighlights
         )
     }
 

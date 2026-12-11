@@ -20,3 +20,7 @@
 # Keep Service & BroadcastReceiver
 -keep class com.basicfit.pplu.platform.timer.RestTimerService { *; }
 -keep class com.basicfit.pplu.platform.timer.RestTimerService$AlarmReceiver { *; }
+
+# Keep Glance Widgets & Health Connect Rationale
+-keep class com.basicfit.pplu.platform.widget.** { *; }
+-keep class com.basicfit.pplu.platform.health.** { *; }

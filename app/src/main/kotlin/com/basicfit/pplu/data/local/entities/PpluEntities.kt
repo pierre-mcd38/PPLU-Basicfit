@@ -140,5 +140,7 @@ data class WorkoutSessionLogEntity(
     @ColumnInfo(name = "sets_by_volume_group_json")
     val setsByVolumeGroupJson: String,
     @ColumnInfo(name = "is_deload", defaultValue = "0")
-    val isDeload: Boolean = false
+    val isDeload: Boolean = false,
+    @ColumnInfo(name = "pr_highlights_json", defaultValue = "'[]'")
+    val prHighlightsJson: String = "[]"
 )

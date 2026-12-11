@@ -3,7 +3,10 @@ package com.basicfit.pplu.domain.logic
 import com.basicfit.pplu.domain.model.AnalyticsDashboard
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.CalendarDayStatus
+import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WeeklyMuscleVolume
+import com.basicfit.pplu.domain.model.WidgetDashboardSummary
 import com.basicfit.pplu.domain.program.PpluProgram
 import java.time.DayOfWeek
 import java.time.Instant
@@ -137,6 +140,83 @@ object WorkoutAnalyticsEngine {
             calendarDays = calendarDays,
             weeklyVolume = weeklyVolume,
             recentLogs = logsSorted
+        )
+    }
+
+    fun computeWidgetSummary(
+        snapshot: BackupSnapshot,
+        nowMs: Long,
+        deload: DeloadConfig = DeloadConfig(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): WidgetDashboardSummary {
+        val dashboard = computeDashboard(snapshot, nowMs, zoneId)
+        val today = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate()
+        val currentWeekMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+        val activeSession = snapshot.sessionStartTimes
+            .mapNotNull { (k, startedAtMs) ->
+                val wIdx = k.toIntOrNull() ?: return@mapNotNull null
+                if (wIdx !in PpluProgram.workouts.indices) return@mapNotNull null
+                val elapsed = nowMs - startedAtMs
+                if (startedAtMs > 0L && elapsed in 0L..SetValidationEngine.SESSION_STALE_MS) {
+                    wIdx to startedAtMs
+                } else {
+                    null
+                }
+            }
+            .maxByOrNull { it.second }
+
+        val nextWorkoutIdx: Int
+        val isSessionInProgress: Boolean
+        val inProgressDoneSets: Int
+        val inProgressTotalSets: Int
+
+        if (activeSession != null) {
+            nextWorkoutIdx = activeSession.first
+            isSessionInProgress = true
+            val stats = SetValidationEngine.computeSessionStats(snapshot, nextWorkoutIdx, nowMs, deload)
+            inProgressDoneSets = stats.doneSets
+            inProgressTotalSets = stats.totalSets
+        } else {
+            val latestLog = dashboard.recentLogs.firstOrNull()
+            nextWorkoutIdx = if (latestLog != null) {
+                (latestLog.workoutIdx + 1) % PpluProgram.workouts.size
+            } else {
+                0
+            }
+            isSessionInProgress = false
+            inProgressDoneSets = 0
+            inProgressTotalSets = 0
+        }
+
+        val workout = PpluProgram.workouts[nextWorkoutIdx]
+
+        val completedWorkoutIndicesThisWeek = dashboard.recentLogs
+            .filter { log ->
+                val date = Instant.ofEpochMilli(log.completedAtMs).atZone(zoneId).toLocalDate()
+                !date.isBefore(currentWeekMonday) && !date.isAfter(today)
+            }
+            .map { it.workoutIdx }
+            .toSet()
+
+        val streakStatus = when {
+            dashboard.streakWeeks > 0 && dashboard.sessionsThisWeek > 0 -> StreakStatus.SECURED_THIS_WEEK
+            dashboard.streakWeeks > 0 && dashboard.sessionsThisWeek == 0 -> StreakStatus.AT_RISK
+            else -> StreakStatus.INACTIVE
+        }
+
+        return WidgetDashboardSummary(
+            nextWorkoutIdx = nextWorkoutIdx,
+            nextWorkoutShortTab = workout.shortTab,
+            nextWorkoutTitle = workout.title,
+            isSessionInProgress = isSessionInProgress,
+            inProgressDoneSets = inProgressDoneSets,
+            inProgressTotalSets = inProgressTotalSets,
+            streakWeeks = dashboard.streakWeeks,
+            streakStatus = streakStatus,
+            sessionsThisWeek = dashboard.sessionsThisWeek,
+            completedWorkoutIndicesThisWeek = completedWorkoutIndicesThisWeek,
+            lastSessionDateLabel = dashboard.recentLogs.firstOrNull()?.dateLabel
         )
     }
 

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_push"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_push"
+        android:shortcutShortLabel="@string/shortcut_push_short"
+        android:shortcutLongLabel="@string/shortcut_push_long">
+        <intent
+            android:action="com.basicfit.pplu.ACTION_OPEN_WORKOUT"
+            android:targetPackage="com.basicfit.pplu.kt"
+            android:targetClass="com.basicfit.pplu.MainActivity">
+            <extra android:name="extra_workout_idx" android:value="0" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_pull"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_pull"
+        android:shortcutShortLabel="@string/shortcut_pull_short"
+        android:shortcutLongLabel="@string/shortcut_pull_long">
+        <intent
+            android:action="com.basicfit.pplu.ACTION_OPEN_WORKOUT"
+            android:targetPackage="com.basicfit.pplu.kt"
+            android:targetClass="com.basicfit.pplu.MainActivity">
+            <extra android:name="extra_workout_idx" android:value="1" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_legs"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_legs"
+        android:shortcutShortLabel="@string/shortcut_legs_short"
+        android:shortcutLongLabel="@string/shortcut_legs_long">
+        <intent
+            android:action="com.basicfit.pplu.ACTION_OPEN_WORKOUT"
+            android:targetPackage="com.basicfit.pplu.kt"
+            android:targetClass="com.basicfit.pplu.MainActivity">
+            <extra android:name="extra_workout_idx" android:value="2" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_upper"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_upper"
+        android:shortcutShortLabel="@string/shortcut_upper_short"
+        android:shortcutLongLabel="@string/shortcut_upper_long">
+        <intent
+            android:action="com.basicfit.pplu.ACTION_OPEN_WORKOUT"
+            android:targetPackage="com.basicfit.pplu.kt"
+            android:targetClass="com.basicfit.pplu.MainActivity">
+            <extra android:name="extra_workout_idx" android:value="3" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -18,9 +18,12 @@ import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Génère des fiches Story HD 9:16 (1080×1920) natives via Android Canvas
@@ -244,6 +247,371 @@ object StoryCardRenderer {
         return bitmap
     }
 
+    fun renderPostSessionRecapBitmap(log: WorkoutSessionLog, streakWeeks: Int = 0): Bitmap {
+        val safeIdx = log.workoutIdx.coerceIn(PpluProgram.workouts.indices)
+        val workout = PpluProgram.workouts[safeIdx]
+
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        // Fond Obsidian profond + halos Indigo & Emerald
+        val bgPaint = Paint().apply {
+            color = Color.parseColor("#090B10")
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), bgPaint)
+
+        val topGlowPaint = Paint().apply {
+            shader = RadialGradient(
+                WIDTH * 0.88f,
+                160f,
+                740f,
+                Color.parseColor("#2E7C6CF6"),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), 1000f, topGlowPaint)
+
+        val bottomGlowPaint = Paint().apply {
+            shader = RadialGradient(
+                WIDTH * 0.14f,
+                HEIGHT - 220f,
+                680f,
+                Color.parseColor("#2422C58B"),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, HEIGHT - 960f, WIDTH.toFloat(), HEIGHT.toFloat(), bottomGlowPaint)
+
+        // Barre supérieure Indigo -> Emerald
+        val topBarPaint = Paint().apply {
+            shader = LinearGradient(
+                0f,
+                0f,
+                WIDTH.toFloat(),
+                0f,
+                Color.parseColor("#7C6CF6"),
+                Color.parseColor("#22C58B"),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), 12f, topBarPaint)
+
+        // Eyebrow + badges
+        val eyebrowPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#94A3B8")
+            textSize = 24f
+            letterSpacing = 0.14f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        canvas.drawText("PPLU • BASIC-FIT", 64f, 118f, eyebrowPaint)
+
+        var rightBadgeX = WIDTH - 64f
+        if (log.isDeload) {
+            rightBadgeX = drawPillBadge(
+                canvas = canvas,
+                label = "DELOAD",
+                rightX = rightBadgeX,
+                centerY = 108f,
+                bgColor = Color.parseColor("#2D2312"),
+                borderColor = Color.parseColor("#F59E0B"),
+                textColor = Color.parseColor("#FCD34D")
+            ) - 14f
+        }
+        drawPillBadge(
+            canvas = canvas,
+            label = "RECAP SÉANCE",
+            rightX = rightBadgeX,
+            centerY = 108f,
+            bgColor = Color.parseColor("#242048"),
+            borderColor = Color.parseColor("#7C6CF6"),
+            textColor = Color.parseColor("#B5ADFF")
+        )
+
+        // Grand titre séance
+        val heroTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F1F5F9")
+            textSize = 96f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        canvas.drawText(workout.shortTab, 64f, 240f, heroTitlePaint)
+
+        val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#94A3B8")
+            textSize = 26f
+        }
+        drawEllipsizedText(canvas, workout.subtitle, 64f, 294f, WIDTH - 128f, subtitlePaint)
+
+        // Chip date
+        val dateText = log.dateLabel.ifBlank { "Séance archivée" }
+        val dateTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#E2E8F0")
+            textSize = 26f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val datePadX = 24f
+        val dateChipW = dateTextPaint.measureText(dateText) + datePadX * 2f
+        val dateChipRect = RectF(64f, 336f, 64f + dateChipW, 396f)
+        val chipBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#1A202E")
+            style = Paint.Style.FILL
+        }
+        val chipBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#263044")
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+        }
+        canvas.drawRoundRect(dateChipRect, 999f, 999f, chipBgPaint)
+        canvas.drawRoundRect(dateChipRect, 999f, 999f, chipBorderPaint)
+        canvas.drawText(dateText, 64f + datePadX, 375f, dateTextPaint)
+
+        // Grille 2x2 KPI
+        val cardFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#121620")
+            style = Paint.Style.FILL
+        }
+        val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#263044")
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f
+        }
+
+        val gridTop = 448f
+        val gridGap = 24f
+        val cardW = (WIDTH - 128f - gridGap) / 2f
+        val cardH = 224f
+
+        val durationValue = log.durationMin?.takeIf { it > 0 }?.let { "$it min" } ?: "—"
+        val tonnageValue = formatTonnage(log.totalVolumeKg)
+        val setsValue = "${log.completedSets} / ${log.totalSets}"
+        val prValue = "${log.prCount}"
+
+        drawRecapKpiCard(
+            canvas, 64f, gridTop, cardW, cardH,
+            label = "DURÉE",
+            value = durationValue,
+            accentHex = "#38BDF8",
+            cardFillPaint = cardFillPaint,
+            cardBorderPaint = cardBorderPaint
+        )
+        drawRecapKpiCard(
+            canvas, 64f + cardW + gridGap, gridTop, cardW, cardH,
+            label = "TONNAGE",
+            value = tonnageValue,
+            accentHex = "#F59E0B",
+            cardFillPaint = cardFillPaint,
+            cardBorderPaint = cardBorderPaint
+        )
+        drawRecapKpiCard(
+            canvas, 64f, gridTop + cardH + gridGap, cardW, cardH,
+            label = "SÉRIES",
+            value = setsValue,
+            accentHex = "#7C6CF6",
+            cardFillPaint = cardFillPaint,
+            cardBorderPaint = cardBorderPaint
+        )
+        drawRecapKpiCard(
+            canvas, 64f + cardW + gridGap, gridTop + cardH + gridGap, cardW, cardH,
+            label = "PR DU JOUR",
+            value = prValue,
+            accentHex = if (log.prCount > 0) "#22C58B" else "#94A3B8",
+            cardFillPaint = cardFillPaint,
+            cardBorderPaint = cardBorderPaint
+        )
+
+        // Carte Highlights / PR du jour
+        val highlightTop = gridTop + (cardH * 2f) + gridGap + 34f
+        val highlightBottom = HEIGHT - 230f
+        val highlightRect = RectF(64f, highlightTop, WIDTH - 64f, highlightBottom)
+        canvas.drawRoundRect(highlightRect, 28f, 28f, cardFillPaint)
+        canvas.drawRoundRect(highlightRect, 28f, 28f, cardBorderPaint)
+
+        val sectionHeaderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (log.prCount > 0) Color.parseColor("#6EE7B7") else Color.parseColor("#B5ADFF")
+            textSize = 24f
+            letterSpacing = 0.10f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val sectionTitle = if (log.prCount > 0) "RECORDS PERSONNELS (PR)" else "BILAN DE SÉANCE"
+        canvas.drawText(sectionTitle, 102f, highlightTop + 56f, sectionHeaderPaint)
+
+        val dividerPaint = Paint().apply {
+            color = Color.parseColor("#263044")
+            strokeWidth = 2f
+        }
+        canvas.drawLine(102f, highlightTop + 82f, WIDTH - 102f, highlightTop + 82f, dividerPaint)
+
+        when {
+            log.prHighlights.isNotEmpty() -> {
+                val maxVisible = 5
+                val visible = log.prHighlights.take(maxVisible)
+                val rowStartY = highlightTop + 144f
+                val rowStep = 104f
+                val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#F1F5F9")
+                    textSize = 28f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                }
+                val perfPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#6EE7B7")
+                    textSize = 25f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                }
+                val rowBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#1A202E")
+                    style = Paint.Style.FILL
+                }
+                val badgeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#102B24")
+                    style = Paint.Style.FILL
+                }
+                val badgeBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#22C58B")
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2f
+                }
+
+                visible.forEachIndexed { idx, pr ->
+                    val cy = rowStartY + idx * rowStep
+                    val rowRect = RectF(98f, cy - 44f, WIDTH - 98f, cy + 40f)
+                    canvas.drawRoundRect(rowRect, 18f, 18f, rowBgPaint)
+
+                    val badgeText = pr.bestSetLabel
+                    val badgeW = perfPaint.measureText(badgeText) + 36f
+                    val badgeRect = RectF(WIDTH - 116f - badgeW, cy - 28f, WIDTH - 116f, cy + 24f)
+                    canvas.drawRoundRect(badgeRect, 14f, 14f, badgeBgPaint)
+                    canvas.drawRoundRect(badgeRect, 14f, 14f, badgeBorderPaint)
+                    canvas.drawText(badgeText, badgeRect.left + 18f, cy + 7f, perfPaint)
+
+                    val maxNameW = (badgeRect.left - 24f) - 124f
+                    drawEllipsizedText(canvas, pr.exerciseName, 124f, cy + 8f, maxNameW, namePaint)
+                }
+
+                if (log.prHighlights.size > maxVisible) {
+                    val morePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.parseColor("#94A3B8")
+                        textSize = 24f
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    }
+                    val remaining = log.prHighlights.size - maxVisible
+                    canvas.drawText(
+                        "+$remaining autre(s) record(s) battu(s)",
+                        102f,
+                        highlightBottom - 36f,
+                        morePaint
+                    )
+                }
+            }
+            log.prCount > 0 -> {
+                val msgPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#F1F5F9")
+                    textSize = 36f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                }
+                canvas.drawText(
+                    "${log.prCount} record(s) personnel(s) battu(s)",
+                    102f,
+                    highlightTop + 172f,
+                    msgPaint
+                )
+                val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#94A3B8")
+                    textSize = 26f
+                }
+                canvas.drawText(
+                    "${log.exercisesCount} exercice(s) validé(s) sur cette séance",
+                    102f,
+                    highlightTop + 224f,
+                    subPaint
+                )
+            }
+            else -> {
+                val msgPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#F1F5F9")
+                    textSize = 36f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                }
+                canvas.drawText(
+                    "${log.exercisesCount} exercice(s) validé(s)",
+                    102f,
+                    highlightTop + 166f,
+                    msgPaint
+                )
+                val ratio = if (log.totalSets > 0) {
+                    (log.completedSets.toFloat() / log.totalSets.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    1f
+                }
+                val pct = (ratio * 100f).roundToInt()
+                val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#94A3B8")
+                    textSize = 26f
+                }
+                canvas.drawText(
+                    "Complétion : $pct % (${log.completedSets}/${log.totalSets} séries)",
+                    102f,
+                    highlightTop + 216f,
+                    subPaint
+                )
+                val barBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#232B3D")
+                    style = Paint.Style.FILL
+                }
+                val barFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(
+                        102f, 0f, WIDTH - 102f, 0f,
+                        Color.parseColor("#7C6CF6"),
+                        Color.parseColor("#22C58B"),
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                val barRect = RectF(102f, highlightTop + 258f, WIDTH - 102f, highlightTop + 286f)
+                canvas.drawRoundRect(barRect, 14f, 14f, barBg)
+                val fillW = (barRect.width() * ratio).coerceAtLeast(28f)
+                val fillRect = RectF(barRect.left, barRect.top, barRect.left + fillW, barRect.bottom)
+                canvas.drawRoundRect(fillRect, 14f, 14f, barFill)
+            }
+        }
+
+        // Footer streak + signature
+        if (streakWeeks > 0) {
+            val streakLabel = "🔥 $streakWeeks sem. de régularité"
+            val streakTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#FCD34D")
+                textSize = 28f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val streakW = streakTextPaint.measureText(streakLabel) + 52f
+            val streakLeft = (WIDTH - streakW) / 2f
+            val streakRect = RectF(streakLeft, HEIGHT - 186f, streakLeft + streakW, HEIGHT - 122f)
+            val streakBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#2D2312")
+                style = Paint.Style.FILL
+            }
+            val streakBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#F59E0B")
+                style = Paint.Style.STROKE
+                strokeWidth = 2f
+            }
+            canvas.drawRoundRect(streakRect, 999f, 999f, streakBg)
+            canvas.drawRoundRect(streakRect, 999f, 999f, streakBorder)
+            canvas.drawText(streakLabel, streakLeft + 26f, HEIGHT - 144f, streakTextPaint)
+        }
+
+        val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#64748B")
+            textSize = 22f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val footerText = "PPLU Native • 100% Hors-ligne"
+        val footerW = footerPaint.measureText(footerText)
+        canvas.drawText(footerText, (WIDTH - footerW) / 2f, HEIGHT - 66f, footerPaint)
+
+        return bitmap
+    }
+
     fun writeBitmapToCacheUri(context: Context, bitmap: Bitmap, fileName: String): Uri {
         val dir = File(context.cacheDir, "stories").apply { mkdirs() }
         val file = File(dir, fileName)
@@ -281,6 +649,108 @@ object StoryCardRenderer {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return Intent.createChooser(intent, "Partager les 4 fiches PNG")
+    }
+
+    fun buildPostSessionRecapShareIntent(
+        context: Context,
+        log: WorkoutSessionLog,
+        streakWeeks: Int = 0
+    ): Intent {
+        val safeIdx = log.workoutIdx.coerceIn(PpluProgram.workouts.indices)
+        val workout = PpluProgram.workouts[safeIdx]
+        val bmp = renderPostSessionRecapBitmap(log, streakWeeks)
+        val safeId = log.id.ifBlank { "${safeIdx}_${log.completedAtMs}" }.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+        val uri = writeBitmapToCacheUri(context, bmp, "PPLU_${workout.id}_recap_$safeId.png")
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Recap ${workout.shortTab} (${log.dateLabel})")
+            putExtra(Intent.EXTRA_TEXT, "Séance ${workout.shortTab} terminée — ${log.completedSets}/${log.totalSets} séries")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return Intent.createChooser(intent, "Partager le recap ${workout.shortTab}")
+    }
+
+    private fun drawRecapKpiCard(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        label: String,
+        value: String,
+        accentHex: String,
+        cardFillPaint: Paint,
+        cardBorderPaint: Paint
+    ) {
+        val rect = RectF(left, top, left + width, top + height)
+        canvas.drawRoundRect(rect, 28f, 28f, cardFillPaint)
+        canvas.drawRoundRect(rect, 28f, 28f, cardBorderPaint)
+
+        val stripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor(accentHex)
+            style = Paint.Style.FILL
+        }
+        val stripeRect = RectF(left + 28f, top + 28f, left + 76f, top + 36f)
+        canvas.drawRoundRect(stripeRect, 4f, 4f, stripePaint)
+
+        val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#94A3B8")
+            textSize = 23f
+            letterSpacing = 0.08f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        canvas.drawText(label, left + 28f, top + 84f, labelPaint)
+
+        val valuePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor(accentHex)
+            textSize = 56f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        drawEllipsizedText(canvas, value, left + 28f, top + 164f, width - 56f, valuePaint)
+    }
+
+    private fun drawPillBadge(
+        canvas: Canvas,
+        label: String,
+        rightX: Float,
+        centerY: Float,
+        bgColor: Int,
+        borderColor: Int,
+        textColor: Int
+    ): Float {
+        val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColor
+            textSize = 20f
+            letterSpacing = 0.08f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val padX = 20f
+        val width = textPaint.measureText(label) + padX * 2f
+        val leftX = rightX - width
+        val rect = RectF(leftX, centerY - 22f, rightX, centerY + 22f)
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = bgColor
+            style = Paint.Style.FILL
+        }
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = borderColor
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+        }
+        canvas.drawRoundRect(rect, 999f, 999f, bgPaint)
+        canvas.drawRoundRect(rect, 999f, 999f, borderPaint)
+        canvas.drawText(label, leftX + padX, centerY + 7f, textPaint)
+        return leftX
+    }
+
+    private fun formatTonnage(volumeKg: Double): String {
+        if (volumeKg <= 0.0) return "0 kg"
+        return if (volumeKg >= 1000.0) {
+            String.format(Locale.FRANCE, "%.1f t", volumeKg / 1000.0)
+        } else {
+            "${volumeKg.roundToInt()} kg"
+        }
     }
 
     private fun drawEllipsizedText(

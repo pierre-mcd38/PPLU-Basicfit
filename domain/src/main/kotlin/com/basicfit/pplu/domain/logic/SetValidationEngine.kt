@@ -14,6 +14,7 @@ import com.basicfit.pplu.domain.model.HistoryPoint
 import com.basicfit.pplu.domain.model.PrSummary
 import com.basicfit.pplu.domain.model.ProgressionAdvice
 import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.SessionPrHighlight
 import com.basicfit.pplu.domain.model.SessionStats
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
@@ -387,6 +388,7 @@ object SetValidationEngine {
         var totalSets = 0
         var totalVolumeKg = 0.0
         var prCount = 0
+        val prHighlights = mutableListOf<SessionPrHighlight>()
         val setsByVolumeGroup = linkedMapOf<Int, Int>()
 
         val startTs = snapshot.sessionStartTimes[workoutIdx.toString()]
@@ -419,6 +421,25 @@ object SetValidationEngine {
 
                 if (computePrAndHistoryPoints(variant, rec).first.currentBeatsPr) {
                     prCount++
+                    val bestSet = activeCurrent
+                        .mapNotNull { s ->
+                            val kg = s.kg.replace(',', '.').trim().toDoubleOrNull() ?: return@mapNotNull null
+                            val reps = s.reps.trim().toIntOrNull() ?: return@mapNotNull null
+                            if (kg <= 0.0 || reps <= 0) return@mapNotNull null
+                            val e1rm = kg * (1.0 + reps / 30.0)
+                            Triple(kg, reps, e1rm)
+                        }
+                        .maxWithOrNull(compareBy<Triple<Double, Int, Double>> { it.third }.thenBy { it.first })
+                    if (bestSet != null) {
+                        val ratioSuffix = if (isPulley && curRatio == 2) " (2:1)" else ""
+                        val bestSetLabel = "${PlateCalculator.formatPreciseWeight(bestSet.first)} kg × ${bestSet.second}$ratioSuffix"
+                        prHighlights.add(
+                            SessionPrHighlight(
+                                exerciseName = variant?.name ?: ex.muscle,
+                                bestSetLabel = bestSetLabel
+                            )
+                        )
+                    }
                 }
 
                 var exFilledSets = 0
@@ -497,7 +518,8 @@ object SetValidationEngine {
             totalVolumeKg = round(totalVolumeKg * 10.0) / 10.0,
             prCount = prCount,
             setsByVolumeGroup = setsByVolumeGroup,
-            isDeload = deload.enabled
+            isDeload = deload.enabled,
+            prHighlights = prHighlights
         )
 
         val nextStartTimes = snapshot.sessionStartTimes.toMutableMap()

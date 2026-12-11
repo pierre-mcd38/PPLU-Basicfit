@@ -3,6 +3,9 @@ package com.basicfit.pplu.domain
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
+import com.basicfit.pplu.domain.model.CurrentSetEntry
+import com.basicfit.pplu.domain.model.ExerciseRecord
+import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -162,5 +165,78 @@ class WorkoutAnalyticsEngineTest {
         assertEquals(0.0, dash.volume7DaysKg, 0.001)
         assertEquals(28, dash.calendarDays.size)
         assertTrue(dash.weeklyVolume.all { it.actualSets == 0 })
+    }
+
+    @Test
+    fun computeWidgetSummaryHandlesInactiveAtRiskSecuredAndInProgressStates() {
+        val now = millisAt("2026-12-10", 12) // Thursday
+
+        // 1. Empty -> INACTIVE, next PUSH (0)
+        val emptySummary = WorkoutAnalyticsEngine.computeWidgetSummary(
+            snapshot = BackupMigrator.createEmptySnapshot(),
+            nowMs = now,
+            zoneId = zone
+        )
+        assertEquals(0, emptySummary.nextWorkoutIdx)
+        assertEquals("PUSH", emptySummary.nextWorkoutShortTab)
+        assertEquals(StreakStatus.INACTIVE, emptySummary.streakStatus)
+        assertEquals(0, emptySummary.streakWeeks)
+        assertEquals(false, emptySummary.isSessionInProgress)
+
+        // 2. Trained last week (2026-12-03), nothing yet this week -> AT_RISK
+        val lastWeekLog = WorkoutSessionLog(
+            id = "0_last",
+            workoutIdx = 0,
+            completedAtMs = millisAt("2026-12-03", 18),
+            dateLabel = "03/12/26",
+            completedSets = 18,
+            totalSets = 18,
+            exercisesCount = 6
+        )
+        val atRiskSummary = WorkoutAnalyticsEngine.computeWidgetSummary(
+            snapshot = BackupMigrator.createEmptySnapshot().copy(sessionLogs = listOf(lastWeekLog)),
+            nowMs = now,
+            zoneId = zone
+        )
+        assertEquals(1, atRiskSummary.nextWorkoutIdx)
+        assertEquals("PULL", atRiskSummary.nextWorkoutShortTab)
+        assertEquals(1, atRiskSummary.streakWeeks)
+        assertEquals(StreakStatus.AT_RISK, atRiskSummary.streakStatus)
+        assertEquals(0, atRiskSummary.sessionsThisWeek)
+
+        // 3. Trained this week (2026-12-08) AND active session on LEGS (2) -> SECURED_THIS_WEEK + in progress
+        val thisWeekLog = WorkoutSessionLog(
+            id = "1_this",
+            workoutIdx = 1,
+            completedAtMs = millisAt("2026-12-08", 18),
+            dateLabel = "08/12/26",
+            completedSets = 18,
+            totalSets = 18,
+            exercisesCount = 6
+        )
+        val securedInProgress = WorkoutAnalyticsEngine.computeWidgetSummary(
+            snapshot = BackupMigrator.createEmptySnapshot().copy(
+                sessionLogs = listOf(thisWeekLog, lastWeekLog),
+                sessionStartTimes = mapOf("2" to (now - 15 * 60_000L)),
+                records = mapOf(
+                    "2_0_0" to ExerciseRecord(
+                        currentSets = listOf(
+                            CurrentSetEntry("100", "8", true),
+                            CurrentSetEntry("100", "8", true),
+                            CurrentSetEntry("100", "8", false)
+                        )
+                    )
+                )
+            ),
+            nowMs = now,
+            zoneId = zone
+        )
+        assertEquals(2, securedInProgress.nextWorkoutIdx)
+        assertEquals("LEGS", securedInProgress.nextWorkoutShortTab)
+        assertEquals(true, securedInProgress.isSessionInProgress)
+        assertEquals(2, securedInProgress.inProgressDoneSets)
+        assertEquals(2, securedInProgress.streakWeeks)
+        assertEquals(StreakStatus.SECURED_THIS_WEEK, securedInProgress.streakStatus)
+        assertEquals(setOf(1), securedInProgress.completedWorkoutIndicesThisWeek)
     }
 }

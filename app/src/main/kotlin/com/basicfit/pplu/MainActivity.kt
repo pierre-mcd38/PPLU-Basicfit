@@ -1,6 +1,8 @@
 package com.basicfit.pplu
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -61,8 +63,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.components.FloatingTimerBar
+import com.basicfit.pplu.ui.story.RecapStoryBottomSheet
 import com.basicfit.pplu.ui.story.StoryPreviewBottomSheet
 import com.basicfit.pplu.ui.system.SystemScreen
 import com.basicfit.pplu.ui.system.SystemViewModel
@@ -70,11 +74,14 @@ import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.PpluTheme
 import com.basicfit.pplu.ui.workout.WorkoutScreen
 import com.basicfit.pplu.ui.workout.WorkoutViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var appContainer: AppContainer
+    private val deepLinkWorkoutFlow = MutableStateFlow<Pair<Long, Int>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,11 +90,15 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         appContainer = (application as PpluApplication).container
+        extractWorkoutIdx(intent)?.let { idx ->
+            deepLinkWorkoutFlow.value = System.nanoTime() to idx
+        }
 
         setContent {
             PpluTheme {
                 PpluRootScreen(
                     container = appContainer,
+                    deepLinkWorkoutFlow = deepLinkWorkoutFlow,
                     onApplyKeepScreenOn = { enabled ->
                         if (enabled) {
                             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -100,10 +111,41 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractWorkoutIdx(intent)?.let { idx ->
+            deepLinkWorkoutFlow.value = System.nanoTime() to idx
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (::appContainer.isInitialized) {
             appContainer.restTimerController.syncClock()
+        }
+    }
+
+    companion object {
+        const val ACTION_OPEN_WORKOUT = "com.basicfit.pplu.ACTION_OPEN_WORKOUT"
+        const val EXTRA_WORKOUT_IDX = "extra_workout_idx"
+
+        fun createOpenWorkoutIntent(context: Context, workoutIdx: Int): Intent {
+            val safeIdx = workoutIdx.coerceIn(0, PpluProgram.workouts.lastIndex)
+            return Intent(context, MainActivity::class.java).apply {
+                action = ACTION_OPEN_WORKOUT
+                putExtra(EXTRA_WORKOUT_IDX, safeIdx)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+        }
+
+        private fun extractWorkoutIdx(intent: Intent?): Int? {
+            if (intent == null) return null
+            if (intent.action != ACTION_OPEN_WORKOUT && !intent.hasExtra(EXTRA_WORKOUT_IDX)) return null
+            val rawInt = intent.getIntExtra(EXTRA_WORKOUT_IDX, -1)
+            if (rawInt in PpluProgram.workouts.indices) return rawInt
+            val rawStr = intent.getStringExtra(EXTRA_WORKOUT_IDX)?.trim()?.toIntOrNull()
+            return rawStr?.takeIf { it in PpluProgram.workouts.indices }
         }
     }
 }
@@ -112,6 +154,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PpluRootScreen(
     container: AppContainer,
+    deepLinkWorkoutFlow: StateFlow<Pair<Long, Int>?>,
     onApplyKeepScreenOn: (Boolean) -> Unit
 ) {
     val workoutVm: WorkoutViewModel = viewModel(
@@ -119,28 +162,46 @@ private fun PpluRootScreen(
             repository = container.repository,
             preferencesStore = container.preferencesStore,
             timerController = container.restTimerController,
-            autoBackupManager = container.autoBackupManager
+            autoBackupManager = container.autoBackupManager,
+            healthConnectManager = container.healthConnectManager,
+            onWidgetRefresh = { container.refreshWidgets() }
         )
     )
     val systemVm: SystemViewModel = viewModel(
         factory = SystemViewModel.Factory(
             repository = container.repository,
             preferencesStore = container.preferencesStore,
-            autoBackupManager = container.autoBackupManager
+            autoBackupManager = container.autoBackupManager,
+            healthConnectManager = container.healthConnectManager,
+            onWidgetRefresh = { container.refreshWidgets() }
         )
     )
 
     val workoutState by workoutVm.uiState.collectAsStateWithLifecycle()
     val systemState by systemVm.uiState.collectAsStateWithLifecycle()
+    val deepLinkTarget by deepLinkWorkoutFlow.collectAsStateWithLifecycle()
 
     var activeMainTab by rememberSaveable { mutableIntStateOf(0) }
     var initializedTab by rememberSaveable { mutableStateOf(false) }
+    var handledDeepLinkId by rememberSaveable { mutableStateOf(0L) }
     var showStorySheet by remember { mutableStateOf(false) }
+    var pendingRecapLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
     var lastFinishedTimerId by remember { mutableStateOf(0L) }
     var askedNotifOnce by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(deepLinkTarget) {
+        val target = deepLinkTarget ?: return@LaunchedEffect
+        if (target.first != handledDeepLinkId) {
+            handledDeepLinkId = target.first
+            initializedTab = true
+            activeMainTab = target.second
+            workoutVm.selectWorkout(target.second)
+            workoutVm.persistSelectedTab(target.second)
+        }
+    }
+
     LaunchedEffect(Unit) {
-        if (!initializedTab) {
+        if (!initializedTab && deepLinkTarget == null) {
             val initialTab = workoutVm.resolveInitialTab()
             activeMainTab = initialTab
             if (initialTab < 4) {
@@ -223,6 +284,12 @@ private fun PpluRootScreen(
     LaunchedEffect(workoutVm) {
         workoutVm.requestNotificationPermission.collectLatest {
             requestNotifPermissionIfNeeded(forcePrompt = false)
+        }
+    }
+
+    LaunchedEffect(workoutVm) {
+        workoutVm.archivedSessionRecap.collectLatest { log ->
+            pendingRecapLog = log
         }
     }
 
@@ -407,7 +474,17 @@ private fun PpluRootScreen(
         StoryPreviewBottomSheet(
             snapshot = workoutState.snapshot,
             initialWorkoutIdx = workoutState.activeWorkoutIdx,
+            streakWeeks = systemState.analytics.streakWeeks,
             onDismiss = { showStorySheet = false }
+        )
+    }
+
+    pendingRecapLog?.let { recapLog ->
+        RecapStoryBottomSheet(
+            log = recapLog,
+            streakWeeks = systemState.analytics.streakWeeks,
+            isJustArchived = true,
+            onDismiss = { pendingRecapLog = null }
         )
     }
 }

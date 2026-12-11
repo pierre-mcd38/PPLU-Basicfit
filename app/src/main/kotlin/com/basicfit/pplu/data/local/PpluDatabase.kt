@@ -24,7 +24,7 @@ import com.basicfit.pplu.data.local.entities.WorkoutSessionLogEntity
         HistoryEntryEntity::class,
         WorkoutSessionLogEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class PpluDatabase : RoomDatabase() {
@@ -70,6 +70,14 @@ abstract class PpluDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `workout_session_log` ADD COLUMN `pr_highlights_json` TEXT NOT NULL DEFAULT '[]'"
+                )
+            }
+        }
+
         @Volatile
         private var instance: PpluDatabase? = null
 
@@ -80,7 +88,7 @@ abstract class PpluDatabase : RoomDatabase() {
                     PpluDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }

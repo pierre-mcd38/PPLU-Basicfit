@@ -31,11 +31,13 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.health.connect.client.PermissionController
 import com.basicfit.pplu.BuildConfig
 import com.basicfit.pplu.domain.model.CalendarDayStatus
 import com.basicfit.pplu.domain.model.DeloadMode
@@ -81,9 +84,12 @@ import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
+import com.basicfit.pplu.platform.health.HealthConnectAvailability
+import com.basicfit.pplu.platform.health.HealthConnectManager
 import com.basicfit.pplu.platform.share.AndroidFileTransfer
 import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.platform.timer.NotificationPermissions
+import com.basicfit.pplu.ui.story.RecapStoryBottomSheet
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 import java.text.SimpleDateFormat
@@ -106,12 +112,21 @@ fun SystemScreen(
     var pasteText by remember { mutableStateOf("") }
     var showAllSessionLogs by remember { mutableStateOf(false) }
     var pendingDeleteLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
+    var recapShareLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
+
+    val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        viewModel.onHealthConnectPermissionsResult(granted)
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         viewModel.refreshNotificationStatus(context)
+        viewModel.refreshHealthConnectStatus()
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshNotificationStatus(context)
+                viewModel.refreshHealthConnectStatus()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -445,6 +460,7 @@ fun SystemScreen(
                         displayedLogs.forEach { log ->
                             SessionLogRow(
                                 log = log,
+                                onShareRecapClick = { recapShareLog = log },
                                 onDeleteClick = { pendingDeleteLog = log }
                             )
                         }
@@ -621,6 +637,153 @@ fun SystemScreen(
                     onClick = { NotificationPermissions.openPromotedOrNotificationSettings(context) },
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+        }
+
+        // 3. Carte Health Connect (Samsung Health / Google Fit)
+        item(key = "sys-health-connect") {
+            val hcStatus = state.healthConnectStatus
+            val hcSettings = state.healthConnectSettings
+            val isAvailable = hcStatus.availability == HealthConnectAvailability.AVAILABLE
+            val isUpdateRequired = hcStatus.availability == HealthConnectAvailability.UPDATE_REQUIRED
+
+            SystemSectionCard(
+                title = "Health Connect",
+                badge = "Samsung Health / Fit",
+                badgeColor = ObsidianColors.SuccessLight,
+                badgeBg = ObsidianColors.SuccessContainer
+            ) {
+                Text(
+                    text = "Synchronisation 100 % locale de tes séances archivées (musculation, durée, tonnage, PR) avec Samsung Health et Google Fit.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ObsidianColors.TextSecondary
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    StatusBadge(
+                        text = when (hcStatus.availability) {
+                            HealthConnectAvailability.AVAILABLE -> "Health Connect disponible"
+                            HealthConnectAvailability.UPDATE_REQUIRED -> "Installation / MàJ requise"
+                            HealthConnectAvailability.UNAVAILABLE -> "Indisponible sur cet appareil"
+                        },
+                        ok = isAvailable
+                    )
+                    if (isAvailable) {
+                        StatusBadge(
+                            text = if (hcStatus.hasWritePermission) "Écriture autorisée" else "Permission requise",
+                            ok = hcStatus.hasWritePermission
+                        )
+                    }
+                }
+
+                if (isAvailable && hcStatus.hasWritePermission) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.65f))
+                            .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = "Export auto après archivage",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = ObsidianColors.TextPrimary
+                            )
+                            Text(
+                                text = "Envoie chaque séance archivée automatiquement vers Health Connect.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ObsidianColors.TextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = hcSettings.autoExportEnabled,
+                            onCheckedChange = { viewModel.setHealthConnectAutoExportEnabled(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = ObsidianColors.Success
+                            )
+                        )
+                    }
+                }
+
+                if (hcSettings.lastExportAtMs > 0L) {
+                    val lastExportLabel = remember(hcSettings.lastExportAtMs) {
+                        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE)
+                            .format(Date(hcSettings.lastExportAtMs))
+                    }
+                    Text(
+                        text = "Dernier export Health Connect : $lastExportLabel",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ObsidianColors.InfoLight
+                    )
+                }
+
+                hcSettings.lastError?.takeIf { it.isNotBlank() }?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ObsidianColors.Danger
+                    )
+                }
+
+                when {
+                    isAvailable && !hcStatus.hasWritePermission -> {
+                        SystemActionButton(
+                            icon = Icons.Rounded.HealthAndSafety,
+                            label = "Connecter Health Connect",
+                            containerColor = ObsidianColors.SuccessContainer,
+                            contentColor = ObsidianColors.SuccessLight,
+                            onClick = {
+                                healthConnectPermissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    isAvailable && hcStatus.hasWritePermission -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SystemActionButton(
+                                icon = Icons.Rounded.Sync,
+                                label = if (state.isHealthConnectExporting) "Export..." else "Exporter dernière",
+                                containerColor = ObsidianColors.SuccessContainer,
+                                contentColor = ObsidianColors.SuccessLight,
+                                onClick = {
+                                    if (!state.isHealthConnectExporting) {
+                                        viewModel.exportLatestSessionToHealthConnect()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            SystemActionButton(
+                                icon = Icons.Rounded.Settings,
+                                label = "Réglages",
+                                containerColor = ObsidianColors.InfoContainer,
+                                contentColor = ObsidianColors.InfoLight,
+                                onClick = { HealthConnectManager.openHealthConnectSettingsOrInstall(context) },
+                                modifier = Modifier.weight(0.7f)
+                            )
+                        }
+                    }
+                    isUpdateRequired -> {
+                        SystemActionButton(
+                            icon = Icons.Rounded.HealthAndSafety,
+                            label = "Installer / Mettre à jour Health Connect",
+                            containerColor = ObsidianColors.InfoContainer,
+                            contentColor = ObsidianColors.InfoLight,
+                            onClick = { HealthConnectManager.openHealthConnectSettingsOrInstall(context) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
             }
         }
 
@@ -821,6 +984,15 @@ fun SystemScreen(
                     Text("Annuler", color = ObsidianColors.TextSecondary)
                 }
             }
+        )
+    }
+
+    recapShareLog?.let { recapLog ->
+        RecapStoryBottomSheet(
+            log = recapLog,
+            streakWeeks = state.analytics.streakWeeks,
+            isJustArchived = false,
+            onDismiss = { recapShareLog = null }
         )
     }
 }
@@ -1124,6 +1296,7 @@ private fun ActivityCalendarCell(
 @Composable
 private fun SessionLogRow(
     log: WorkoutSessionLog,
+    onShareRecapClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     val workoutLabel = PpluProgram.workouts.getOrNull(log.workoutIdx)?.shortTab ?: "SÉANCE"
@@ -1225,6 +1398,18 @@ private fun SessionLogRow(
                         fontSize = 11.5.sp,
                         color = ObsidianColors.TextSecondary
                     )
+                )
+            }
+
+            IconButton(
+                onClick = onShareRecapClick,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = "Partager le recap Story",
+                    tint = ObsidianColors.InfoLight,
+                    modifier = Modifier.size(18.dp)
                 )
             }
 

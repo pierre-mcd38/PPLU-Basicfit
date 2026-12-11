@@ -15,7 +15,9 @@ import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.SessionStats
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
+import com.basicfit.pplu.platform.health.HealthConnectManager
 import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerState
@@ -53,7 +55,9 @@ class WorkoutViewModel(
     private val repository: WorkoutRepository,
     private val preferencesStore: UserPreferencesStore,
     private val timerController: RestTimerController,
-    private val autoBackupManager: AutoBackupManager? = null
+    private val autoBackupManager: AutoBackupManager? = null,
+    private val healthConnectManager: HealthConnectManager? = null,
+    private val onWidgetRefresh: (suspend () -> Unit)? = null
 ) : ViewModel() {
 
     private val selectedTabState = MutableStateFlow(0)
@@ -75,6 +79,9 @@ class WorkoutViewModel(
 
     private val _requestNotificationPermission = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
     val requestNotificationPermission: SharedFlow<Unit> = _requestNotificationPermission.asSharedFlow()
+
+    private val _archivedSessionRecap = MutableSharedFlow<WorkoutSessionLog>(extraBufferCapacity = 4)
+    val archivedSessionRecap: SharedFlow<WorkoutSessionLog> = _archivedSessionRecap.asSharedFlow()
 
     private fun emitMessage(text: String) {
         _messages.tryEmit(UiSnackbarMessage(text))
@@ -253,6 +260,9 @@ class WorkoutViewModel(
                 val ex = PpluProgram.exerciseAt(workoutIdx, origIdx)
                 emitMessage("Série S${setIdx + 1} validée • Repos ${ex?.rest.orEmpty()} lancé")
             }
+            if (res.shouldEnsureSessionTimer) {
+                onWidgetRefresh?.invoke()
+            }
         }
     }
 
@@ -387,6 +397,7 @@ class WorkoutViewModel(
         viewModelScope.launch {
             flushPendingEdits()
             repository.resetSessionTimer(workoutIdx)
+            onWidgetRefresh?.invoke()
             emitMessage("Durée de séance réinitialisée")
         }
     }
@@ -406,7 +417,14 @@ class WorkoutViewModel(
                 val prSuffix = res.createdLog?.prCount?.takeIf { it > 0 }?.let { " • $it PR" }.orEmpty()
                 val deloadSuffix = if (deload.enabled) " • Deload" else ""
                 emitMessage("Séance $shortName archivée (${res.archivedExercisesCount} exo(s)$prSuffix$deloadSuffix)")
+                res.createdLog?.let { createdLog ->
+                    _archivedSessionRecap.tryEmit(createdLog)
+                    launch {
+                        healthConnectManager?.exportSession(createdLog, onlyIfAutoEnabled = true)
+                    }
+                }
                 autoBackupManager?.backupNow(onlyIfEnabled = true)
+                onWidgetRefresh?.invoke()
             }
         }
     }
@@ -468,11 +486,20 @@ class WorkoutViewModel(
         private val repository: WorkoutRepository,
         private val preferencesStore: UserPreferencesStore,
         private val timerController: RestTimerController,
-        private val autoBackupManager: AutoBackupManager? = null
+        private val autoBackupManager: AutoBackupManager? = null,
+        private val healthConnectManager: HealthConnectManager? = null,
+        private val onWidgetRefresh: (suspend () -> Unit)? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return WorkoutViewModel(repository, preferencesStore, timerController, autoBackupManager) as T
+            return WorkoutViewModel(
+                repository = repository,
+                preferencesStore = preferencesStore,
+                timerController = timerController,
+                autoBackupManager = autoBackupManager,
+                healthConnectManager = healthConnectManager,
+                onWidgetRefresh = onWidgetRefresh
+            ) as T
         }
     }
 

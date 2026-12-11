@@ -148,3 +148,29 @@ data class AnalyticsDashboard(
     val weeklyVolume: List<WeeklyMuscleVolume>,
     val recentLogs: List<WorkoutSessionLog>
 )
+
+/**
+ * État de la série hebdomadaire (style Duolingo).
+ */
+enum class StreakStatus {
+    SECURED_THIS_WEEK,
+    AT_RISK,
+    INACTIVE
+}
+
+/**
+ * Synthèse prête à afficher dans le widget écran d'accueil (prochaine séance + streak).
+ */
+data class WidgetDashboardSummary(
+    val nextWorkoutIdx: Int,
+    val nextWorkoutShortTab: String,
+    val nextWorkoutTitle: String,
+    val isSessionInProgress: Boolean,
+    val inProgressDoneSets: Int,
+    val inProgressTotalSets: Int,
+    val streakWeeks: Int,
+    val streakStatus: StreakStatus,
+    val sessionsThisWeek: Int,
+    val completedWorkoutIndicesThisWeek: Set<Int>,
+    val lastSessionDateLabel: String?
+)

@@ -26,6 +26,13 @@ data class AutoBackupSettings(
     val lastError: String? = null
 )
 
+data class HealthConnectSettings(
+    val autoExportEnabled: Boolean = false,
+    val lastExportAtMs: Long = 0L,
+    val lastExportedLogId: String? = null,
+    val lastError: String? = null
+)
+
 class UserPreferencesStore(private val context: Context) {
 
     private object Keys {
@@ -42,6 +49,10 @@ class UserPreferencesStore(private val context: Context) {
         val PLATE_BAR_PRESS_KG = doublePreferencesKey("plate_bar_press_kg")
         val DELOAD_ENABLED = booleanPreferencesKey("deload_enabled")
         val DELOAD_MODE = stringPreferencesKey("deload_mode")
+        val HC_AUTO_EXPORT_ENABLED = booleanPreferencesKey("hc_auto_export_enabled")
+        val HC_LAST_EXPORT_AT = longPreferencesKey("hc_last_export_at")
+        val HC_LAST_EXPORTED_LOG_ID = stringPreferencesKey("hc_last_exported_log_id")
+        val HC_LAST_ERROR = stringPreferencesKey("hc_last_error")
     }
 
     val keepScreenOn: Flow<Boolean> = context.ppluDataStore.data.map { prefs ->
@@ -77,6 +88,15 @@ class UserPreferencesStore(private val context: Context) {
             ?.let { raw -> runCatching { DeloadMode.valueOf(raw) }.getOrNull() }
             ?: DeloadMode.LOAD_MINUS_15
         DeloadConfig(enabled = enabled, mode = mode)
+    }
+
+    val healthConnectSettings: Flow<HealthConnectSettings> = context.ppluDataStore.data.map { prefs ->
+        HealthConnectSettings(
+            autoExportEnabled = prefs[Keys.HC_AUTO_EXPORT_ENABLED] ?: false,
+            lastExportAtMs = prefs[Keys.HC_LAST_EXPORT_AT] ?: 0L,
+            lastExportedLogId = prefs[Keys.HC_LAST_EXPORTED_LOG_ID],
+            lastError = prefs[Keys.HC_LAST_ERROR]
+        )
     }
 
     suspend fun setKeepScreenOn(enabled: Boolean) {
@@ -135,6 +155,29 @@ class UserPreferencesStore(private val context: Context) {
         context.ppluDataStore.edit { prefs ->
             prefs[Keys.DELOAD_ENABLED] = enabled
             prefs[Keys.DELOAD_MODE] = mode.name
+        }
+    }
+
+    suspend fun setHealthConnectAutoExportEnabled(enabled: Boolean) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.HC_AUTO_EXPORT_ENABLED] = enabled
+            if (enabled) {
+                prefs.remove(Keys.HC_LAST_ERROR)
+            }
+        }
+    }
+
+    suspend fun recordHealthConnectExportSuccess(timestampMs: Long, logId: String) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.HC_LAST_EXPORT_AT] = timestampMs
+            prefs[Keys.HC_LAST_EXPORTED_LOG_ID] = logId
+            prefs.remove(Keys.HC_LAST_ERROR)
+        }
+    }
+
+    suspend fun recordHealthConnectExportError(message: String) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.HC_LAST_ERROR] = message
         }
     }
 }

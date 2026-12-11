@@ -124,6 +124,15 @@ data class RecordKey(
 }
 
 /**
+ * Record personnel (PR) réalisé pendant une séance archivée.
+ */
+@Serializable
+data class SessionPrHighlight(
+    val exerciseName: String = "",
+    val bestSetLabel: String = ""
+)
+
+/**
  * Journal horodaté d'une séance archivée pour le suivi d'activité, durée, tonnage et volume réel.
  */
 @Serializable
@@ -139,7 +148,8 @@ data class WorkoutSessionLog(
     val totalVolumeKg: Double = 0.0,
     val prCount: Int = 0,
     val setsByVolumeGroup: Map<Int, Int> = emptyMap(),
-    val isDeload: Boolean = false
+    val isDeload: Boolean = false,
+    val prHighlights: List<SessionPrHighlight> = emptyList()
 )
 
 /**

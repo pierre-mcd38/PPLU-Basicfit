@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.basicfit.pplu.data.prefs.AutoBackupSettings
+import com.basicfit.pplu.data.prefs.HealthConnectSettings
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
@@ -17,6 +18,8 @@ import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
+import com.basicfit.pplu.platform.health.HealthConnectManager
+import com.basicfit.pplu.platform.health.HealthConnectStatus
 import com.basicfit.pplu.platform.share.AndroidFileTransfer
 import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.platform.timer.NotificationPermissionStatus
@@ -47,18 +50,25 @@ data class SystemUiState(
     ),
     val autoBackup: AutoBackupSettings = AutoBackupSettings(),
     val isAutoBackupRunning: Boolean = false,
-    val deloadConfig: DeloadConfig = DeloadConfig()
+    val deloadConfig: DeloadConfig = DeloadConfig(),
+    val healthConnectStatus: HealthConnectStatus = HealthConnectStatus(),
+    val healthConnectSettings: HealthConnectSettings = HealthConnectSettings(),
+    val isHealthConnectExporting: Boolean = false
 )
 
 class SystemViewModel(
     private val repository: WorkoutRepository,
     private val preferencesStore: UserPreferencesStore,
-    private val autoBackupManager: AutoBackupManager? = null
+    private val autoBackupManager: AutoBackupManager? = null,
+    private val healthConnectManager: HealthConnectManager? = null,
+    private val onWidgetRefresh: (suspend () -> Unit)? = null
 ) : ViewModel() {
 
     private val notifStatusState = MutableStateFlow(NotificationPermissionStatus())
     private val pendingImportState = MutableStateFlow<PreparedImport?>(null)
     private val autoBackupRunningState = MutableStateFlow(false)
+    private val healthConnectStatusState = MutableStateFlow(HealthConnectStatus())
+    private val healthConnectExportingState = MutableStateFlow(false)
 
     private val _messages = MutableSharedFlow<UiSnackbarMessage>(extraBufferCapacity = 8)
     val messages: SharedFlow<UiSnackbarMessage> = _messages.asSharedFlow()
@@ -71,7 +81,10 @@ class SystemViewModel(
         val notifStatus: NotificationPermissionStatus,
         val pendingImport: PreparedImport?,
         val isAutoBackupRunning: Boolean,
-        val deloadConfig: DeloadConfig
+        val deloadConfig: DeloadConfig,
+        val healthConnectStatus: HealthConnectStatus,
+        val healthConnectSettings: HealthConnectSettings,
+        val isHealthConnectExporting: Boolean
     )
 
     val uiState: StateFlow<SystemUiState> = combine(
@@ -83,12 +96,31 @@ class SystemViewModel(
             Triple(snapshot, keepScreenOn, autoBackup)
         },
         combine(
-            notifStatusState,
-            pendingImportState,
-            autoBackupRunningState,
-            preferencesStore.deloadConfig
-        ) { notifStatus, pendingImport, isAutoBackupRunning, deloadConfig ->
-            RightSysInputs(notifStatus, pendingImport, isAutoBackupRunning, deloadConfig)
+            combine(
+                notifStatusState,
+                pendingImportState,
+                autoBackupRunningState,
+                preferencesStore.deloadConfig
+            ) { notifStatus, pendingImport, isAutoBackupRunning, deloadConfig ->
+                listOf(notifStatus, pendingImport, isAutoBackupRunning, deloadConfig)
+            },
+            combine(
+                healthConnectStatusState,
+                preferencesStore.healthConnectSettings,
+                healthConnectExportingState
+            ) { hcStatus, hcSettings, hcExporting ->
+                Triple(hcStatus, hcSettings, hcExporting)
+            }
+        ) { a, hc ->
+            RightSysInputs(
+                notifStatus = a[0] as NotificationPermissionStatus,
+                pendingImport = a[1] as PreparedImport?,
+                isAutoBackupRunning = a[2] as Boolean,
+                deloadConfig = a[3] as DeloadConfig,
+                healthConnectStatus = hc.first,
+                healthConnectSettings = hc.second,
+                isHealthConnectExporting = hc.third
+            )
         }
     ) { left, right ->
         val (snapshot, keepScreenOn, autoBackup) = left
@@ -102,7 +134,10 @@ class SystemViewModel(
             analytics = WorkoutAnalyticsEngine.computeDashboard(snapshot, System.currentTimeMillis()),
             autoBackup = autoBackup,
             isAutoBackupRunning = right.isAutoBackupRunning,
-            deloadConfig = right.deloadConfig
+            deloadConfig = right.deloadConfig,
+            healthConnectStatus = right.healthConnectStatus,
+            healthConnectSettings = right.healthConnectSettings,
+            isHealthConnectExporting = right.isHealthConnectExporting
         )
     }.stateIn(
         scope = viewModelScope,
@@ -112,6 +147,62 @@ class SystemViewModel(
 
     fun refreshNotificationStatus(context: Context) {
         notifStatusState.value = NotificationPermissions.getStatus(context)
+    }
+
+    fun refreshHealthConnectStatus() {
+        val manager = healthConnectManager ?: return
+        viewModelScope.launch {
+            healthConnectStatusState.value = manager.getStatus()
+        }
+    }
+
+    fun onHealthConnectPermissionsResult(granted: Set<String>) {
+        viewModelScope.launch {
+            val allGranted = HealthConnectManager.REQUIRED_PERMISSIONS.all { it in granted }
+            refreshHealthConnectStatus()
+            if (allGranted) {
+                preferencesStore.setHealthConnectAutoExportEnabled(true)
+                emitMessage("Health Connect connecté • Export automatique activé")
+            } else {
+                emitMessage("Permission Health Connect refusée")
+            }
+        }
+    }
+
+    fun setHealthConnectAutoExportEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesStore.setHealthConnectAutoExportEnabled(enabled)
+            emitMessage(
+                if (enabled) "Export Health Connect activé après chaque séance"
+                else "Export automatique Health Connect mis en pause"
+            )
+        }
+    }
+
+    fun exportLatestSessionToHealthConnect() {
+        val manager = healthConnectManager ?: return
+        if (healthConnectExportingState.value) return
+        viewModelScope.launch {
+            val latest = uiState.value.analytics.recentLogs.firstOrNull()
+            if (latest == null) {
+                emitMessage("Aucune séance archivée à exporter")
+                return@launch
+            }
+            healthConnectExportingState.value = true
+            try {
+                val res = withContext(Dispatchers.IO) {
+                    manager.exportSession(latest, onlyIfAutoEnabled = false)
+                }
+                res.onSuccess {
+                    emitMessage("Séance du ${latest.dateLabel} exportée vers Health Connect")
+                }.onFailure { err ->
+                    emitMessage(err.message ?: "Échec de l'export Health Connect")
+                }
+            } finally {
+                healthConnectExportingState.value = false
+                refreshHealthConnectStatus()
+            }
+        }
     }
 
     fun setKeepScreenOn(enabled: Boolean) {
@@ -195,6 +286,7 @@ class SystemViewModel(
         viewModelScope.launch {
             repository.importPreparedBackup(prepared, mode)
             pendingImportState.value = null
+            onWidgetRefresh?.invoke()
             emitMessage(
                 if (mode == ImportMode.REPLACE) {
                     if (prepared.preview.migratedFromV5) "Sauvegarde v${prepared.preview.sourceVersion} migrée vers v7 et importée dans Room"
@@ -247,6 +339,7 @@ class SystemViewModel(
     fun deleteSessionLog(log: WorkoutSessionLog) {
         viewModelScope.launch {
             repository.deleteSessionLog(log.id)
+            onWidgetRefresh?.invoke()
             _messages.tryEmit(
                 UiSnackbarMessage(
                     message = "Séance du ${log.dateLabel} retirée du journal",
@@ -254,6 +347,7 @@ class SystemViewModel(
                     onAction = {
                         viewModelScope.launch {
                             repository.restoreSessionLog(log)
+                            onWidgetRefresh?.invoke()
                             emitMessage("Séance restaurée dans le journal")
                         }
                     }
@@ -280,11 +374,19 @@ class SystemViewModel(
     class Factory(
         private val repository: WorkoutRepository,
         private val preferencesStore: UserPreferencesStore,
-        private val autoBackupManager: AutoBackupManager? = null
+        private val autoBackupManager: AutoBackupManager? = null,
+        private val healthConnectManager: HealthConnectManager? = null,
+        private val onWidgetRefresh: (suspend () -> Unit)? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SystemViewModel(repository, preferencesStore, autoBackupManager) as T
+            return SystemViewModel(
+                repository = repository,
+                preferencesStore = preferencesStore,
+                autoBackupManager = autoBackupManager,
+                healthConnectManager = healthConnectManager,
+                onWidgetRefresh = onWidgetRefresh
+            ) as T
         }
     }
 }

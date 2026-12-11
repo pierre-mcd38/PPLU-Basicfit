@@ -60,17 +60,38 @@ import kotlinx.coroutines.withContext
 fun StoryPreviewBottomSheet(
     snapshot: BackupSnapshot,
     initialWorkoutIdx: Int,
+    streakWeeks: Int = 0,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedWorkoutIdx by remember { mutableIntStateOf(initialWorkoutIdx.coerceIn(0, 3)) }
+    var isRecapMode by remember { mutableStateOf(false) }
     var isSharing by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val previewBitmap by produceState<ImageBitmap?>(initialValue = null, snapshot, selectedWorkoutIdx) {
+    val latestLogForWorkout = remember(snapshot.sessionLogs, selectedWorkoutIdx) {
+        snapshot.sessionLogs
+            .filter { it.workoutIdx == selectedWorkoutIdx }
+            .maxByOrNull { it.completedAtMs }
+    }
+
+    val previewBitmap by produceState<ImageBitmap?>(
+        initialValue = null,
+        snapshot,
+        selectedWorkoutIdx,
+        isRecapMode,
+        latestLogForWorkout,
+        streakWeeks
+    ) {
         value = withContext(Dispatchers.Default) {
-            StoryCardRenderer.renderWorkoutBitmap(snapshot, selectedWorkoutIdx).asImageBitmap()
+            if (isRecapMode) {
+                latestLogForWorkout?.let {
+                    StoryCardRenderer.renderPostSessionRecapBitmap(it, streakWeeks).asImageBitmap()
+                }
+            } else {
+                StoryCardRenderer.renderWorkoutBitmap(snapshot, selectedWorkoutIdx).asImageBitmap()
+            }
         }
     }
 
@@ -88,10 +109,39 @@ fun StoryPreviewBottomSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Fiche Story HD 9:16 (1080×1920)",
+                text = if (isRecapMode) "Story Recap Post-Séance (9:16)" else "Fiche Story HD 9:16 (1080×1920)",
                 style = MaterialTheme.typography.titleMedium,
                 color = ObsidianColors.TextPrimary
             )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ObsidianColors.SurfaceVariant)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(false to "Fiche séance", true to "Recap dernière").forEach { (recap, label) ->
+                    val active = isRecapMode == recap
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (active) ObsidianColors.Success else Color.Transparent)
+                            .clickable { isRecapMode = recap }
+                            .padding(vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (active) ObsidianColors.Background else ObsidianColors.TextSecondary
+                        )
+                    }
+                }
+            }
 
             Row(
                 modifier = Modifier
@@ -144,6 +194,13 @@ fun StoryPreviewBottomSheet(
                                 .aspectRatio(9f / 16f)
                                 .clip(RoundedCornerShape(12.dp))
                         )
+                    } else if (isRecapMode && latestLogForWorkout == null) {
+                        Text(
+                            text = "Aucune séance ${PpluProgram.workouts[selectedWorkoutIdx].shortTab} archivée pour générer un recap.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ObsidianColors.TextMuted,
+                            modifier = Modifier.padding(36.dp)
+                        )
                     } else {
                         Text(
                             text = "Génération de l'aperçu...",
@@ -166,11 +223,21 @@ fun StoryPreviewBottomSheet(
                             scope.launch {
                                 try {
                                     val intent = withContext(Dispatchers.IO) {
-                                        StoryCardRenderer.buildSingleWorkoutShareIntent(
-                                            context,
-                                            snapshot,
-                                            selectedWorkoutIdx
-                                        )
+                                        if (isRecapMode) {
+                                            latestLogForWorkout?.let {
+                                                StoryCardRenderer.buildPostSessionRecapShareIntent(
+                                                    context = context,
+                                                    log = it,
+                                                    streakWeeks = streakWeeks
+                                                )
+                                            }
+                                        } else {
+                                            StoryCardRenderer.buildSingleWorkoutShareIntent(
+                                                context,
+                                                snapshot,
+                                                selectedWorkoutIdx
+                                            )
+                                        }
                                     }
                                     if (intent != null) context.startActivity(intent)
                                 } finally {
@@ -179,12 +246,12 @@ fun StoryPreviewBottomSheet(
                             }
                         }
                     },
-                    enabled = !isSharing,
+                    enabled = !isSharing && (!isRecapMode || latestLogForWorkout != null),
                     modifier = Modifier.weight(1f).height(46.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ObsidianColors.Primary,
-                        contentColor = Color.White
+                        containerColor = if (isRecapMode) ObsidianColors.Success else ObsidianColors.Primary,
+                        contentColor = if (isRecapMode) ObsidianColors.Background else Color.White
                     )
                 ) {
                     Icon(
@@ -193,7 +260,7 @@ fun StoryPreviewBottomSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.size(6.dp))
-                    Text("Partager PNG", fontWeight = FontWeight.Bold)
+                    Text(if (isRecapMode) "Partager Recap" else "Partager PNG", fontWeight = FontWeight.Bold)
                 }
 
                 OutlinedButton(

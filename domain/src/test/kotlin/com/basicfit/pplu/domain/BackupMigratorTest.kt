@@ -389,4 +389,51 @@ class BackupMigratorTest {
         assertEquals(1, merged.sessionLogs[0].workoutIdx)
         assertEquals(0, merged.sessionLogs[1].workoutIdx)
     }
+
+    @Test
+    fun roundTripsSessionLogPrHighlightsAndKeepsLegacyV7Compat() {
+        val withHighlightsJson = """
+            {
+              "version": 7,
+              "updatedAt": 300,
+              "records": {},
+              "sessionLogs": [
+                {
+                  "id": "0_1765400000000",
+                  "workoutIdx": 0,
+                  "completedAtMs": 1765400000000,
+                  "dateLabel": "11/12/26",
+                  "durationMin": 48,
+                  "completedSets": 18,
+                  "totalSets": 18,
+                  "exercisesCount": 6,
+                  "totalVolumeKg": 5400.0,
+                  "prCount": 1,
+                  "setsByVolumeGroup": {"0": 6},
+                  "prHighlights": [
+                    {"exerciseName": "Chest Press", "bestSetLabel": "90 kg × 8"}
+                  ]
+                },
+                {
+                  "id": "1_1765300000000",
+                  "workoutIdx": 1,
+                  "completedAtMs": 1765300000000,
+                  "dateLabel": "10/12/26",
+                  "completedSets": 18,
+                  "totalSets": 18,
+                  "exercisesCount": 6
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = BackupMigrator.parseAndPrepareImport(withHighlightsJson).getOrThrow()
+        assertEquals(1, parsed.snapshot.sessionLogs[0].prHighlights.size)
+        assertEquals("Chest Press", parsed.snapshot.sessionLogs[0].prHighlights[0].exerciseName)
+        assertTrue(parsed.snapshot.sessionLogs[1].prHighlights.isEmpty())
+
+        val reEncoded = BackupMigrator.encodeToJson(parsed.snapshot)
+        val reparsed = BackupMigrator.parseAndPrepareImport(reEncoded).getOrThrow()
+        assertEquals(parsed.snapshot, reparsed.snapshot)
+    }
 }
