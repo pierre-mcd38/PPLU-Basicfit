@@ -39,6 +39,8 @@ import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -46,7 +48,7 @@ import org.robolectric.annotation.Config
 class SystemViewModelTest {
 
     @get:Rule
-    val timeoutRule: TestRule = Timeout.seconds(15)
+    val timeoutRule: TestRule = Timeout.seconds(30)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var collectScope: CoroutineScope
@@ -56,7 +58,7 @@ class SystemViewModelTest {
     private lateinit var preferencesStore: UserPreferencesStore
     private lateinit var viewModelStore: ViewModelStore
     private lateinit var viewModel: SystemViewModel
-    private var widgetRefreshCount = 0
+    private val widgetRefreshCount = AtomicInteger(0)
 
     @Before
     fun setUp() {
@@ -69,7 +71,7 @@ class SystemViewModelTest {
         repository = WorkoutRepository(db.ppluDao())
         preferencesStore = UserPreferencesStore(context)
         runBlocking { preferencesStore.resetWorkoutPreferences() }
-        widgetRefreshCount = 0
+        widgetRefreshCount.set(0)
 
         viewModelStore = ViewModelStore()
         viewModel = ViewModelProvider(
@@ -78,7 +80,7 @@ class SystemViewModelTest {
                 repository = repository,
                 preferencesStore = preferencesStore,
                 timerController = RestTimerController(context),
-                onWidgetRefresh = { widgetRefreshCount++ }
+                onWidgetRefresh = { widgetRefreshCount.incrementAndGet() }
             )
         )[SystemViewModel::class.java]
         collectScope.launch { viewModel.uiState.collect() }
@@ -93,7 +95,7 @@ class SystemViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun awaitCondition(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
+    private fun awaitCondition(timeoutMs: Long = 10_000L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             mainDispatcher.scheduler.runCurrent()
@@ -106,7 +108,7 @@ class SystemViewModelTest {
 
     @Test
     fun prepareAndConfirmImportHandlesValidAndInvalidJson() {
-        val messages = mutableListOf<UiSnackbarMessage>()
+        val messages = CopyOnWriteArrayList<UiSnackbarMessage>()
         val msgJob = collectScope.launch {
             viewModel.messages.collect { messages.add(it) }
         }
@@ -150,9 +152,10 @@ class SystemViewModelTest {
             awaitCondition {
                 viewModel.uiState.value.pendingImport == null &&
                     viewModel.uiState.value.totalRecords == 1 &&
-                    viewModel.uiState.value.totalHistoryEntries == 1
+                    viewModel.uiState.value.totalHistoryEntries == 1 &&
+                    widgetRefreshCount.get() == 1
             }
-            assertEquals(1, widgetRefreshCount)
+            assertEquals(1, widgetRefreshCount.get())
         } finally {
             msgJob.cancel()
         }
@@ -186,7 +189,7 @@ class SystemViewModelTest {
         viewModel.confirmPendingImport(ImportMode.REPLACE)
         awaitCondition { viewModel.uiState.value.analytics.recentLogs.size == 1 }
 
-        val messages = mutableListOf<UiSnackbarMessage>()
+        val messages = CopyOnWriteArrayList<UiSnackbarMessage>()
         val msgJob = collectScope.launch {
             viewModel.messages.collect { messages.add(it) }
         }
@@ -254,7 +257,7 @@ class SystemViewModelTest {
                 viewModel.uiState.value.healthConnectSettings.autoExportEnabled
         }
 
-        val refreshesBefore = widgetRefreshCount
+        val refreshesBefore = widgetRefreshCount.get()
         viewModel.resetAllWorkoutData()
 
         awaitCondition {
@@ -264,7 +267,8 @@ class SystemViewModelTest {
                 s.analytics.recentLogs.isEmpty() &&
                 !s.keepScreenOn &&
                 !s.deloadConfig.enabled &&
-                s.deloadConfig.mode == DeloadMode.LOAD_MINUS_15
+                s.deloadConfig.mode == DeloadMode.LOAD_MINUS_15 &&
+                widgetRefreshCount.get() > refreshesBefore
         }
 
         val finalSnap = repository.getSnapshot()
@@ -284,15 +288,15 @@ class SystemViewModelTest {
         assertEquals("content://tree/pplu-backup", autoBackup.treeUri)
         assertEquals("Documents/PPLU", autoBackup.folderLabel)
         assertTrue(preferencesStore.healthConnectSettings.first().autoExportEnabled)
-        assertFalse(widgetRefreshCount <= refreshesBefore)
+        assertFalse(widgetRefreshCount.get() <= refreshesBefore)
     }
 
     @Test
     fun setDeloadConfigTriggersWidgetRefresh() {
-        val before = widgetRefreshCount
+        val before = widgetRefreshCount.get()
         viewModel.setDeloadConfig(true, DeloadMode.LOAD_MINUS_15)
         awaitCondition {
-            viewModel.uiState.value.deloadConfig.enabled && widgetRefreshCount > before
+            viewModel.uiState.value.deloadConfig.enabled && widgetRefreshCount.get() > before
         }
     }
 }

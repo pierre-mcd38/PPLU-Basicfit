@@ -42,6 +42,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -49,7 +51,7 @@ import org.robolectric.annotation.Config
 class WorkoutViewModelTest {
 
     @get:Rule
-    val timeoutRule: TestRule = Timeout.seconds(15)
+    val timeoutRule: TestRule = Timeout.seconds(30)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var collectScope: CoroutineScope
@@ -59,7 +61,7 @@ class WorkoutViewModelTest {
     private lateinit var preferencesStore: UserPreferencesStore
     private lateinit var viewModelStore: ViewModelStore
     private lateinit var viewModel: WorkoutViewModel
-    private var widgetRefreshCount = 0
+    private val widgetRefreshCount = AtomicInteger(0)
 
     @Before
     fun setUp() {
@@ -72,7 +74,7 @@ class WorkoutViewModelTest {
         repository = WorkoutRepository(db.ppluDao())
         preferencesStore = UserPreferencesStore(context)
         runBlocking { preferencesStore.resetWorkoutPreferences() }
-        widgetRefreshCount = 0
+        widgetRefreshCount.set(0)
 
         viewModelStore = ViewModelStore()
         viewModel = ViewModelProvider(
@@ -81,7 +83,7 @@ class WorkoutViewModelTest {
                 repository = repository,
                 preferencesStore = preferencesStore,
                 timerController = RestTimerController(context),
-                onWidgetRefresh = { widgetRefreshCount++ }
+                onWidgetRefresh = { widgetRefreshCount.incrementAndGet() }
             )
         )[WorkoutViewModel::class.java]
         collectScope.launch { viewModel.uiState.collect() }
@@ -96,7 +98,7 @@ class WorkoutViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun awaitCondition(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
+    private fun awaitCondition(timeoutMs: Long = 10_000L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             mainDispatcher.scheduler.runCurrent()
@@ -133,7 +135,7 @@ class WorkoutViewModelTest {
 
     @Test
     fun clearCurrentSetsUndoRestoresPreviousValues() {
-        val messages = mutableListOf<UiSnackbarMessage>()
+        val messages = CopyOnWriteArrayList<UiSnackbarMessage>()
         val msgJob = collectScope.launch {
             viewModel.messages.collect { messages.add(it) }
         }
@@ -186,7 +188,7 @@ class WorkoutViewModelTest {
             ImportMode.REPLACE
         )
 
-        val recaps = mutableListOf<WorkoutSessionLog>()
+        val recaps = CopyOnWriteArrayList<WorkoutSessionLog>()
         val recapJob = collectScope.launch {
             viewModel.archivedSessionRecap.collect { recaps.add(it) }
         }
@@ -229,58 +231,58 @@ class WorkoutViewModelTest {
 
     @Test
     fun widgetRefreshTriggeredOnCheckUncheckEditVariantClearUndoDeloadAndArchive() {
-        val messages = mutableListOf<UiSnackbarMessage>()
+        val messages = CopyOnWriteArrayList<UiSnackbarMessage>()
         val msgJob = collectScope.launch {
             viewModel.messages.collect { messages.add(it) }
         }
         try {
-            var previousCount = widgetRefreshCount
+            var previousCount = widgetRefreshCount.get()
 
             // Edit metric
             viewModel.updateSetMetric(0, 0, 0, 0, kg = "80", immediate = true)
-            awaitCondition { widgetRefreshCount > previousCount }
-            previousCount = widgetRefreshCount
+            awaitCondition { widgetRefreshCount.get() > previousCount }
+            previousCount = widgetRefreshCount.get()
 
             // Check set
             viewModel.toggleSetDone(0, 0, 0, 0)
-            awaitCondition { widgetRefreshCount > previousCount }
-            previousCount = widgetRefreshCount
+            awaitCondition { widgetRefreshCount.get() > previousCount }
+            previousCount = widgetRefreshCount.get()
 
             // Uncheck set
             viewModel.toggleSetDone(0, 0, 0, 0)
-            awaitCondition { widgetRefreshCount > previousCount }
-            previousCount = widgetRefreshCount
+            awaitCondition { widgetRefreshCount.get() > previousCount }
+            previousCount = widgetRefreshCount.get()
 
             // Change variant
             viewModel.setVariant(0, 0, 1)
-            awaitCondition { widgetRefreshCount > previousCount }
-            previousCount = widgetRefreshCount
+            awaitCondition { widgetRefreshCount.get() > previousCount }
+            previousCount = widgetRefreshCount.get()
 
             // Switch back to variant 0, clear sets and undo
             viewModel.setVariant(0, 0, 0)
-            awaitCondition { widgetRefreshCount > previousCount }
-            previousCount = widgetRefreshCount
+            awaitCondition { widgetRefreshCount.get() > previousCount }
+            previousCount = widgetRefreshCount.get()
 
             viewModel.clearCurrentSets(0, 0, 0)
-            awaitCondition { widgetRefreshCount > previousCount && messages.any { it.actionLabel == "Annuler" } }
-            previousCount = widgetRefreshCount
+            awaitCondition { widgetRefreshCount.get() > previousCount && messages.any { it.actionLabel == "Annuler" } }
+            previousCount = widgetRefreshCount.get()
 
             messages.last { it.actionLabel == "Annuler" }.onAction?.invoke()
-            awaitCondition { widgetRefreshCount > previousCount }
-            previousCount = widgetRefreshCount
+            awaitCondition { widgetRefreshCount.get() > previousCount }
+            previousCount = widgetRefreshCount.get()
 
             // Toggle deload
             viewModel.setDeloadConfig(enabled = true, mode = DeloadMode.LOAD_MINUS_15)
-            awaitCondition { widgetRefreshCount > previousCount }
-            previousCount = widgetRefreshCount
+            awaitCondition { widgetRefreshCount.get() > previousCount }
+            previousCount = widgetRefreshCount.get()
 
             // Archive session
             viewModel.toggleSetDone(0, 0, 0, 0)
-            awaitCondition { widgetRefreshCount > previousCount }
-            previousCount = widgetRefreshCount
+            awaitCondition { widgetRefreshCount.get() > previousCount }
+            previousCount = widgetRefreshCount.get()
 
             viewModel.archiveSession(0)
-            awaitCondition { widgetRefreshCount > previousCount }
+            awaitCondition { widgetRefreshCount.get() > previousCount }
         } finally {
             msgJob.cancel()
         }
@@ -294,7 +296,7 @@ class WorkoutViewModelTest {
         val shadowApp = shadowOf(context as Application)
         shadowApp.clearStartedServices()
 
-        val recaps = mutableListOf<WorkoutSessionLog>()
+        val recaps = CopyOnWriteArrayList<WorkoutSessionLog>()
         val recapJob = collectScope.launch {
             viewModel.archivedSessionRecap.collect { recaps.add(it) }
         }

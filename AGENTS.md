@@ -37,7 +37,7 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
 - **CI/CD & Signature (`.github/workflows/build-android.yml`)** :
   - Signature Release exclusivement via secrets GitHub (`PPLU_KEYSTORE_BASE64`, `PPLU_STORE_PASSWORD`, `PPLU_KEY_ALIAS`, `PPLU_KEY_PASSWORD`) avec `PPLU_REQUIRE_RELEASE_SIGNING=true` en CI, ou fichier local `keystore.properties` ignoré par Git (aucun mot de passe ni keystore versionné).
   - `versionCode = maxOf(300, 300 + ciRunNumber)`, `versionName = "3.0.$ciRunNumber"`, GitHub Release `v3.0.<run>` compatible Obtainium avec `generate_release_notes: true`.
-  - Timeouts tests configurés (3 min `:domain`, 5 min `:app` ; `Timeout.seconds(15)` sur les tests ViewModel).
+  - Timeouts tests configurés (3 min `:domain`, 5 min `:app` ; `Timeout.seconds(30)` sur les tests ViewModel).
 - **Compilation & tests sous Windows** :
   - Le `java` global du `PATH` étant Java 8, définir `$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"` avant Gradle :
   ```powershell
