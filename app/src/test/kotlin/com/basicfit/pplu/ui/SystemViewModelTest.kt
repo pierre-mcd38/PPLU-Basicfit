@@ -9,6 +9,7 @@ import com.basicfit.pplu.data.local.PpluDatabase
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.EquipmentBarCategory
+import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.platform.timer.RestTimerController
@@ -153,8 +154,15 @@ class SystemViewModelTest {
                 viewModel.uiState.value.pendingImport == null &&
                     viewModel.uiState.value.totalRecords == 1 &&
                     viewModel.uiState.value.totalHistoryEntries == 1 &&
+                    viewModel.uiState.value.personalRecords.totalRecords == 1 &&
                     widgetRefreshCount.get() == 1
             }
+            val importedLog = viewModel.uiState.value.analytics.recentLogs.single()
+            val sessionDetail = WorkoutAnalyticsEngine.buildSessionDetail(
+                viewModel.uiState.value.snapshot,
+                importedLog
+            )
+            assertEquals(1, sessionDetail.exercises.size)
             assertEquals(1, widgetRefreshCount.get())
         } finally {
             msgJob.cancel()
@@ -264,6 +272,7 @@ class SystemViewModelTest {
             val s = viewModel.uiState.value
             s.totalRecords == 0 &&
                 s.totalHistoryEntries == 0 &&
+                s.personalRecords.totalRecords == 0 &&
                 s.analytics.recentLogs.isEmpty() &&
                 !s.keepScreenOn &&
                 !s.deloadConfig.enabled &&

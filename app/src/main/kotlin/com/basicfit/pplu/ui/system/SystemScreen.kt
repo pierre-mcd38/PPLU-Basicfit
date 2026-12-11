@@ -24,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.basicfit.pplu.BuildConfig
+import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.health.HealthConnectManager
 import com.basicfit.pplu.platform.share.AndroidFileTransfer
@@ -45,6 +46,8 @@ fun SystemScreen(
     var pasteText by remember { mutableStateOf("") }
     var showAllSessionLogs by remember { mutableStateOf(false) }
     var pendingDeleteLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
+    var selectedDetailLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
+    var showPersonalRecordsSheet by remember { mutableStateOf(false) }
     var recapShareLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
     var resetStep by remember { mutableIntStateOf(0) }
     var pendingExportForReset by remember { mutableStateOf(false) }
@@ -138,8 +141,11 @@ fun SystemScreen(
         item(key = "sys-activity") {
             SystemActivitySection(
                 analytics = state.analytics,
+                personalRecordsCount = state.personalRecords.totalRecords,
                 showAllSessionLogs = showAllSessionLogs,
                 onToggleShowAllLogs = { showAllSessionLogs = !showAllSessionLogs },
+                onOpenPersonalRecords = { showPersonalRecordsSheet = true },
+                onOpenSessionDetail = { selectedDetailLog = it },
                 onShareRecapClick = { recapShareLog = it },
                 onDeleteLogClick = { pendingDeleteLog = it }
             )
@@ -227,6 +233,27 @@ fun SystemScreen(
                 pendingDeleteLog = null
             },
             onDismiss = { pendingDeleteLog = null }
+        )
+    }
+
+    selectedDetailLog?.let { detailLog ->
+        val detail = remember(detailLog, state.snapshot) {
+            WorkoutAnalyticsEngine.buildSessionDetail(state.snapshot, detailLog)
+        }
+        SessionDetailBottomSheet(
+            detail = detail,
+            onShareRecapClick = {
+                selectedDetailLog = null
+                recapShareLog = detailLog
+            },
+            onDismiss = { selectedDetailLog = null }
+        )
+    }
+
+    if (showPersonalRecordsSheet) {
+        PersonalRecordsBottomSheet(
+            summary = state.personalRecords,
+            onDismiss = { showPersonalRecordsSheet = false }
         )
     }
 

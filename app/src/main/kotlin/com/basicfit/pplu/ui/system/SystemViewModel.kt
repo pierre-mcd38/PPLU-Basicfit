@@ -17,6 +17,7 @@ import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
+import com.basicfit.pplu.domain.model.PersonalRecordsSummary
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.health.HealthConnectManager
@@ -46,10 +47,12 @@ data class SystemUiState(
     val totalRecords: Int = 0,
     val totalHistoryEntries: Int = 0,
     val lastUpdatedAt: Long = 0L,
+    val snapshot: BackupSnapshot = BackupMigrator.createEmptySnapshot(),
     val analytics: AnalyticsDashboard = WorkoutAnalyticsEngine.computeDashboard(
         BackupMigrator.createEmptySnapshot(),
         System.currentTimeMillis()
     ),
+    val personalRecords: PersonalRecordsSummary = PersonalRecordsSummary(),
     val autoBackup: AutoBackupSettings = AutoBackupSettings(),
     val isAutoBackupRunning: Boolean = false,
     val deloadConfig: DeloadConfig = DeloadConfig(),
@@ -134,7 +137,9 @@ class SystemViewModel(
             totalRecords = snapshot.records.size,
             totalHistoryEntries = snapshot.records.values.sumOf { it.history.size },
             lastUpdatedAt = snapshot.updatedAt,
+            snapshot = snapshot,
             analytics = WorkoutAnalyticsEngine.computeDashboard(snapshot, System.currentTimeMillis()),
+            personalRecords = WorkoutAnalyticsEngine.computePersonalRecords(snapshot),
             autoBackup = autoBackup,
             isAutoBackupRunning = right.isAutoBackupRunning,
             deloadConfig = right.deloadConfig,

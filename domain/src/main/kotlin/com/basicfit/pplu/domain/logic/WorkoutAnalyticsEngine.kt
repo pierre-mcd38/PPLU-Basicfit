@@ -1,13 +1,25 @@
 package com.basicfit.pplu.domain.logic
 
 import com.basicfit.pplu.domain.model.AnalyticsDashboard
+import com.basicfit.pplu.domain.model.ArchivedSessionDetail
+import com.basicfit.pplu.domain.model.ArchivedSessionExerciseDetail
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.CalendarDayStatus
 import com.basicfit.pplu.domain.model.DeloadCompletionStatus
 import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.ExerciseDefinition
+import com.basicfit.pplu.domain.model.ExerciseRecord
+import com.basicfit.pplu.domain.model.ExerciseVariant
+import com.basicfit.pplu.domain.model.PersonalRecordsSummary
+import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.SessionMuscleBreakdown
 import com.basicfit.pplu.domain.model.StreakStatus
+import com.basicfit.pplu.domain.model.VariantPersonalRecord
 import com.basicfit.pplu.domain.model.WeeklyMuscleVolume
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
+import com.basicfit.pplu.domain.model.WorkoutPersonalRecordsGroup
+import com.basicfit.pplu.domain.model.WorkoutPlan
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import java.time.DayOfWeek
 import java.time.Instant
@@ -142,6 +154,9 @@ object WorkoutAnalyticsEngine {
             )
         }
 
+        val logsByEpochDay = logsWithDate
+            .groupBy(keySelector = { it.second.toEpochDay() }, valueTransform = { it.first })
+
         val workoutsByDate = logsWithDate
             .groupBy(keySelector = { it.second }, valueTransform = { it.first.workoutIdx })
 
@@ -166,7 +181,186 @@ object WorkoutAnalyticsEngine {
             volume7DaysKg = volume7DaysKg,
             calendarDays = calendarDays,
             weeklyVolume = weeklyVolume,
-            recentLogs = logsSorted
+            recentLogs = logsSorted,
+            logsByEpochDay = logsByEpochDay
+        )
+    }
+
+    fun buildSessionDetail(
+        snapshot: BackupSnapshot,
+        log: WorkoutSessionLog
+    ): ArchivedSessionDetail {
+        val workout = PpluProgram.workouts.getOrNull(log.workoutIdx)
+        val shortTab = workout?.shortTab ?: "SÉANCE"
+        val title = workout?.title ?: "Séance archivée"
+        val muscleBreakdown = buildMuscleBreakdown(log)
+        val exercises = buildSessionExercises(snapshot, log, workout)
+        return ArchivedSessionDetail(
+            log = log,
+            workoutShortTab = shortTab,
+            workoutTitle = title,
+            muscleBreakdown = muscleBreakdown,
+            exercises = exercises,
+            prHighlights = log.prHighlights
+        )
+    }
+
+    private fun buildMuscleBreakdown(log: WorkoutSessionLog): List<SessionMuscleBreakdown> =
+        log.setsByVolumeGroup.entries
+            .sortedBy { it.key }
+            .mapNotNull { (groupIdx, count) ->
+                val metric = PpluProgram.volumeData.getOrNull(groupIdx)
+                if (count > 0 && metric != null) {
+                    SessionMuscleBreakdown(
+                        groupIndex = groupIdx,
+                        muscle = metric.muscle,
+                        setsCount = count,
+                        weeklyTargetSets = metric.sets
+                    )
+                } else {
+                    null
+                }
+            }
+
+    private fun buildSessionExercises(
+        snapshot: BackupSnapshot,
+        log: WorkoutSessionLog,
+        workout: WorkoutPlan?
+    ): List<ArchivedSessionExerciseDetail> {
+        if (workout == null || log.dateLabel.isBlank()) return emptyList()
+        val targetDate = log.dateLabel.trim()
+        val storedOrder = snapshot.exerciseOrder[log.workoutIdx.toString()]
+        val order = if (PpluProgram.isValidWorkoutOrder(log.workoutIdx, storedOrder)) {
+            storedOrder.orEmpty()
+        } else {
+            PpluProgram.defaultOrder(log.workoutIdx)
+        }
+
+        val details = mutableListOf<ArchivedSessionExerciseDetail>()
+        order.forEach { origIdx ->
+            val ex = workout.exercises.getOrNull(origIdx) ?: return@forEach
+            ex.variants.forEachIndexed { vIdx, variant ->
+                val detail = matchArchivedExerciseDetail(snapshot, log, targetDate, origIdx, vIdx, ex, variant)
+                if (detail != null) {
+                    details.add(detail)
+                }
+            }
+        }
+        return details
+    }
+
+    private fun matchArchivedExerciseDetail(
+        snapshot: BackupSnapshot,
+        log: WorkoutSessionLog,
+        targetDate: String,
+        origIdx: Int,
+        vIdx: Int,
+        ex: ExerciseDefinition,
+        variant: ExerciseVariant
+    ): ArchivedSessionExerciseDetail? {
+        val rec = snapshot.records[RecordKey(log.workoutIdx, origIdx, vIdx).toStorageKey()] ?: return null
+        val matchingEntries = rec.history.filter { it.date.trim() == targetDate }
+        val entry = matchingEntries.firstOrNull { it.isDeload == log.isDeload }
+            ?: matchingEntries.firstOrNull()
+            ?: return null
+        val hasSets = entry.sets.any { it.kg.isNotBlank() || it.reps.isNotBlank() }
+        if (!hasSets) return null
+
+        val prLabel = log.prHighlights
+            .firstOrNull { it.exerciseName == variant.name || it.exerciseName == ex.muscle }
+            ?.bestSetLabel
+
+        return ArchivedSessionExerciseDetail(
+            exerciseOrigIdx = origIdx,
+            variantIdx = vIdx,
+            muscle = ex.muscle,
+            variantName = variant.name,
+            sets = entry.sets,
+            pulleyRatio = entry.pulleyRatio,
+            feeling = entry.feeling,
+            isDeload = entry.isDeload,
+            prLabel = prLabel
+        )
+    }
+
+    fun computePersonalRecords(snapshot: BackupSnapshot): PersonalRecordsSummary {
+        val groups = PpluProgram.workouts.mapIndexedNotNull { wIdx, workout ->
+            val records = mutableListOf<VariantPersonalRecord>()
+            workout.exercises.forEachIndexed { origIdx, ex ->
+                ex.variants.forEachIndexed { vIdx, variant ->
+                    val key = RecordKey(wIdx, origIdx, vIdx)
+                    val rec = snapshot.records[key.toStorageKey()] ?: return@forEachIndexed
+                    buildVariantPersonalRecord(key, ex, variant, rec)?.let(records::add)
+                }
+            }
+            if (records.isEmpty()) {
+                null
+            } else {
+                WorkoutPersonalRecordsGroup(
+                    workoutIdx = wIdx,
+                    workoutShortTab = workout.shortTab,
+                    workoutTitle = workout.title,
+                    records = records
+                )
+            }
+        }
+        return PersonalRecordsSummary(
+            totalRecords = groups.sumOf { it.records.size },
+            groups = groups
+        )
+    }
+
+    private fun buildVariantPersonalRecord(
+        key: RecordKey,
+        ex: ExerciseDefinition,
+        variant: ExerciseVariant,
+        rec: ExerciseRecord
+    ): VariantPersonalRecord? {
+        val (prSummary, points) = SetValidationEngine.computePrAndHistoryPoints(variant, rec)
+        val hasWeightedPr = !prSummary.isBodyweightMode && prSummary.bestWeightKg > 0.0
+        val hasBodyweightPr = prSummary.isBodyweightMode && prSummary.bestReps > 0
+        if (!hasWeightedPr && !hasBodyweightPr) return null
+
+        val sessionsCount = if (points.isNotEmpty()) points.size else 1
+        val bestWeightDate: String?
+        val best1RmDate: String?
+        when {
+            points.isNotEmpty() && prSummary.isBodyweightMode -> {
+                bestWeightDate = points.lastOrNull { it.maxReps >= prSummary.bestReps }?.dateLabel ?: rec.lastDate
+                best1RmDate = null
+            }
+            points.isNotEmpty() -> {
+                bestWeightDate = points.lastOrNull {
+                    it.maxKgNormalized >= prSummary.bestWeightKg - 0.001
+                }?.dateLabel ?: rec.lastDate
+                best1RmDate = points.lastOrNull {
+                    it.bestEstimated1Rm >= prSummary.bestEstimated1Rm - 0.001
+                }?.dateLabel ?: rec.lastDate
+            }
+            else -> {
+                bestWeightDate = rec.lastDate
+                best1RmDate = if (prSummary.isBodyweightMode) null else rec.lastDate
+            }
+        }
+
+        val isPulley = PulleyCalculator.isPulleyVariant(variant)
+        val pulleyRatio = if (isPulley) PulleyCalculator.normalizeRatio(rec.pulleyRatio) else null
+
+        return VariantPersonalRecord(
+            workoutIdx = key.workoutIdx,
+            exerciseOrigIdx = key.exerciseOrigIdx,
+            variantIdx = key.variantIdx,
+            muscle = ex.muscle,
+            variantName = variant.name,
+            bestWeightKg = prSummary.bestWeightKg,
+            bestEstimated1Rm = prSummary.bestEstimated1Rm,
+            bestReps = prSummary.bestReps,
+            isBodyweightMode = prSummary.isBodyweightMode,
+            isPulley = isPulley,
+            pulleyRatio = pulleyRatio,
+            bestWeightDate = bestWeightDate,
+            best1RmDate = best1RmDate,
+            sessionsCount = sessionsCount
         )
     }
 

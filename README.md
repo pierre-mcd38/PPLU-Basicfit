@@ -15,8 +15,8 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 
 ### Coaching & Suivi
 - **Double progression en 1 tap** : objectif du jour calculé depuis l'historique (charges et répétitions au poids de corps `PDC`), détection de stagnation, semaine **Deload** avec rappel doux en fin de cycle (4 séances ou 7 jours) et suivi du ressenti d'effort (**RIR**).
-- **Échauffement & mémoire machine** : calculateur `🔥 Chauffe` adapté à la position de l'exercice, aux poulies `2:1` et au mode Deload `-15 %`, notes de réglages et historique multi-dates avec suivi PR.
-- **Tableau de bord Activité & Régularité** : calendrier 28 jours, streak, tonnage, durée moyenne et volume hebdomadaire réel sur 7 jours vs cible.
+- **Échauffement & mémoire machine** : calculateur `🔥 Chauffe` adapté à la position de l'exercice, aux poulies `2:1` et au mode Deload `-15 %`, notes de réglages et historique multi-dates avec suivi PR et courbe d'évolution duale (`Charge max` / `1RM estimé`).
+- **Tableau de bord Activité & Régularité** : calendrier 28 jours interactif, streak, tonnage, durée moyenne, volume hebdomadaire réel sur 7 jours vs cible, détail consultable des séances archivées et synthèse des Records Personnels (PR).
 
 ### Chrono natif, Widgets & Santé Connect
 - **Chronomètre natif & Samsung Now Bar** : pilule flottante et service Android compatible **Live Updates / Now Bar** (One UI 8+, Android 16) avec contrôles épurés (`Pause / Reprendre`, `Arrêter`) et maintien de l'écran actif.

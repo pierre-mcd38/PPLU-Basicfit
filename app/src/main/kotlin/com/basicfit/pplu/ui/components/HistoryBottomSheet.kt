@@ -64,6 +64,11 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
+private enum class SparklineMetric {
+    MAX_WEIGHT,
+    ESTIMATED_1RM
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryBottomSheet(
@@ -82,6 +87,7 @@ fun HistoryBottomSheet(
     }
 
     var pendingDeleteIdx by remember { mutableStateOf<Int?>(null) }
+    var sparklineMetric by remember(variant) { mutableStateOf(SparklineMetric.MAX_WEIGHT) }
 
     LaunchedEffect(messages) {
         messages.collectLatest { msg ->
@@ -189,7 +195,17 @@ fun HistoryBottomSheet(
                         }
 
                         if (points.size >= 2) {
-                            EvolutionSparkline(points = points, isBodyweightMode = prSummary.isBodyweightMode)
+                            if (!prSummary.isBodyweightMode) {
+                                SparklineMetricToggle(
+                                    selected = sparklineMetric,
+                                    onSelect = { sparklineMetric = it }
+                                )
+                            }
+                            EvolutionSparkline(
+                                points = points,
+                                isBodyweightMode = prSummary.isBodyweightMode,
+                                metric = sparklineMetric
+                            )
                         }
                     }
                 }
@@ -377,11 +393,77 @@ fun HistoryBottomSheet(
 }
 
 @Composable
-private fun EvolutionSparkline(points: List<HistoryPoint>, isBodyweightMode: Boolean) {
-    val lineColor = ObsidianColors.PrimaryLight
-    val fillTop = ObsidianColors.Primary.copy(alpha = 0.28f)
+private fun SparklineMetricToggle(
+    selected: SparklineMetric,
+    onSelect: (SparklineMetric) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = ObsidianColors.Background.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(
+                SparklineMetric.MAX_WEIGHT to "Charge max",
+                SparklineMetric.ESTIMATED_1RM to "1RM estimé"
+            ).forEach { (metric, label) ->
+                val isSelected = selected == metric
+                val activeBg = if (metric == SparklineMetric.ESTIMATED_1RM) {
+                    ObsidianColors.InfoContainer
+                } else {
+                    ObsidianColors.PrimaryContainer
+                }
+                val activeText = if (metric == SparklineMetric.ESTIMATED_1RM) {
+                    ObsidianColors.InfoLight
+                } else {
+                    ObsidianColors.PrimaryLight
+                }
+                Surface(
+                    shape = RoundedCornerShape(7.dp),
+                    color = if (isSelected) activeBg else Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onSelect(metric) }
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                            color = if (isSelected) activeText else ObsidianColors.TextMuted
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EvolutionSparkline(
+    points: List<HistoryPoint>,
+    isBodyweightMode: Boolean,
+    metric: SparklineMetric
+) {
+    val is1RmMode = !isBodyweightMode && metric == SparklineMetric.ESTIMATED_1RM
+    val lineColor = if (is1RmMode) ObsidianColors.InfoLight else ObsidianColors.PrimaryLight
+    val fillTop = if (is1RmMode) ObsidianColors.Info.copy(alpha = 0.28f) else ObsidianColors.Primary.copy(alpha = 0.28f)
     val dotColor = ObsidianColors.Success
-    val values = points.map { if (isBodyweightMode) it.maxReps.toDouble() else it.maxKgNormalized }
+    val values = points.map { point ->
+        when {
+            isBodyweightMode -> point.maxReps.toDouble()
+            metric == SparklineMetric.ESTIMATED_1RM -> point.bestEstimated1Rm
+            else -> point.maxKgNormalized
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Canvas(
@@ -437,16 +519,8 @@ private fun EvolutionSparkline(points: List<HistoryPoint>, isBodyweightMode: Boo
             }
         }
 
-        val firstLabel = if (isBodyweightMode) {
-            "${points.first().dateLabel} • ${points.first().maxReps} reps"
-        } else {
-            "${points.first().dateLabel} • ${PulleyCalculator.formatWeight(points.first().maxKgNormalized)} kg"
-        }
-        val lastLabel = if (isBodyweightMode) {
-            "${points.last().dateLabel} • ${points.last().maxReps} reps"
-        } else {
-            "${points.last().dateLabel} • ${PulleyCalculator.formatWeight(points.last().maxKgNormalized)} kg"
-        }
+        val firstLabel = formatSparklinePointLabel(points.first(), isBodyweightMode, metric)
+        val lastLabel = formatSparklinePointLabel(points.last(), isBodyweightMode, metric)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -462,4 +536,14 @@ private fun EvolutionSparkline(points: List<HistoryPoint>, isBodyweightMode: Boo
             )
         }
     }
+}
+
+private fun formatSparklinePointLabel(
+    point: HistoryPoint,
+    isBodyweightMode: Boolean,
+    metric: SparklineMetric
+): String = when {
+    isBodyweightMode -> "${point.dateLabel} • ${point.maxReps} reps"
+    metric == SparklineMetric.ESTIMATED_1RM -> "${point.dateLabel} • ~${point.bestEstimated1Rm.roundToInt()} kg 1RM"
+    else -> "${point.dateLabel} • ${PulleyCalculator.formatWeight(point.maxKgNormalized)} kg"
 }

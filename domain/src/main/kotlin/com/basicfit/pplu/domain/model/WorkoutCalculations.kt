@@ -161,7 +161,83 @@ data class AnalyticsDashboard(
     val volume7DaysKg: Double,
     val calendarDays: List<CalendarDayStatus>,
     val weeklyVolume: List<WeeklyMuscleVolume>,
-    val recentLogs: List<WorkoutSessionLog>
+    val recentLogs: List<WorkoutSessionLog>,
+    val logsByEpochDay: Map<Long, List<WorkoutSessionLog>> = emptyMap()
+)
+
+/**
+ * Répartition des séries validées par groupe musculaire pour une séance archivée.
+ */
+data class SessionMuscleBreakdown(
+    val groupIndex: Int,
+    val muscle: String,
+    val setsCount: Int,
+    val weeklyTargetSets: Int
+)
+
+/**
+ * Détail d'un exercice effectué lors d'une séance archivée.
+ */
+data class ArchivedSessionExerciseDetail(
+    val exerciseOrigIdx: Int,
+    val variantIdx: Int,
+    val muscle: String,
+    val variantName: String,
+    val sets: List<ArchivedSetEntry>,
+    val pulleyRatio: Int? = null,
+    val feeling: EffortFeeling? = null,
+    val isDeload: Boolean = false,
+    val prLabel: String? = null
+)
+
+/**
+ * Détail complet d'une séance archivée (KPIs, répartition musculaire, exercices et PR).
+ */
+data class ArchivedSessionDetail(
+    val log: WorkoutSessionLog,
+    val workoutShortTab: String,
+    val workoutTitle: String,
+    val muscleBreakdown: List<SessionMuscleBreakdown>,
+    val exercises: List<ArchivedSessionExerciseDetail>,
+    val prHighlights: List<SessionPrHighlight>
+)
+
+/**
+ * Meilleur record personnel historique pour une variante pratiquée.
+ */
+data class VariantPersonalRecord(
+    val workoutIdx: Int,
+    val exerciseOrigIdx: Int,
+    val variantIdx: Int,
+    val muscle: String,
+    val variantName: String,
+    val bestWeightKg: Double,
+    val bestEstimated1Rm: Double,
+    val bestReps: Int = 0,
+    val isBodyweightMode: Boolean = false,
+    val isPulley: Boolean = false,
+    val pulleyRatio: Int? = null,
+    val bestWeightDate: String? = null,
+    val best1RmDate: String? = null,
+    val sessionsCount: Int = 0
+)
+
+/**
+ * Groupe des records personnels rattachés à une séance (PUSH, PULL, LEGS, UPPER).
+ */
+data class WorkoutPersonalRecordsGroup(
+    val workoutIdx: Int,
+    val workoutShortTab: String,
+    val workoutTitle: String,
+    val records: List<VariantPersonalRecord>
+)
+
+/**
+ * Synthèse globale des records personnels historiques de l'utilisateur.
+ */
+data class PersonalRecordsSummary(
+    val totalRecords: Int = 0,
+    val groups: List<WorkoutPersonalRecordsGroup> = emptyList()
 )
 
 /**

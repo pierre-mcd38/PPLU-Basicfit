@@ -3,9 +3,13 @@ package com.basicfit.pplu.domain
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
+import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.CurrentSetEntry
 import com.basicfit.pplu.domain.model.DeloadConfig
+import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ExerciseRecord
+import com.basicfit.pplu.domain.model.HistoryEntry
+import com.basicfit.pplu.domain.model.SessionPrHighlight
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import org.junit.Assert.assertEquals
@@ -155,6 +159,11 @@ class WorkoutAnalyticsEngineTest {
         assertEquals(1, dash.calendarDays.count { it.isToday })
         assertTrue(dash.calendarDays.any { it.isToday && it.workoutIndices == listOf(1) })
         assertEquals(3, dash.calendarDays.count { it.isFuture }) // Fri 11, Sat 12, Sun 13
+
+        val thuEpochDay = LocalDate.parse("2026-12-10").toEpochDay()
+        val tueEpochDay = LocalDate.parse("2026-12-08").toEpochDay()
+        assertEquals(listOf("1_thu"), dash.logsByEpochDay[thuEpochDay]?.map { it.id })
+        assertEquals(listOf("0_tue"), dash.logsByEpochDay[tueEpochDay]?.map { it.id })
     }
 
     @Test
@@ -297,5 +306,188 @@ class WorkoutAnalyticsEngineTest {
         )
         assertTrue(after7Days.shouldSuggestExit)
         assertEquals(7, after7Days.elapsedDays)
+    }
+
+    @Test
+    fun buildSessionDetailCorrelatesExercisesOrderMuscleBreakdownAndPrHighlights() {
+        val customOrder = listOf(0, 2, 1, 3, 4, 5)
+        val snapshot = BackupMigrator.createEmptySnapshot().copy(
+            exerciseOrder = mapOf("0" to customOrder),
+            records = mapOf(
+                "0_0_0" to ExerciseRecord(
+                    history = listOf(
+                        HistoryEntry(
+                            date = "10/12/26",
+                            sets = listOf(ArchivedSetEntry("90", "8"), ArchivedSetEntry("90", "7")),
+                            feeling = EffortFeeling.TARGET,
+                            isDeload = false
+                        )
+                    )
+                ),
+                "0_2_0" to ExerciseRecord(
+                    history = listOf(
+                        HistoryEntry(
+                            date = "10/12/26",
+                            sets = listOf(ArchivedSetEntry("25", "10")),
+                            pulleyRatio = 2,
+                            feeling = EffortFeeling.FAILURE,
+                            isDeload = false
+                        )
+                    )
+                ),
+                "0_1_1" to ExerciseRecord(
+                    history = listOf(
+                        HistoryEntry(
+                            date = "05/12/26",
+                            sets = listOf(ArchivedSetEntry("24", "10"))
+                        )
+                    )
+                )
+            )
+        )
+        val normalLog = WorkoutSessionLog(
+            id = "0_norm",
+            workoutIdx = 0,
+            completedAtMs = millisAt("2026-12-10", 18),
+            dateLabel = "10/12/26",
+            durationMin = 48,
+            completedSets = 18,
+            totalSets = 18,
+            exercisesCount = 6,
+            totalVolumeKg = 5200.0,
+            prCount = 1,
+            setsByVolumeGroup = mapOf(0 to 6, 2 to 6, 4 to 6),
+            isDeload = false,
+            prHighlights = listOf(
+                SessionPrHighlight(
+                    exerciseName = "Chest Press convergente / assise",
+                    bestSetLabel = "90 kg × 8"
+                )
+            )
+        )
+
+        val detail = WorkoutAnalyticsEngine.buildSessionDetail(snapshot, normalLog)
+        assertEquals("PUSH", detail.workoutShortTab)
+        assertEquals("SÉANCE 1 : PUSH", detail.workoutTitle)
+        assertEquals(3, detail.muscleBreakdown.size)
+        assertEquals(0, detail.muscleBreakdown[0].groupIndex)
+        assertEquals(6, detail.muscleBreakdown[0].setsCount)
+        assertEquals(12, detail.muscleBreakdown[0].weeklyTargetSets)
+        assertEquals(2, detail.exercises.size)
+        assertEquals(0, detail.exercises[0].exerciseOrigIdx)
+        assertEquals(EffortFeeling.TARGET, detail.exercises[0].feeling)
+        assertFalse(detail.exercises[0].isDeload)
+        assertEquals("90 kg × 8", detail.exercises[0].prLabel)
+        assertEquals(2, detail.exercises[1].exerciseOrigIdx)
+        assertEquals(2, detail.exercises[1].pulleyRatio)
+        assertEquals(EffortFeeling.FAILURE, detail.exercises[1].feeling)
+    }
+
+    @Test
+    fun buildSessionDetailPrefersMatchingDeloadEntryAndHandlesUnknownWorkout() {
+        val snapshot = BackupMigrator.createEmptySnapshot().copy(
+            records = mapOf(
+                "0_0_0" to ExerciseRecord(
+                    history = listOf(
+                        HistoryEntry(
+                            date = "10/12/26",
+                            sets = listOf(ArchivedSetEntry("70", "8")),
+                            feeling = EffortFeeling.EASY,
+                            isDeload = true
+                        ),
+                        HistoryEntry(
+                            date = "10/12/26",
+                            sets = listOf(ArchivedSetEntry("90", "8")),
+                            feeling = EffortFeeling.TARGET,
+                            isDeload = false
+                        )
+                    )
+                )
+            )
+        )
+        val deloadLog = WorkoutSessionLog(
+            id = "0_deload",
+            workoutIdx = 0,
+            completedAtMs = millisAt("2026-12-10", 18),
+            dateLabel = "10/12/26",
+            isDeload = true
+        )
+        val deloadDetail = WorkoutAnalyticsEngine.buildSessionDetail(snapshot, deloadLog)
+        assertTrue(deloadDetail.exercises.single().isDeload)
+        assertEquals("70", deloadDetail.exercises.single().sets.first().kg)
+
+        val invalidLog = WorkoutSessionLog(id = "bad", workoutIdx = 99, dateLabel = "10/12/26")
+        val invalidDetail = WorkoutAnalyticsEngine.buildSessionDetail(snapshot, invalidLog)
+        assertEquals("SÉANCE", invalidDetail.workoutShortTab)
+        assertTrue(invalidDetail.exercises.isEmpty())
+        assertTrue(invalidDetail.muscleBreakdown.isEmpty())
+    }
+
+    @Test
+    fun computePersonalRecordsAggregatesWeightedPulleyBodyweightAndLegacyRecords() {
+        val emptySummary = WorkoutAnalyticsEngine.computePersonalRecords(BackupMigrator.createEmptySnapshot())
+        assertEquals(0, emptySummary.totalRecords)
+        assertTrue(emptySummary.groups.isEmpty())
+
+        val snapshot = BackupMigrator.createEmptySnapshot().copy(
+            records = mapOf(
+                // PUSH ex 0 v0: weighted with distinct bestWeightDate (10/12/26: 100x5, e1RM 116.7) vs best1RmDate (01/12/26: 95x10, e1RM 126.7)
+                "0_0_0" to ExerciseRecord(
+                    history = listOf(
+                        HistoryEntry(date = "10/12/26", sets = listOf(ArchivedSetEntry("100", "5"))),
+                        HistoryEntry(date = "01/12/26", sets = listOf(ArchivedSetEntry("95", "10")))
+                    )
+                ),
+                // PUSH ex 2 v0 (pulley): curRatio=1, history entry recorded in 2:1 -> normalized /2 (40kg in 2:1 = 20kg in 1:1)
+                "0_2_0" to ExerciseRecord(
+                    pulleyRatio = 1,
+                    history = listOf(
+                        HistoryEntry(date = "08/12/26", sets = listOf(ArchivedSetEntry("40", "10")), pulleyRatio = 2)
+                    )
+                ),
+                // PULL ex 0 v1 (Tractions PDC): bodyweight reps only
+                "1_0_1" to ExerciseRecord(
+                    history = listOf(
+                        HistoryEntry(date = "09/12/26", sets = listOf(ArchivedSetEntry("", "14"))),
+                        HistoryEntry(date = "02/12/26", sets = listOf(ArchivedSetEntry("0", "11")))
+                    )
+                ),
+                // UPPER ex 0 v0: legacy record with empty history, only lastSets + lastDate
+                "3_0_0" to ExerciseRecord(
+                    lastDate = "04/12/26",
+                    lastSets = listOf(ArchivedSetEntry("32", "9"))
+                )
+            )
+        )
+
+        val summary = WorkoutAnalyticsEngine.computePersonalRecords(snapshot)
+        assertEquals(4, summary.totalRecords)
+        assertEquals(listOf("PUSH", "PULL", "UPPER"), summary.groups.map { it.workoutShortTab })
+
+        val pushBenchPr = summary.groups[0].records.first { it.exerciseOrigIdx == 0 }
+        assertEquals(100.0, pushBenchPr.bestWeightKg, 0.01)
+        assertEquals("10/12/26", pushBenchPr.bestWeightDate)
+        assertEquals("01/12/26", pushBenchPr.best1RmDate)
+        assertEquals(2, pushBenchPr.sessionsCount)
+        assertFalse(pushBenchPr.isPulley)
+
+        val pushPulleyPr = summary.groups[0].records.first { it.exerciseOrigIdx == 2 }
+        assertTrue(pushPulleyPr.isPulley)
+        assertEquals(1, pushPulleyPr.pulleyRatio)
+        assertEquals(20.0, pushPulleyPr.bestWeightKg, 0.01)
+        assertEquals("08/12/26", pushPulleyPr.bestWeightDate)
+
+        val pullPdcPr = summary.groups[1].records.single()
+        assertTrue(pullPdcPr.isBodyweightMode)
+        assertEquals(14, pullPdcPr.bestReps)
+        assertEquals("09/12/26", pullPdcPr.bestWeightDate)
+        assertNull(pullPdcPr.best1RmDate)
+        assertEquals(2, pullPdcPr.sessionsCount)
+
+        val upperLegacyPr = summary.groups[2].records.single()
+        assertEquals(32.0, upperLegacyPr.bestWeightKg, 0.01)
+        assertEquals("04/12/26", upperLegacyPr.bestWeightDate)
+        assertEquals("04/12/26", upperLegacyPr.best1RmDate)
+        assertEquals(1, upperLegacyPr.sessionsCount)
     }
 }
