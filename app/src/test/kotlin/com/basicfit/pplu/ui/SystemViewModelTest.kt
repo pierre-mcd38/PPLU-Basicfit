@@ -13,6 +13,7 @@ import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.platform.timer.RestTimerController
+import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.ui.components.UiSnackbarMessage
 import com.basicfit.pplu.ui.system.SystemViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -91,7 +92,7 @@ class SystemViewModelTest {
     fun tearDown() {
         collectScope.cancel()
         viewModelStore.clear()
-        runBlocking { preferencesStore.resetWorkoutPreferences() }
+        runBlocking { preferencesStore.clearAllForTest() }
         db.close()
         Dispatchers.resetMain()
     }
@@ -310,5 +311,33 @@ class SystemViewModelTest {
         awaitCondition {
             viewModel.uiState.value.deloadConfig.enabled && widgetRefreshCount.get() > before
         }
+    }
+
+    @Test
+    fun timerAlertSettingsUpdateStateDataStoreAndServiceMirrorIndependently() {
+        val initial = viewModel.uiState.value.timerAlerts
+        assertTrue(initial.soundEnabled)
+        assertTrue(initial.vibrationEnabled)
+        assertFalse(initial.preAlertEnabled)
+
+        viewModel.setTimerSoundEnabled(false)
+        awaitCondition { !viewModel.uiState.value.timerAlerts.soundEnabled }
+        assertTrue(viewModel.uiState.value.timerAlerts.vibrationEnabled)
+        assertFalse(RestTimerService.readAlertSettings(context).soundEnabled)
+        assertTrue(RestTimerService.readAlertSettings(context).vibrationEnabled)
+
+        viewModel.setTimerVibrationEnabled(false)
+        awaitCondition { !viewModel.uiState.value.timerAlerts.vibrationEnabled }
+        assertFalse(RestTimerService.readAlertSettings(context).soundEnabled)
+        assertFalse(RestTimerService.readAlertSettings(context).vibrationEnabled)
+
+        viewModel.setTimerPreAlertEnabled(true)
+        awaitCondition { viewModel.uiState.value.timerAlerts.preAlertEnabled }
+        assertTrue(RestTimerService.readAlertSettings(context).preAlertEnabled)
+
+        viewModel.setTimerSoundEnabled(true)
+        awaitCondition { viewModel.uiState.value.timerAlerts.soundEnabled }
+        assertTrue(RestTimerService.readAlertSettings(context).soundEnabled)
+        assertFalse(RestTimerService.readAlertSettings(context).vibrationEnabled)
     }
 }

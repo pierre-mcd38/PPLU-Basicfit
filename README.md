@@ -8,18 +8,19 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 
 ### Entraînement en salle (une main)
 - **4 séances + reprise intelligente** : navigation en bas d'écran (`PUSH`, `PULL`, `LEGS`, `UPPER`, `⚙️ SYSTÈME`) avec ouverture sur la séance active ou suivante, plus **raccourcis directs** depuis l'icône Android.
+- **Barre d'accès rapide & repli intelligent** : pastilles numérotées (`1` à `7`) pour voir l'avancement et sauter à un exercice, avec repli automatique en bandeau compact dès que toutes ses séries sont validées.
 - **Saisie rapide sans friction** : champs `KG` / `REPS` avec boutons `−` / `+` (`±1 kg` partout, `±1` rep), validation tout-en-un `✓` (auto-complétion + lancement auto du repos) et annulation rapide (*Undo*).
-- **3 variantes par exercice (`Principal`, `V1`, `V2`)** : bascule instantanée avec charges, notes et historique indépendants.
+- **3 variantes par exercice nommées par équipement** : bascule instantanée (*Machine*, *Haltères*, *Poulie*, *Guidé*…) avec repère d'historique, charges et notes indépendants.
 - **Ordre biomécanique sécurisé** : exercices d'ancrage verrouillés (`🔒`) et réorganisation à la volée (`↑` / `↓`) au sein d'un même groupe.
 - **Outils intégrés** : conversion poulie `1:1 | 2:1`, calculateur de disques à charger et mode condensé 1 écran (**Screen**).
 
 ### Coaching & Suivi
 - **Double progression en 1 tap** : objectif du jour calculé depuis l'historique (charges et répétitions au poids de corps `PDC`), détection de stagnation, semaine **Deload** avec rappel doux en fin de cycle (4 séances ou 7 jours) et suivi du ressenti d'effort (**RIR**).
 - **Échauffement & mémoire machine** : calculateur `🔥 Chauffe` adapté à la position de l'exercice, aux poulies `2:1` et au mode Deload `-15 %`, notes de réglages et historique multi-dates avec suivi PR et courbe d'évolution duale (`Charge max` / `1RM estimé`).
-- **Tableau de bord Activité & Régularité** : calendrier 28 jours interactif, streak, tonnage, durée moyenne, volume hebdomadaire réel sur 7 jours vs cible, détail consultable des séances archivées et synthèse des Records Personnels (PR).
+- **Onglet Système en 2 vues (`Suivi` / `Réglages`)** : calendrier 28 jours interactif, streak, tonnage, durée moyenne, graphique de **tendance sur 8 semaines** (séances / tonnage), volume hebdomadaire réel sur 7 jours vs cible, détail consultable des séances archivées et **Records Personnels (PR) cliquables** vers leur courbe d'évolution.
 
 ### Chrono natif, Widgets & Santé Connect
-- **Chronomètre natif & Samsung Now Bar** : pilule flottante et service Android compatible **Live Updates / Now Bar** (One UI 8+, Android 16) avec contrôles épurés (`Pause / Reprendre`, `Arrêter`) et maintien de l'écran actif.
+- **Chronomètre natif & Samsung Now Bar** : pilule flottante et service Android compatible **Live Updates / Now Bar** (One UI 8+, Android 16) avec contrôles épurés (`Pause / Reprendre`, `Arrêter`), maintien de l'écran actif, réglages **Son** et **Vibration** indépendants en fin de repos et **pré-alerte -10 s**.
 - **Widgets d'écran d'accueil adaptatifs** : Express (`4×1`), Flamme (`2×2`), Standard (`4×2`) et QG (`4×3`).
 - **Health Connect** : synchronisation optionnelle des séances terminées vers Santé Connect.
 

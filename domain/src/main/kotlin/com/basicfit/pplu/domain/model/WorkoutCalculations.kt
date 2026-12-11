@@ -151,6 +151,14 @@ data class WeeklyMuscleVolume(
     val targetLabel: String
 )
 
+data class WeeklyTrendBucket(
+    val weekStartEpochDay: Long,
+    val weekLabel: String,
+    val sessionsCount: Int,
+    val totalVolumeKg: Double,
+    val isCurrentWeek: Boolean
+)
+
 /**
  * Agrégats du tableau de bord Activité & Régularité.
  */
@@ -162,7 +170,8 @@ data class AnalyticsDashboard(
     val calendarDays: List<CalendarDayStatus>,
     val weeklyVolume: List<WeeklyMuscleVolume>,
     val recentLogs: List<WorkoutSessionLog>,
-    val logsByEpochDay: Map<Long, List<WorkoutSessionLog>> = emptyMap()
+    val logsByEpochDay: Map<Long, List<WorkoutSessionLog>> = emptyMap(),
+    val weeklyTrend: List<WeeklyTrendBucket> = emptyList()
 )
 
 /**

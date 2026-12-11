@@ -17,6 +17,9 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.annotation.ColorInt
 import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
@@ -24,6 +27,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import com.basicfit.pplu.MainActivity
 import com.basicfit.pplu.R
+import com.basicfit.pplu.data.prefs.TimerAlertSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -119,6 +123,8 @@ class RestTimerService : Service() {
             endMs = sEndTimeMs
             sIsRunning = true
             sIsPaused = false
+            sPreAlertEligible = durationSec >= PRE_ALERT_MIN_DURATION_SEC
+            sPreAlertFired = false
             snapshot = RestTimerState(
                 isRunning = true,
                 isPaused = false,
@@ -236,6 +242,8 @@ class RestTimerService : Service() {
         sEndTimeMs = elapsedClockMs() + deltaSec * 1000L
         sIsRunning = true
         sIsPaused = false
+        sPreAlertEligible = deltaSec >= PRE_ALERT_MIN_DURATION_SEC
+        sPreAlertFired = false
         sSessionToken++
         return AdjustTimerOutcome(
             snapshot = RestTimerState(
@@ -260,6 +268,10 @@ class RestTimerService : Service() {
         val rem = max(0, currentRem + deltaSec)
         sRemainingSec = rem
         if (rem > sTotalSec) sTotalSec = rem
+        if (rem >= PRE_ALERT_MIN_DURATION_SEC) {
+            sPreAlertEligible = true
+            sPreAlertFired = false
+        }
 
         if (rem <= 0) {
             return AdjustTimerOutcome(snapshot = RestTimerState(finishedEventId = sFinishedEventId), shouldCancelNow = true)
@@ -372,6 +384,17 @@ class RestTimerService : Service() {
     companion object {
         const val CHANNEL_LIVE = "pplu_rest_timer_live"
         const val CHANNEL_DONE = "pplu_rest_timer_done"
+        const val CHANNEL_DONE_VIBRATE_ONLY = "pplu_rest_timer_done_vibrate"
+        const val CHANNEL_DONE_SOUND_ONLY = "pplu_rest_timer_done_sound"
+        const val CHANNEL_DONE_SILENT = "pplu_rest_timer_done_silent"
+
+        const val PRE_ALERT_THRESHOLD_SEC = 10
+        const val PRE_ALERT_MIN_DURATION_SEC = 16
+
+        private const val ALERT_PREFS_NAME = "pplu_timer_alert_prefs"
+        private const val KEY_ALERT_SOUND = "sound_enabled"
+        private const val KEY_ALERT_VIBRATION = "vibration_enabled"
+        private const val KEY_ALERT_PRE = "pre_alert_enabled"
 
         const val ONGOING_NOTIF_ID = 4201
         const val DONE_NOTIF_ID = 4202
@@ -413,6 +436,8 @@ class RestTimerService : Service() {
                 sEndTimeMs = elapsedClockMs() + durationSec * 1000L
                 sIsRunning = true
                 sIsPaused = false
+                sPreAlertEligible = durationSec >= PRE_ALERT_MIN_DURATION_SEC
+                sPreAlertFired = false
                 snapshot = RestTimerState(
                     isRunning = true,
                     isPaused = false,
@@ -443,6 +468,9 @@ class RestTimerService : Service() {
                 sRemainingSec = 0
                 sTotalSec = 0
                 sEndTimeMs = 0L
+                sPreAlertEligible = false
+                sPreAlertFired = false
+                preAlertTriggerCountForTest = 0
                 snapshot = RestTimerState(finishedEventId = sFinishedEventId)
             }
             emitState(snapshot)
@@ -458,9 +486,14 @@ class RestTimerService : Service() {
         private var sEndTimeMs = 0L
         private var sSessionToken = 0L
         private var sFinishedEventId = 0L
+        private var sPreAlertEligible = false
+        private var sPreAlertFired = false
         private var sInstance: RestTimerService? = null
         private var sFinishRunnable: Runnable? = null
         private var sTickRunnable: Runnable? = null
+
+        @VisibleForTesting
+        internal var preAlertTriggerCountForTest = 0
 
         private val _state = MutableStateFlow(RestTimerState())
         val state: StateFlow<RestTimerState> = _state.asStateFlow()
@@ -469,6 +502,7 @@ class RestTimerService : Service() {
             var expiredToken = -1L
             var expiredCtx: Context? = null
             var updatedState: RestTimerState? = null
+            var shouldFirePreAlert = false
             synchronized(LOCK) {
                 if (sIsRunning && sEndTimeMs > 0L) {
                     val diff = sEndTimeMs - elapsedClockMs()
@@ -478,6 +512,10 @@ class RestTimerService : Service() {
                     } else {
                         val rem = max(1, ceil(diff / 1000.0).toInt())
                         sRemainingSec = rem
+                        if (sPreAlertEligible && !sPreAlertFired && rem in 1..PRE_ALERT_THRESHOLD_SEC) {
+                            sPreAlertFired = true
+                            shouldFirePreAlert = true
+                        }
                         updatedState = RestTimerState(
                             isRunning = true,
                             isPaused = false,
@@ -497,6 +535,12 @@ class RestTimerService : Service() {
                     finishWithoutContext(expiredToken)
                 }
             } else {
+                if (shouldFirePreAlert) {
+                    val ctx = context?.applicationContext ?: sInstance?.applicationContext
+                    if (ctx != null) {
+                        triggerPreAlertIfEnabled(ctx)
+                    }
+                }
                 updatedState?.let { emitState(it) }
             }
         }
@@ -576,6 +620,7 @@ class RestTimerService : Service() {
                         val tot: Int
                         val endMs: Long
                         val finishedId: Long
+                        var shouldFirePreAlert = false
                         synchronized(LOCK) {
                             if (!sIsRunning || token != sSessionToken) return
                             val diff = sEndTimeMs - elapsedClockMs()
@@ -584,11 +629,19 @@ class RestTimerService : Service() {
                             tot = sTotalSec
                             endMs = sEndTimeMs
                             finishedId = sFinishedEventId
+                            if (sPreAlertEligible && !sPreAlertFired && rem in 1..PRE_ALERT_THRESHOLD_SEC) {
+                                sPreAlertFired = true
+                                shouldFirePreAlert = true
+                            }
                         }
 
                         if (rem <= 0) {
                             handleTimerFinished(appCtx, token)
                             return
+                        }
+
+                        if (shouldFirePreAlert) {
+                            triggerPreAlertIfEnabled(appCtx)
                         }
 
                         emitState(
@@ -631,6 +684,8 @@ class RestTimerService : Service() {
                 MAIN_HANDLER.removeCallbacks(it)
                 sTickRunnable = null
             }
+            sPreAlertEligible = false
+            sPreAlertFired = false
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
             alarmManager.cancel(createAlarmPendingIntent(context, sSessionToken))
         }
@@ -662,7 +717,8 @@ class RestTimerService : Service() {
             NotificationManagerCompat.from(context).cancel(ONGOING_NOTIF_ID)
 
             ensureChannels(context)
-            val doneNotif = buildDoneNotification(context)
+            val alerts = readAlertSettings(context)
+            val doneNotif = buildDoneNotification(context, alerts)
             try {
                 NotificationManagerCompat.from(context).notify(DONE_NOTIF_ID, doneNotif)
             } catch (_: SecurityException) {
@@ -721,6 +777,101 @@ class RestTimerService : Service() {
                 }
                 nm.createNotificationChannel(doneChannel)
             }
+
+            ensureExtraDoneChannels(nm)
+        }
+
+        private fun ensureExtraDoneChannels(nm: NotificationManager) {
+            if (nm.getNotificationChannel(CHANNEL_DONE_VIBRATE_ONLY) == null) {
+                val vibrateChannel = NotificationChannel(
+                    CHANNEL_DONE_VIBRATE_ONLY,
+                    "Fin du temps de repos (Vibration seule)",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Alerte par vibration uniquement lorsque le temps de repos est terminé"
+                    setSound(null, null)
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0L, 220L, 100L, 220L)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+                nm.createNotificationChannel(vibrateChannel)
+            }
+
+            if (nm.getNotificationChannel(CHANNEL_DONE_SOUND_ONLY) == null) {
+                val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                val audioAttrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val soundChannel = NotificationChannel(
+                    CHANNEL_DONE_SOUND_ONLY,
+                    "Fin du temps de repos (Son seul)",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Alerte sonore sans vibration lorsque le temps de repos est terminé"
+                    setSound(soundUri, audioAttrs)
+                    enableVibration(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+                nm.createNotificationChannel(soundChannel)
+            }
+
+            if (nm.getNotificationChannel(CHANNEL_DONE_SILENT) == null) {
+                val silentChannel = NotificationChannel(
+                    CHANNEL_DONE_SILENT,
+                    "Fin du temps de repos (Silencieux)",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "Notification visuelle discrète sans son ni vibration"
+                    setSound(null, null)
+                    enableVibration(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+                nm.createNotificationChannel(silentChannel)
+            }
+        }
+
+        fun saveAlertSettings(context: Context, settings: TimerAlertSettings) {
+            context.applicationContext
+                .getSharedPreferences(ALERT_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_ALERT_SOUND, settings.soundEnabled)
+                .putBoolean(KEY_ALERT_VIBRATION, settings.vibrationEnabled)
+                .putBoolean(KEY_ALERT_PRE, settings.preAlertEnabled)
+                .apply()
+        }
+
+        fun readAlertSettings(context: Context): TimerAlertSettings {
+            val prefs = context.applicationContext
+                .getSharedPreferences(ALERT_PREFS_NAME, Context.MODE_PRIVATE)
+            return TimerAlertSettings(
+                soundEnabled = prefs.getBoolean(KEY_ALERT_SOUND, true),
+                vibrationEnabled = prefs.getBoolean(KEY_ALERT_VIBRATION, true),
+                preAlertEnabled = prefs.getBoolean(KEY_ALERT_PRE, false)
+            )
+        }
+
+        fun resolveDoneChannelId(soundEnabled: Boolean, vibrationEnabled: Boolean): String = when {
+            soundEnabled && vibrationEnabled -> CHANNEL_DONE
+            !soundEnabled && vibrationEnabled -> CHANNEL_DONE_VIBRATE_ONLY
+            soundEnabled && !vibrationEnabled -> CHANNEL_DONE_SOUND_ONLY
+            else -> CHANNEL_DONE_SILENT
+        }
+
+        private fun triggerPreAlertIfEnabled(context: Context) {
+            if (!readAlertSettings(context).preAlertEnabled) return
+            preAlertTriggerCountForTest++
+            runCatching {
+                val effect = VibrationEffect.createOneShot(90L, VibrationEffect.DEFAULT_AMPLITUDE)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                    manager?.defaultVibrator?.vibrate(effect)
+                } else {
+                    @Suppress("DEPRECATION")
+                    val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                    vibrator?.vibrate(effect)
+                }
+            }
         }
 
         private fun buildOngoingNotification(
@@ -775,21 +926,36 @@ class RestTimerService : Service() {
             return builder.build()
         }
 
-        private fun buildDoneNotification(context: Context): Notification {
-            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            return NotificationCompat.Builder(context, CHANNEL_DONE)
+        private fun buildDoneNotification(
+            context: Context,
+            alerts: TimerAlertSettings
+        ): Notification {
+            val channelId = resolveDoneChannelId(alerts.soundEnabled, alerts.vibrationEnabled)
+            val isSilent = !alerts.soundEnabled && !alerts.vibrationEnabled
+            val builder = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_stat_timer)
                 .setColor(COLOR_DONE)
                 .setContentTitle("Temps de repos terminé")
                 .setContentText("Prêt pour la série suivante")
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(if (isSilent) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
+                .setCategory(if (isSilent) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ALARM)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
-                .setSound(soundUri)
-                .setVibrate(longArrayOf(0L, 220L, 100L, 220L))
                 .setContentIntent(createOpenAppIntent(context))
-                .build()
+
+            if (alerts.soundEnabled) {
+                val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                builder.setSound(soundUri)
+            }
+            if (alerts.vibrationEnabled) {
+                builder.setVibrate(longArrayOf(0L, 220L, 100L, 220L))
+            } else {
+                builder.setVibrate(longArrayOf(0L))
+            }
+            if (isSilent) {
+                builder.setSilent(true)
+            }
+            return builder.build()
         }
 
         private fun createOpenAppIntent(context: Context): PendingIntent {

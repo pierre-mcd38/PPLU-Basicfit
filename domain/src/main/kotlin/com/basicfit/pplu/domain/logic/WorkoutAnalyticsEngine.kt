@@ -16,6 +16,7 @@ import com.basicfit.pplu.domain.model.SessionMuscleBreakdown
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.VariantPersonalRecord
 import com.basicfit.pplu.domain.model.WeeklyMuscleVolume
+import com.basicfit.pplu.domain.model.WeeklyTrendBucket
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
 import com.basicfit.pplu.domain.model.WorkoutPersonalRecordsGroup
 import com.basicfit.pplu.domain.model.WorkoutPlan
@@ -26,6 +27,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -37,6 +39,7 @@ object WorkoutAnalyticsEngine {
 
     const val DELOAD_CYCLE_SESSIONS_THRESHOLD = 4
     const val DELOAD_CYCLE_DAYS_THRESHOLD = 7
+    const val WEEKLY_TREND_WEEKS = 8
     private const val DAY_MS = 24L * 60L * 60L * 1000L
 
     fun evaluateDeloadCompletion(
@@ -182,8 +185,29 @@ object WorkoutAnalyticsEngine {
             calendarDays = calendarDays,
             weeklyVolume = weeklyVolume,
             recentLogs = logsSorted,
-            logsByEpochDay = logsByEpochDay
+            logsByEpochDay = logsByEpochDay,
+            weeklyTrend = computeWeeklyTrend(currentWeekMonday, logsWithDate)
         )
+    }
+
+    private fun computeWeeklyTrend(
+        currentWeekMonday: LocalDate,
+        logsWithDate: List<Pair<WorkoutSessionLog, LocalDate>>
+    ): List<WeeklyTrendBucket> {
+        val groupedByWeek = logsWithDate.groupBy { (_, date) ->
+            date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        }
+        return (WEEKLY_TREND_WEEKS - 1 downTo 0).map { weeksAgo ->
+            val weekMonday = currentWeekMonday.minusWeeks(weeksAgo.toLong())
+            val weekLogs = groupedByWeek[weekMonday].orEmpty()
+            WeeklyTrendBucket(
+                weekStartEpochDay = weekMonday.toEpochDay(),
+                weekLabel = String.format(Locale.FRANCE, "%02d/%02d", weekMonday.dayOfMonth, weekMonday.monthValue),
+                sessionsCount = weekLogs.size,
+                totalVolumeKg = weekLogs.sumOf { (log, _) -> log.totalVolumeKg },
+                isCurrentWeek = weeksAgo == 0
+            )
+        }
     }
 
     fun buildSessionDetail(

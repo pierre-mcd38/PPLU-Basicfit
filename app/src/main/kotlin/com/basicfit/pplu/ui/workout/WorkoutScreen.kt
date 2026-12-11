@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -38,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +65,7 @@ import com.basicfit.pplu.ui.components.PlateCalculatorBottomSheet
 import com.basicfit.pplu.ui.components.WarmupBottomSheet
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
+import kotlinx.coroutines.launch
 
 private data class ExerciseTarget(
     val workoutIdx: Int,
@@ -81,6 +85,8 @@ fun WorkoutScreen(
     val workout = PpluProgram.workouts[wIdx]
     val order = state.snapshot.exerciseOrder[wIdx.toString()] ?: PpluProgram.defaultOrder(wIdx)
     val focusManager = LocalFocusManager.current
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
 
     var warmupTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
     var plateTarget by remember { mutableStateOf<ExerciseTarget?>(null) }
@@ -106,6 +112,7 @@ fun WorkoutScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 14.dp,
@@ -283,6 +290,19 @@ fun WorkoutScreen(
                             trackColor = ObsidianColors.SurfaceHighest,
                             strokeCap = StrokeCap.Round
                         )
+
+                        WorkoutQuickJumpBar(
+                            workoutIdx = wIdx,
+                            order = order,
+                            snapshot = state.snapshot,
+                            deloadConfig = state.deloadConfig,
+                            onJumpToExercise = { posIdx ->
+                                focusManager.clearFocus()
+                                coroutineScope.launch {
+                                    listState.animateScrollToItem(index = posIdx + 1)
+                                }
+                            }
+                        )
                     }
 
                     Button(
@@ -327,6 +347,10 @@ fun WorkoutScreen(
             val vIdx = state.snapshot.selectedVariants["${wIdx}_$origIdx"] ?: 0
             val key = RecordKey(wIdx, origIdx, vIdx).toStorageKey()
             val rec = SetValidationEngine.normalizeRecord(state.snapshot.records[key], ex.numSets)
+            val variantHasHistory = ex.variants.indices.map { idx ->
+                val vRec = state.snapshot.records[RecordKey(wIdx, origIdx, idx).toStorageKey()]
+                vRec != null && (vRec.history.isNotEmpty() || vRec.lastSets.any { it.kg.isNotBlank() || it.reps.isNotBlank() })
+            }
 
             ExerciseCard(
                 workoutIdx = wIdx,
@@ -337,6 +361,7 @@ fun WorkoutScreen(
                 canMoveDown = PpluProgram.canSwapPositions(wIdx, order, posIdx, 1),
                 exercise = ex,
                 selectedVariantIdx = vIdx,
+                variantHasHistory = variantHasHistory,
                 record = rec,
                 deloadConfig = state.deloadConfig,
                 onSelectVariant = { nextV -> viewModel.setVariant(wIdx, origIdx, nextV) },
@@ -557,6 +582,83 @@ fun WorkoutScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun WorkoutQuickJumpBar(
+    workoutIdx: Int,
+    order: List<Int>,
+    snapshot: com.basicfit.pplu.domain.model.BackupSnapshot,
+    deloadConfig: DeloadConfig,
+    onJumpToExercise: (Int) -> Unit
+) {
+    val workout = PpluProgram.workouts[workoutIdx]
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        order.forEachIndexed { posIdx, origIdx ->
+            val ex = workout.exercises[origIdx]
+            val vIdx = snapshot.selectedVariants["${workoutIdx}_$origIdx"] ?: 0
+            val rec = SetValidationEngine.normalizeRecord(
+                snapshot.records[RecordKey(workoutIdx, origIdx, vIdx).toStorageKey()],
+                ex.numSets
+            )
+            val activeSets = SetValidationEngine.effectiveNumSets(ex, deloadConfig)
+            val doneSets = rec.currentSets.take(activeSets).count { it.done }
+            val hasData = SetValidationEngine.hasAnyCurrentSetData(rec.currentSets.take(activeSets))
+            val isCompleted = activeSets > 0 && doneSets >= activeSets
+            val isInProgress = !isCompleted && (doneSets > 0 || hasData)
+
+            val bg = when {
+                isCompleted -> ObsidianColors.SuccessContainer
+                isInProgress -> ObsidianColors.PrimaryContainer
+                else -> ObsidianColors.SurfaceVariant.copy(alpha = 0.7f)
+            }
+            val border = when {
+                isCompleted -> ObsidianColors.Success.copy(alpha = 0.55f)
+                isInProgress -> ObsidianColors.Primary.copy(alpha = 0.55f)
+                else -> ObsidianColors.OutlineSubtle
+            }
+            val contentColor = when {
+                isCompleted -> ObsidianColors.SuccessLight
+                isInProgress -> ObsidianColors.PrimaryLight
+                else -> ObsidianColors.TextSecondary
+            }
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = bg,
+                border = BorderStroke(1.dp, border),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(30.dp)
+                    .clickable { onJumpToExercise(posIdx) }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (isCompleted) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Exercice ${posIdx + 1} terminé",
+                            tint = contentColor,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "${posIdx + 1}",
+                            style = TabularNumericStyle.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = contentColor
+                            )
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

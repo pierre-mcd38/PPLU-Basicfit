@@ -74,9 +74,9 @@ private enum class SparklineMetric {
 fun HistoryBottomSheet(
     variant: ExerciseVariant,
     record: ExerciseRecord,
-    messages: SharedFlow<UiSnackbarMessage>,
-    onRestoreEntry: (Int) -> Unit,
-    onDeleteEntry: (Int) -> Unit,
+    messages: SharedFlow<UiSnackbarMessage>? = null,
+    onRestoreEntry: ((Int) -> Unit)? = null,
+    onDeleteEntry: ((Int) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -90,7 +90,7 @@ fun HistoryBottomSheet(
     var sparklineMetric by remember(variant) { mutableStateOf(SparklineMetric.MAX_WEIGHT) }
 
     LaunchedEffect(messages) {
-        messages.collectLatest { msg ->
+        messages?.collectLatest { msg ->
             sheetSnackbarHostState.currentSnackbarData?.dismiss()
             val result = sheetSnackbarHostState.showSnackbar(
                 message = msg.message,
@@ -293,47 +293,53 @@ fun HistoryBottomSheet(
                                 )
                             }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = ObsidianColors.PrimaryContainer,
-                                    modifier = Modifier.clickable {
-                                        onRestoreEntry(hIdx)
-                                        onDismiss()
-                                    }
+                            if (onRestoreEntry != null || onDeleteEntry != null) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ContentCopy,
-                                            contentDescription = "Copier",
-                                            tint = ObsidianColors.PrimaryLight,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = "Copier",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = ObsidianColors.PrimaryLight
-                                        )
+                                    if (onRestoreEntry != null) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = ObsidianColors.PrimaryContainer,
+                                            modifier = Modifier.clickable {
+                                                onRestoreEntry(hIdx)
+                                                onDismiss()
+                                            }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.ContentCopy,
+                                                    contentDescription = "Copier",
+                                                    tint = ObsidianColors.PrimaryLight,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "Copier",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ObsidianColors.PrimaryLight
+                                                )
+                                            }
+                                        }
                                     }
-                                }
 
-                                IconButton(
-                                    onClick = { pendingDeleteIdx = hIdx },
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = "Supprimer",
-                                        tint = ObsidianColors.Danger,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    if (onDeleteEntry != null) {
+                                        IconButton(
+                                            onClick = { pendingDeleteIdx = hIdx },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Supprimer",
+                                                tint = ObsidianColors.Danger,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -361,7 +367,7 @@ fun HistoryBottomSheet(
     }
 
     val deleteTarget = pendingDeleteIdx
-    if (deleteTarget != null) {
+    if (deleteTarget != null && onDeleteEntry != null) {
         val dateLabel = record.history.getOrNull(deleteTarget)?.date
         AlertDialog(
             onDismissRequest = { pendingDeleteIdx = null },

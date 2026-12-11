@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
@@ -385,6 +386,7 @@ private fun SessionExerciseDetailCard(ex: ArchivedSessionExerciseDetail) {
 @Composable
 internal fun PersonalRecordsBottomSheet(
     summary: PersonalRecordsSummary,
+    onSelectRecord: (VariantPersonalRecord) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -494,7 +496,10 @@ internal fun PersonalRecordsBottomSheet(
                             items = group.records,
                             key = { "${it.workoutIdx}_${it.exerciseOrigIdx}_${it.variantIdx}" }
                         ) { record ->
-                            PersonalRecordCard(record = record)
+                            PersonalRecordCard(
+                                record = record,
+                                onClick = { onSelectRecord(record) }
+                            )
                         }
                     }
                 }
@@ -514,7 +519,10 @@ internal fun PersonalRecordsBottomSheet(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PersonalRecordCard(record: VariantPersonalRecord) {
+private fun PersonalRecordCard(
+    record: VariantPersonalRecord,
+    onClick: () -> Unit
+) {
     val primaryRecord = if (record.isBodyweightMode) {
         "PDC × ${record.bestReps} reps"
     } else {
@@ -533,7 +541,10 @@ private fun PersonalRecordCard(record: VariantPersonalRecord) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier
@@ -541,30 +552,43 @@ private fun PersonalRecordCard(record: VariantPersonalRecord) {
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = record.variantName,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = ObsidianColors.TextPrimary,
-                    fontWeight = FontWeight.Bold
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = record.variantName,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ObsidianColors.TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (record.variantIdx > 0) {
+                        DetailTagPill(
+                            text = "V${record.variantIdx}",
+                            textColor = ObsidianColors.PrimaryLight,
+                            bgColor = ObsidianColors.PrimaryContainer
+                        )
+                    }
+                    if (record.isPulley && record.pulleyRatio != null) {
+                        DetailTagPill(
+                            text = "${record.pulleyRatio}:1",
+                            textColor = ObsidianColors.InfoLight,
+                            bgColor = ObsidianColors.InfoContainer
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = "Voir la courbe d'évolution",
+                    tint = ObsidianColors.TextMuted,
+                    modifier = Modifier.size(18.dp)
                 )
-                if (record.variantIdx > 0) {
-                    DetailTagPill(
-                        text = "V${record.variantIdx}",
-                        textColor = ObsidianColors.PrimaryLight,
-                        bgColor = ObsidianColors.PrimaryContainer
-                    )
-                }
-                if (record.isPulley && record.pulleyRatio != null) {
-                    DetailTagPill(
-                        text = "${record.pulleyRatio}:1",
-                        textColor = ObsidianColors.InfoLight,
-                        bgColor = ObsidianColors.InfoContainer
-                    )
-                }
             }
             Text(
                 text = record.muscle,

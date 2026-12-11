@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import com.basicfit.pplu.data.prefs.TimerAlertSettings
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerService
 import org.junit.After
@@ -29,12 +30,16 @@ class RestTimerServiceTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         RestTimerService.elapsedClockMs = { android.os.SystemClock.elapsedRealtime() }
+        RestTimerService.saveAlertSettings(context, TimerAlertSettings())
+        RestTimerService.preAlertTriggerCountForTest = 0
         stopServiceCleanly()
     }
 
     @After
     fun tearDown() {
         stopServiceCleanly()
+        RestTimerService.preAlertTriggerCountForTest = 0
+        RestTimerService.saveAlertSettings(context, TimerAlertSettings())
         RestTimerService.elapsedClockMs = { android.os.SystemClock.elapsedRealtime() }
     }
 
@@ -184,5 +189,97 @@ class RestTimerServiceTest {
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         assertNotNull(shadowOf(nm).getNotification(RestTimerService.DONE_NOTIF_ID))
+    }
+
+    @Test
+    fun finishUsesChannelMatchingSoundAndVibrationPreferencesWhileKeepingOngoingMinimal() {
+        assertEquals(RestTimerService.CHANNEL_DONE, RestTimerService.resolveDoneChannelId(true, true))
+        assertEquals(RestTimerService.CHANNEL_DONE_VIBRATE_ONLY, RestTimerService.resolveDoneChannelId(false, true))
+        assertEquals(RestTimerService.CHANNEL_DONE_SOUND_ONLY, RestTimerService.resolveDoneChannelId(true, false))
+        assertEquals(RestTimerService.CHANNEL_DONE_SILENT, RestTimerService.resolveDoneChannelId(false, false))
+
+        val cases = listOf(
+            TimerAlertSettings(soundEnabled = true, vibrationEnabled = true) to RestTimerService.CHANNEL_DONE,
+            TimerAlertSettings(soundEnabled = false, vibrationEnabled = true) to RestTimerService.CHANNEL_DONE_VIBRATE_ONLY,
+            TimerAlertSettings(soundEnabled = true, vibrationEnabled = false) to RestTimerService.CHANNEL_DONE_SOUND_ONLY,
+            TimerAlertSettings(soundEnabled = false, vibrationEnabled = false) to RestTimerService.CHANNEL_DONE_SILENT
+        )
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val shadowNm = shadowOf(nm)
+
+        cases.forEach { (settings, expectedChannel) ->
+            RestTimerService.saveAlertSettings(context, settings)
+            var nowMs = 1_000L
+            RestTimerService.elapsedClockMs = { nowMs }
+
+            sendAction(RestTimerService.ACTION_START) {
+                putExtra(RestTimerService.EXTRA_DURATION_SEC, 60)
+                putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+            }
+
+            // Ongoing Now Bar notification remains strictly minimalist
+            val ongoingNotif = shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID)
+            assertNotNull(ongoingNotif)
+            assertEquals(listOf("Pause", "Arrêter"), ongoingNotif.actions?.map { it.title.toString() }.orEmpty())
+
+            nowMs = 65_000L
+            RestTimerService.refreshSnapshotFromClock(context)
+
+            val doneNotif = shadowNm.getNotification(RestTimerService.DONE_NOTIF_ID)
+            assertNotNull(doneNotif)
+            assertEquals(expectedChannel, doneNotif.channelId)
+        }
+    }
+
+    @Test
+    fun preAlertFiresOnceAtTenSecondsOnlyWhenEnabledAndDurationSufficient() {
+        var nowMs = 10_000L
+        RestTimerService.elapsedClockMs = { nowMs }
+        RestTimerService.saveAlertSettings(context, TimerAlertSettings(preAlertEnabled = true))
+
+        // 1. Duration 30s (>= 16s): pre-alert fires once when remaining <= 10s
+        sendAction(RestTimerService.ACTION_START) {
+            putExtra(RestTimerService.EXTRA_DURATION_SEC, 30)
+            putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+        }
+        nowMs = 25_000L // 15s left -> not yet
+        RestTimerService.refreshSnapshotFromClock(context)
+        assertEquals(0, RestTimerService.preAlertTriggerCountForTest)
+
+        nowMs = 31_000L // 9s left -> fires once
+        RestTimerService.refreshSnapshotFromClock(context)
+        assertEquals(1, RestTimerService.preAlertTriggerCountForTest)
+
+        nowMs = 35_000L // 5s left -> does not fire a second time
+        RestTimerService.refreshSnapshotFromClock(context)
+        assertEquals(1, RestTimerService.preAlertTriggerCountForTest)
+
+        stopServiceCleanly()
+        RestTimerService.preAlertTriggerCountForTest = 0
+
+        // 2. Short duration 15s (< 16s): pre-alert does not fire
+        nowMs = 100_000L
+        sendAction(RestTimerService.ACTION_START) {
+            putExtra(RestTimerService.EXTRA_DURATION_SEC, 15)
+            putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+        }
+        nowMs = 107_000L // 8s left
+        RestTimerService.refreshSnapshotFromClock(context)
+        assertEquals(0, RestTimerService.preAlertTriggerCountForTest)
+
+        stopServiceCleanly()
+        RestTimerService.preAlertTriggerCountForTest = 0
+
+        // 3. Disabled setting: pre-alert does not fire even for 30s
+        RestTimerService.saveAlertSettings(context, TimerAlertSettings(preAlertEnabled = false))
+        nowMs = 200_000L
+        sendAction(RestTimerService.ACTION_START) {
+            putExtra(RestTimerService.EXTRA_DURATION_SEC, 30)
+            putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+        }
+        nowMs = 222_000L // 8s left
+        RestTimerService.refreshSnapshotFromClock(context)
+        assertEquals(0, RestTimerService.preAlertTriggerCountForTest)
     }
 }

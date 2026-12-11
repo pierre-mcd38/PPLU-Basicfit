@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,9 +53,13 @@ internal fun SystemTimerAndCoachingSection(
     state: SystemUiState,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetDeloadConfig: (Boolean, DeloadMode) -> Unit,
+    onSetTimerSoundEnabled: (Boolean) -> Unit,
+    onSetTimerVibrationEnabled: (Boolean) -> Unit,
+    onSetTimerPreAlertEnabled: (Boolean) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenNowBarSettings: () -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
     SystemSectionCard(
         title = "Chrono, Écran & Samsung Now Bar",
         badge = "Android ${Build.VERSION.SDK_INT}",
@@ -161,6 +171,101 @@ internal fun SystemTimerAndCoachingSection(
             }
         }
 
+        // Alertes de fin de repos (Son / Vibration indépendants + Pré-alerte -10 s)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.65f))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Alertes de fin de repos",
+                style = MaterialTheme.typography.titleSmall,
+                color = ObsidianColors.TextPrimary
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TimerAlertToggleButton(
+                    icon = if (state.timerAlerts.soundEnabled) {
+                        Icons.AutoMirrored.Rounded.VolumeUp
+                    } else {
+                        Icons.AutoMirrored.Rounded.VolumeOff
+                    },
+                    title = "Son",
+                    statusLabel = if (state.timerAlerts.soundEnabled) "Activé" else "Coupé",
+                    active = state.timerAlerts.soundEnabled,
+                    activeAccent = ObsidianColors.PrimaryLight,
+                    activeContainer = ObsidianColors.PrimaryContainer,
+                    activeBorder = ObsidianColors.Primary,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSetTimerSoundEnabled(!state.timerAlerts.soundEnabled)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                TimerAlertToggleButton(
+                    icon = Icons.Rounded.Vibration,
+                    title = "Vibration",
+                    statusLabel = if (state.timerAlerts.vibrationEnabled) "Activée" else "Coupée",
+                    active = state.timerAlerts.vibrationEnabled,
+                    activeAccent = ObsidianColors.SuccessLight,
+                    activeContainer = ObsidianColors.SuccessContainer,
+                    activeBorder = ObsidianColors.Success,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSetTimerVibrationEnabled(!state.timerAlerts.vibrationEnabled)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (!state.timerAlerts.soundEnabled && !state.timerAlerts.vibrationEnabled) {
+                Text(
+                    text = "Mode silencieux (notification visuelle seule)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ObsidianColors.TextMuted
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(ObsidianColors.Background.copy(alpha = 0.45f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = "Pré-alerte à -10 s",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ObsidianColors.TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Courte vibration 10 s avant la fin du repos.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ObsidianColors.TextSecondary
+                    )
+                }
+                Switch(
+                    checked = state.timerAlerts.preAlertEnabled,
+                    onCheckedChange = onSetTimerPreAlertEnabled,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = ObsidianColors.Primary
+                    )
+                )
+            }
+        }
+
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -204,6 +309,58 @@ internal fun SystemTimerAndCoachingSection(
             onClick = onOpenNowBarSettings,
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+@Composable
+private fun TimerAlertToggleButton(
+    icon: ImageVector,
+    title: String,
+    statusLabel: String,
+    active: Boolean,
+    activeAccent: Color,
+    activeContainer: Color,
+    activeBorder: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (active) activeContainer else ObsidianColors.Background.copy(alpha = 0.6f),
+        border = BorderStroke(
+            1.dp,
+            if (active) activeBorder.copy(alpha = 0.65f) else ObsidianColors.OutlineSubtle
+        ),
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = "$title $statusLabel",
+                tint = if (active) activeAccent else ObsidianColors.TextMuted,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (active) ObsidianColors.TextPrimary else ObsidianColors.TextMuted,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = statusLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (active) activeAccent else ObsidianColors.TextMuted,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
     }
 }
 

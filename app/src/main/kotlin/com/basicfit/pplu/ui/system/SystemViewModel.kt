@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.basicfit.pplu.data.prefs.AutoBackupSettings
 import com.basicfit.pplu.data.prefs.HealthConnectSettings
+import com.basicfit.pplu.data.prefs.TimerAlertSettings
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
@@ -58,7 +59,8 @@ data class SystemUiState(
     val deloadConfig: DeloadConfig = DeloadConfig(),
     val healthConnectStatus: HealthConnectStatus = HealthConnectStatus(),
     val healthConnectSettings: HealthConnectSettings = HealthConnectSettings(),
-    val isHealthConnectExporting: Boolean = false
+    val isHealthConnectExporting: Boolean = false,
+    val timerAlerts: TimerAlertSettings = TimerAlertSettings()
 )
 
 class SystemViewModel(
@@ -90,7 +92,8 @@ class SystemViewModel(
         val deloadConfig: DeloadConfig,
         val healthConnectStatus: HealthConnectStatus,
         val healthConnectSettings: HealthConnectSettings,
-        val isHealthConnectExporting: Boolean
+        val isHealthConnectExporting: Boolean,
+        val timerAlerts: TimerAlertSettings
     )
 
     val uiState: StateFlow<SystemUiState> = combine(
@@ -113,9 +116,10 @@ class SystemViewModel(
             combine(
                 healthConnectStatusState,
                 preferencesStore.healthConnectSettings,
-                healthConnectExportingState
-            ) { hcStatus, hcSettings, hcExporting ->
-                Triple(hcStatus, hcSettings, hcExporting)
+                healthConnectExportingState,
+                preferencesStore.timerAlertSettings
+            ) { hcStatus, hcSettings, hcExporting, timerAlerts ->
+                listOf(hcStatus, hcSettings, hcExporting, timerAlerts)
             }
         ) { a, hc ->
             RightSysInputs(
@@ -123,9 +127,10 @@ class SystemViewModel(
                 pendingImport = a[1] as PreparedImport?,
                 isAutoBackupRunning = a[2] as Boolean,
                 deloadConfig = a[3] as DeloadConfig,
-                healthConnectStatus = hc.first,
-                healthConnectSettings = hc.second,
-                isHealthConnectExporting = hc.third
+                healthConnectStatus = hc[0] as HealthConnectStatus,
+                healthConnectSettings = hc[1] as HealthConnectSettings,
+                isHealthConnectExporting = hc[2] as Boolean,
+                timerAlerts = hc[3] as TimerAlertSettings
             )
         }
     ) { left, right ->
@@ -145,7 +150,8 @@ class SystemViewModel(
             deloadConfig = right.deloadConfig,
             healthConnectStatus = right.healthConnectStatus,
             healthConnectSettings = right.healthConnectSettings,
-            isHealthConnectExporting = right.isHealthConnectExporting
+            isHealthConnectExporting = right.isHealthConnectExporting,
+            timerAlerts = right.timerAlerts
         )
     }.stateIn(
         scope = viewModelScope,
@@ -219,6 +225,36 @@ class SystemViewModel(
             emitMessage(
                 if (enabled) "Écran maintenu allumé en séance"
                 else "Extinction automatique d'écran rétablie"
+            )
+        }
+    }
+
+    fun setTimerSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesStore.setTimerSoundEnabled(enabled)
+            emitMessage(
+                if (enabled) "Son de fin de repos activé"
+                else "Son de fin de repos coupé"
+            )
+        }
+    }
+
+    fun setTimerVibrationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesStore.setTimerVibrationEnabled(enabled)
+            emitMessage(
+                if (enabled) "Vibration de fin de repos activée"
+                else "Vibration de fin de repos coupée"
+            )
+        }
+    }
+
+    fun setTimerPreAlertEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesStore.setTimerPreAlertEnabled(enabled)
+            emitMessage(
+                if (enabled) "Pré-alerte -10 s activée"
+                else "Pré-alerte -10 s désactivée"
             )
         }
     }

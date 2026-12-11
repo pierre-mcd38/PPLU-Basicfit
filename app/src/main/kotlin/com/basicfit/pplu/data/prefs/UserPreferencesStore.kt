@@ -13,7 +13,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.basicfit.pplu.domain.logic.EquipmentBarCategory
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.platform.timer.RestTimerService
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.ppluDataStore: DataStore<Preferences> by preferencesDataStore(name = "pplu_user_prefs")
@@ -31,6 +33,12 @@ data class HealthConnectSettings(
     val lastExportAtMs: Long = 0L,
     val lastExportedLogId: String? = null,
     val lastError: String? = null
+)
+
+data class TimerAlertSettings(
+    val soundEnabled: Boolean = true,
+    val vibrationEnabled: Boolean = true,
+    val preAlertEnabled: Boolean = false
 )
 
 class UserPreferencesStore(private val context: Context) {
@@ -54,6 +62,9 @@ class UserPreferencesStore(private val context: Context) {
         val HC_LAST_EXPORT_AT = longPreferencesKey("hc_last_export_at")
         val HC_LAST_EXPORTED_LOG_ID = stringPreferencesKey("hc_last_exported_log_id")
         val HC_LAST_ERROR = stringPreferencesKey("hc_last_error")
+        val TIMER_SOUND_ENABLED = booleanPreferencesKey("timer_sound_enabled")
+        val TIMER_VIBRATION_ENABLED = booleanPreferencesKey("timer_vibration_enabled")
+        val TIMER_PRE_ALERT_ENABLED = booleanPreferencesKey("timer_pre_alert_enabled")
     }
 
     val keepScreenOn: Flow<Boolean> = context.ppluDataStore.data.map { prefs ->
@@ -102,6 +113,14 @@ class UserPreferencesStore(private val context: Context) {
             lastExportAtMs = prefs[Keys.HC_LAST_EXPORT_AT] ?: 0L,
             lastExportedLogId = prefs[Keys.HC_LAST_EXPORTED_LOG_ID],
             lastError = prefs[Keys.HC_LAST_ERROR]
+        )
+    }
+
+    val timerAlertSettings: Flow<TimerAlertSettings> = context.ppluDataStore.data.map { prefs ->
+        TimerAlertSettings(
+            soundEnabled = prefs[Keys.TIMER_SOUND_ENABLED] ?: true,
+            vibrationEnabled = prefs[Keys.TIMER_VIBRATION_ENABLED] ?: true,
+            preAlertEnabled = prefs[Keys.TIMER_PRE_ALERT_ENABLED] ?: false
         )
     }
 
@@ -200,6 +219,32 @@ class UserPreferencesStore(private val context: Context) {
         }
     }
 
+    suspend fun setTimerSoundEnabled(enabled: Boolean) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.TIMER_SOUND_ENABLED] = enabled
+        }
+        syncTimerAlertMirror()
+    }
+
+    suspend fun setTimerVibrationEnabled(enabled: Boolean) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.TIMER_VIBRATION_ENABLED] = enabled
+        }
+        syncTimerAlertMirror()
+    }
+
+    suspend fun setTimerPreAlertEnabled(enabled: Boolean) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.TIMER_PRE_ALERT_ENABLED] = enabled
+        }
+        syncTimerAlertMirror()
+    }
+
+    private suspend fun syncTimerAlertMirror() {
+        val current = timerAlertSettings.first()
+        RestTimerService.saveAlertSettings(context, current)
+    }
+
     suspend fun resetWorkoutPreferences() {
         context.ppluDataStore.edit { prefs ->
             prefs.remove(Keys.KEEP_SCREEN_ON)
@@ -216,5 +261,6 @@ class UserPreferencesStore(private val context: Context) {
 
     internal suspend fun clearAllForTest() {
         context.ppluDataStore.edit { it.clear() }
+        RestTimerService.saveAlertSettings(context, TimerAlertSettings())
     }
 }

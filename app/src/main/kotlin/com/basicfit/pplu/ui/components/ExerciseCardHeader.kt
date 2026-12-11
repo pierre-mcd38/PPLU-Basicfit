@@ -14,11 +14,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,131 +52,184 @@ internal fun ExerciseCardHeader(
     variantName: String,
     muscle: String,
     currentBeatsPr: Boolean,
+    isCompleted: Boolean,
+    isCollapsed: Boolean,
     isOrderLocked: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     haptics: HapticFeedback,
+    onToggleCollapse: () -> Unit,
     onMoveOrder: (Int) -> Unit
 ) {
+    val badgeBg = if (isCompleted) ObsidianColors.SuccessContainer else ObsidianColors.PrimaryContainer
+    val badgeBorder = if (isCompleted) {
+        ObsidianColors.Success.copy(alpha = 0.6f)
+    } else {
+        ObsidianColors.Primary.copy(alpha = 0.45f)
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(32.dp)
+                .weight(1f)
                 .clip(RoundedCornerShape(10.dp))
-                .background(ObsidianColors.PrimaryContainer)
-                .border(1.dp, ObsidianColors.Primary.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center
+                .clickable {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleCollapse()
+                },
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "${posIdx + 1}",
-                style = TabularNumericStyle.copy(
-                    color = ObsidianColors.PrimaryLight,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 14.sp
-                )
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(badgeBg)
+                    .border(1.dp, badgeBorder, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = variantName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = ObsidianColors.TextPrimary,
-                    modifier = Modifier.weight(1f, fill = false),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (currentBeatsPr) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = ObsidianColors.SuccessContainer,
-                        border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.5f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                if (isCompleted) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Exercice terminé",
+                        tint = ObsidianColors.SuccessLight,
+                        modifier = Modifier.size(18.dp)
+                    )
+                } else {
+                    Text(
+                        text = "${posIdx + 1}",
+                        style = TabularNumericStyle.copy(
+                            color = ObsidianColors.PrimaryLight,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp
+                        )
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = variantName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ObsidianColors.TextPrimary,
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = if (isCollapsed) 1 else 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (currentBeatsPr) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = ObsidianColors.SuccessContainer,
+                            border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.5f))
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.EmojiEvents,
-                                contentDescription = "PR",
-                                tint = ObsidianColors.SuccessLight,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "PR",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ObsidianColors.SuccessLight,
-                                fontWeight = FontWeight.ExtraBold
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.EmojiEvents,
+                                    contentDescription = "PR",
+                                    tint = ObsidianColors.SuccessLight,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = "PR",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ObsidianColors.SuccessLight,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = muscle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ObsidianColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = muscle,
-                style = MaterialTheme.typography.labelMedium,
-                color = ObsidianColors.TextSecondary
-            )
         }
 
-        if (isOrderLocked) {
-            Surface(
-                modifier = Modifier.size(32.dp),
-                shape = RoundedCornerShape(10.dp),
-                color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
-                border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = "Ordre verrouillé",
-                        tint = ObsidianColors.TextMuted.copy(alpha = 0.75f),
-                        modifier = Modifier.size(16.dp)
-                    )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            if (!isCollapsed) {
+                if (isOrderLocked) {
+                    Surface(
+                        modifier = Modifier.size(32.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = "Ordre verrouillé",
+                                tint = ObsidianColors.TextMuted.copy(alpha = 0.75f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                } else {
+                    IconButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onMoveOrder(-1)
+                        },
+                        enabled = canMoveUp,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowUpward,
+                            contentDescription = "Monter",
+                            tint = if (canMoveUp) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onMoveOrder(1)
+                        },
+                        enabled = canMoveDown,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowDownward,
+                            contentDescription = "Descendre",
+                            tint = if (canMoveDown) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onMoveOrder(-1)
-                    },
-                    enabled = canMoveUp,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowUpward,
-                        contentDescription = "Monter",
-                        tint = if (canMoveUp) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onMoveOrder(1)
-                    },
-                    enabled = canMoveDown,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowDownward,
-                        contentDescription = "Descendre",
-                        tint = if (canMoveDown) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+
+            IconButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleCollapse()
+                },
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = if (isCollapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                    contentDescription = if (isCollapsed) "Déplier l'exercice" else "Replier l'exercice",
+                    tint = if (isCompleted) ObsidianColors.SuccessLight else ObsidianColors.TextSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
@@ -182,6 +239,7 @@ internal fun ExerciseCardHeader(
 internal fun ExerciseVariantSelector(
     variants: List<ExerciseVariant>,
     selectedVariantIdx: Int,
+    variantHasHistory: List<Boolean>,
     focusManager: FocusManager,
     haptics: HapticFeedback,
     onSelectVariant: (Int) -> Unit
@@ -194,8 +252,9 @@ internal fun ExerciseVariantSelector(
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        variants.forEachIndexed { vIdx, _ ->
+        variants.forEachIndexed { vIdx, variant ->
             val selected = vIdx == selectedVariantIdx
+            val hasHistory = variantHasHistory.getOrNull(vIdx) == true
             val bg by animateColorAsState(
                 targetValue = if (selected) ObsidianColors.Primary else Color.Transparent,
                 label = "variantTabBg"
@@ -210,16 +269,33 @@ internal fun ExerciseVariantSelector(
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSelectVariant(vIdx)
                     }
-                    .padding(vertical = 7.dp),
+                    .padding(horizontal = 4.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = if (vIdx == 0) "Principal" else "Variante V$vIdx",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) Color.White else ObsidianColors.TextSecondary,
-                    maxLines = 1
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = variant.displayTabLabel(vIdx),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) Color.White else ObsidianColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (hasHistory) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) Color.White.copy(alpha = 0.9f)
+                                    else ObsidianColors.SuccessLight
+                                )
+                        )
+                    }
+                }
             }
         }
     }

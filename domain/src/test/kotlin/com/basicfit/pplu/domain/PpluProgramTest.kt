@@ -117,4 +117,29 @@ class PpluProgramTest {
         assertEquals("Extensions triceps Overhead poulie unilatéral", tricepsEx.variants[1].name)
         assertEquals("Extensions triceps Overhead poulie (corde)", tricepsEx.variants[2].name)
     }
+
+    @Test
+    fun everyVariantHasDistinctShortLabelWithinMaxLength() {
+        PpluProgram.workouts.forEach { workout ->
+            workout.exercises.forEach { ex ->
+                val labels = ex.variants.map { it.shortLabel }
+                labels.forEachIndexed { idx, label ->
+                    assertTrue(
+                        "Variant $idx of ${ex.muscle} must have non-blank shortLabel",
+                        label.isNotBlank()
+                    )
+                    assertTrue(
+                        "shortLabel '$label' should be <= 14 chars",
+                        label.length <= 14
+                    )
+                    assertEquals(label, ex.variants[idx].displayTabLabel(idx))
+                }
+                assertEquals(
+                    "Variants of ${ex.muscle} must have distinct shortLabels",
+                    ex.variants.size,
+                    labels.toSet().size
+                )
+            }
+        }
+    }
 }

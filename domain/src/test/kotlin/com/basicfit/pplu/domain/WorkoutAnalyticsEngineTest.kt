@@ -490,4 +490,73 @@ class WorkoutAnalyticsEngineTest {
         assertEquals("04/12/26", upperLegacyPr.best1RmDate)
         assertEquals(1, upperLegacyPr.sessionsCount)
     }
+
+    @Test
+    fun computeDashboardBuildsChronologicalEightWeekTrendWithEmptyAndActiveWeeks() {
+        // Thursday 2026-12-10 -> current week Monday = 2026-12-07
+        // 8 weeks window: 2026-10-19 .. 2026-12-07
+        val now = millisAt("2026-12-10", 20)
+        val logs = listOf(
+            // Current week (2026-12-07): 2 sessions, 7500 kg
+            WorkoutSessionLog(
+                id = "cur_1",
+                workoutIdx = 0,
+                completedAtMs = millisAt("2026-12-08", 18),
+                totalVolumeKg = 3500.0
+            ),
+            WorkoutSessionLog(
+                id = "cur_2",
+                workoutIdx = 1,
+                completedAtMs = millisAt("2026-12-10", 19),
+                totalVolumeKg = 4000.0
+            ),
+            // 2 weeks ago (week of 2026-11-23): 1 session, 2800 kg
+            WorkoutSessionLog(
+                id = "w2_1",
+                workoutIdx = 2,
+                completedAtMs = millisAt("2026-11-25", 17),
+                totalVolumeKg = 2800.0
+            ),
+            // 7 weeks ago (oldest bucket, week of 2026-10-19): 1 session, 2100 kg
+            WorkoutSessionLog(
+                id = "w7_1",
+                workoutIdx = 3,
+                completedAtMs = millisAt("2026-10-21", 18),
+                totalVolumeKg = 2100.0
+            ),
+            // 9 weeks ago (outside 8-week window): ignored
+            WorkoutSessionLog(
+                id = "old_out",
+                workoutIdx = 0,
+                completedAtMs = millisAt("2026-10-08", 18),
+                totalVolumeKg = 9999.0
+            )
+        )
+        val snapshot = BackupMigrator.createEmptySnapshot().copy(sessionLogs = logs)
+        val dashboard = WorkoutAnalyticsEngine.computeDashboard(snapshot, now, zone)
+        val trend = dashboard.weeklyTrend
+
+        assertEquals(WorkoutAnalyticsEngine.WEEKLY_TREND_WEEKS, trend.size)
+        assertEquals("19/10", trend.first().weekLabel)
+        assertEquals(1, trend.first().sessionsCount)
+        assertEquals(2100.0, trend.first().totalVolumeKg, 0.01)
+        assertFalse(trend.first().isCurrentWeek)
+
+        // Week of 2026-11-23 is index 5
+        assertEquals("23/11", trend[5].weekLabel)
+        assertEquals(1, trend[5].sessionsCount)
+        assertEquals(2800.0, trend[5].totalVolumeKg, 0.01)
+
+        // Empty week (e.g. 2026-11-30 at index 6)
+        assertEquals("30/11", trend[6].weekLabel)
+        assertEquals(0, trend[6].sessionsCount)
+        assertEquals(0.0, trend[6].totalVolumeKg, 0.01)
+        assertFalse(trend[6].isCurrentWeek)
+
+        // Current week at index 7
+        assertEquals("07/12", trend.last().weekLabel)
+        assertEquals(2, trend.last().sessionsCount)
+        assertEquals(7500.0, trend.last().totalVolumeKg, 0.01)
+        assertTrue(trend.last().isCurrentWeek)
+    }
 }

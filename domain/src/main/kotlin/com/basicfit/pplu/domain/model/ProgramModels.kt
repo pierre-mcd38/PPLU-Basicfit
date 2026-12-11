@@ -6,8 +6,12 @@ package com.basicfit.pplu.domain.model
 data class ExerciseVariant(
     val name: String,
     val grip: String,
-    val bio: String
-)
+    val bio: String,
+    val shortLabel: String = ""
+) {
+    fun displayTabLabel(index: Int): String =
+        shortLabel.ifBlank { if (index == 0) "Principal" else "Variante V$index" }
+}
 
 /**
  * Définit un exercice dans une séance du programme PPLU.
