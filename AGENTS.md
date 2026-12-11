@@ -35,14 +35,15 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
     - Plateforme : `RestTimerService` (`ForegroundService` `specialUse` + `AlarmManager` + Now Bar), `HealthConnectManager`, widgets Glance (`PpluExpressWidget`, `PpluStreakWidget`), raccourcis d'application, `StoryCardRenderer` (PNG 9:16), `AndroidFileTransfer`, `AutoBackupManager` (sauvegarde automatique SAF).
     - Interface : thème sombre Obsidian, navigation bas 5 onglets avec reprise intelligente de séance, saisies avec *debounce* 250 ms et protection du focus, `RecapStoryBottomSheet` et tableau de bord Activité & Régularité (28j, volume réel 7j vs cible).
 - **CI/CD & Signature (`.github/workflows/build-android.yml`)** :
-  - Keystore `app/pplu-debug.keystore` (override optionnel via secrets `PPLU_KEYSTORE_BASE64` / `PPLU_STORE_*`).
-  - `versionCode = maxOf(300, 300 + ciRunNumber)`, `versionName = "3.0.$ciRunNumber"`, GitHub Release `v3.0.<run>` compatible Obtainium.
+  - Signature Release exclusivement via secrets GitHub (`PPLU_KEYSTORE_BASE64`, `PPLU_STORE_PASSWORD`, `PPLU_KEY_ALIAS`, `PPLU_KEY_PASSWORD`) avec `PPLU_REQUIRE_RELEASE_SIGNING=true` en CI, ou fichier local `keystore.properties` ignoré par Git (aucun mot de passe ni keystore versionné).
+  - `versionCode = maxOf(300, 300 + ciRunNumber)`, `versionName = "3.0.$ciRunNumber"`, GitHub Release `v3.0.<run>` compatible Obtainium avec `generate_release_notes: true`.
+  - Timeouts tests configurés (3 min `:domain`, 5 min `:app` ; `Timeout.seconds(15)` sur les tests ViewModel).
 - **Compilation & tests sous Windows** :
   - Le `java` global du `PATH` étant Java 8, définir `$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"` avant Gradle :
   ```powershell
   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-  .\gradlew.bat :domain:test :app:testDebugUnitTest :app:assembleRelease --no-daemon
+  .\gradlew.bat :domain:test :app:testDebugUnitTest :domain:jacocoTestReport :app:jacocoDebugUnitTestReport :app:lintDebug :domain:detekt :app:detekt :app:assembleRelease --no-daemon
   ```
 - **Points d'attention** :
-  - **Qualité** : SonarCloud (`pierre-mcd38_PPLU-Basicfit`), exclusion CPD sur `PpluProgram.kt`.
+  - **Qualité** : Android Lint + Detekt (`config/detekt/detekt.yml` + baselines) + JaCoCo envoyés à SonarCloud (`pierre-mcd38_PPLU-Basicfit` si `SONAR_TOKEN` est défini), exclusion CPD sur `PpluProgram.kt`.
   - **Now Bar sur APK sideloadé (One UI 8+)** : Samsung peut exiger d'activer *« Notifications en direct pour toutes les applis »* dans les Options de développement.

@@ -1,9 +1,14 @@
+import java.time.Duration
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.detekt)
+    jacoco
 }
 
 val robolectricSdk by configurations.creating {
@@ -17,6 +22,45 @@ val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdk")
 val syncRobolectricSdk by tasks.registering(Sync::class) {
     from(robolectricSdk)
     into(robolectricSdkDir)
+}
+
+val localKeystoreProperties = Properties().apply {
+    val propsFile = rootProject.file("keystore.properties")
+    if (propsFile.exists()) {
+        propsFile.inputStream().use { load(it) }
+    }
+}
+
+fun resolveSigningValue(envKey: String, propKey: String): String? =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: localKeystoreProperties.getProperty(propKey)?.takeIf { it.isNotBlank() }
+
+val releaseStorePath = resolveSigningValue("PPLU_KEYSTORE_PATH", "storeFile")
+val releaseStorePassword = resolveSigningValue("PPLU_STORE_PASSWORD", "storePassword")
+val releaseKeyAlias = resolveSigningValue("PPLU_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = resolveSigningValue("PPLU_KEY_PASSWORD", "keyPassword")
+val releaseStoreFile = releaseStorePath?.let { path ->
+    val direct = file(path)
+    if (direct.exists()) direct else rootProject.file(path)
+}?.takeIf { it.exists() }
+val hasReleaseSigning = releaseStoreFile != null &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
+if (System.getenv("PPLU_REQUIRE_RELEASE_SIGNING") == "true" && !hasReleaseSigning) {
+    gradle.taskGraph.whenReady {
+        val runsReleaseTask = allTasks.any { task ->
+            task.project == project &&
+                task.name in setOf("assembleRelease", "packageRelease", "bundleRelease")
+        }
+        if (runsReleaseTask) {
+            throw GradleException(
+                "Signature Release requise (PPLU_REQUIRE_RELEASE_SIGNING=true) : " +
+                    "configurez PPLU_KEYSTORE_PATH, PPLU_STORE_PASSWORD, PPLU_KEY_ALIAS et PPLU_KEY_PASSWORD."
+            )
+        }
+    }
 }
 
 android {
@@ -38,24 +82,26 @@ android {
     }
 
     signingConfigs {
-        create("ppluKeystore") {
-            val envPath = System.getenv("PPLU_KEYSTORE_PATH")
-            val keystoreFile = if (!envPath.isNullOrBlank()) file(envPath) else file("pplu-debug.keystore")
-            storeFile = keystoreFile
-            storePassword = System.getenv("PPLU_STORE_PASSWORD") ?: "ppluBasicFit2026"
-            keyAlias = System.getenv("PPLU_KEY_ALIAS") ?: "pplu_debug"
-            keyPassword = System.getenv("PPLU_KEY_PASSWORD") ?: "ppluBasicFit2026"
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("ppluKeystore")
+            enableUnitTestCoverage = true
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("ppluKeystore")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -73,12 +119,25 @@ android {
         buildConfig = true
     }
 
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        checkReleaseBuilds = false
+        xmlReport = true
+        htmlReport = true
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.dependsOn(syncRobolectricSdk)
+            it.timeout.set(Duration.ofMinutes(5))
             it.systemProperty("robolectric.offline", "true")
             it.systemProperty("robolectric.dependency.dir", robolectricSdkDir.get().asFile.absolutePath)
+            it.extensions.configure(JacocoTaskExtension::class.java) {
+                isIncludeNoLocationClasses = true
+                excludes = listOf("jdk.internal.*")
+            }
         }
     }
 
@@ -97,6 +156,63 @@ kotlin {
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+jacoco {
+    toolVersion = "0.8.12"
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    baseline = file("detekt-baseline.xml")
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    jvmTarget = "17"
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+}
+
+tasks.register<JacocoReport>("jacocoDebugUnitTestReport") {
+    dependsOn("testDebugUnitTest")
+
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+
+    val excludes = listOf(
+        "**/R.class",
+        "**/R$*.class",
+        "**/BuildConfig.*",
+        "**/Manifest*.*",
+        "**/*Test*.*",
+        "android/**/*.*",
+        "**/*_Impl*.*",
+        "**/*ComposableSingletons*.*",
+        "**/ui/theme/**"
+    )
+
+    val kotlinClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+        exclude(excludes)
+    }
+    val javaClasses = fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
+        exclude(excludes)
+    }
+
+    classDirectories.setFrom(files(kotlinClasses, javaClasses))
+    sourceDirectories.setFrom(files("src/main/kotlin", "src/main/java"))
+    executionData.setFrom(
+        fileTree(layout.buildDirectory) {
+            include(
+                "jacoco/testDebugUnitTest.exec",
+                "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+            )
+        }
+    )
 }
 
 dependencies {

@@ -1,0 +1,20 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:PpluStreakWidget.kt$private fun resolveVisualTokens(summary: WidgetDashboardSummary): WidgetVisualTokens</ID>
+    <ID>CyclomaticComplexMethod:RestTimerService.kt$RestTimerService$override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int</ID>
+    <ID>CyclomaticComplexMethod:StoryCardRenderer.kt$StoryCardRenderer$fun renderPostSessionRecapBitmap(log: WorkoutSessionLog, streakWeeks: Int = 0): Bitmap</ID>
+    <ID>CyclomaticComplexMethod:StoryCardRenderer.kt$StoryCardRenderer$fun renderWorkoutBitmap(snapshot: BackupSnapshot, workoutIdx: Int): Bitmap</ID>
+    <ID>LargeClass:StoryCardRenderer.kt$StoryCardRenderer</ID>
+    <ID>LongMethod:BackupRoomMapper.kt$BackupRoomMapper$fun toDomainSnapshot(bundle: RoomSnapshotBundle): BackupSnapshot</ID>
+    <ID>LongMethod:BackupRoomMapper.kt$BackupRoomMapper$fun toRoomBundle(snapshot: BackupSnapshot): RoomSnapshotBundle</ID>
+    <ID>LongMethod:BackupRoomRoundTripTest.kt$BackupRoomRoundTripTest$@Test fun v7BackupRoundTripsThroughRoomWithoutAnyLoss()</ID>
+    <ID>LongMethod:RestTimerService.kt$RestTimerService$private fun adjustTimer(deltaSec: Int, startedAsForeground: Boolean)</ID>
+    <ID>LongMethod:StoryCardRenderer.kt$StoryCardRenderer$fun renderPostSessionRecapBitmap(log: WorkoutSessionLog, streakWeeks: Int = 0): Bitmap</ID>
+    <ID>LongMethod:StoryCardRenderer.kt$StoryCardRenderer$fun renderWorkoutBitmap(snapshot: BackupSnapshot, workoutIdx: Int): Bitmap</ID>
+    <ID>LongParameterList:StoryCardRenderer.kt$StoryCardRenderer$( canvas: Canvas, left: Float, top: Float, width: Float, height: Float, label: String, value: String, accentHex: String, cardFillPaint: Paint, cardBorderPaint: Paint )</ID>
+    <ID>TooManyFunctions:PpluDao.kt$PpluDao</ID>
+    <ID>TooManyFunctions:WorkoutViewModel.kt$WorkoutViewModel : ViewModel</ID>
+  </CurrentIssues>
+</SmellBaseline>

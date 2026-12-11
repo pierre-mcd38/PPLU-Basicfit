@@ -25,7 +25,7 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 
 ### Bilan, Partage & Sauvegarde locale
 - **Récapitulatif & Story 9:16** : bilan de fin de séance et fiche **PNG HD (`1080×1920`)** prête à partager.
-- **100 % local & portable** : base Room v4 + DataStore, export/import `.json` rétrocompatible `v5`/`v6`/`v7` et auto-sauvegarde SAF configurable.
+- **100 % local & portable** : base Room v4 + DataStore, export/import `.json` rétrocompatible `v5`/`v6`/`v7`, auto-sauvegarde SAF configurable et réinitialisation propre (avec export JSON préalable et double confirmation).
 
 ---
 
@@ -47,14 +47,14 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 │                                    # PlateCalculator, SetValidationEngine,
 │                                    # WorkoutAnalyticsEngine, BackupMigrator (v5 -> v6 -> v7)
 ├── app/                             # Application Android Jetpack Compose Material 3
-│   ├── pplu-debug.keystore          # Signature constante pour MAJ sans perte de données
 │   └── src/main/kotlin/com/basicfit/pplu/
 │       ├── data/                    # Room v4 (DAO, entités, migrations), DataStore, Repository
 │       ├── platform/                # timer/ (RestTimerService + Now Bar), health/ (Health Connect),
 │       │                            # widget/ (Glance 4 formats), share/ (Story, JSON, auto-backup SAF)
 │       └── ui/                      # Écrans Compose (workout/, system/, story/, components/, theme/)
+├── config/detekt/                   # Règles qualité Detekt
 └── .github/workflows/
-    └── build-android.yml            # CI/CD : tests unitaires + APK Release + GitHub Release
+    └── build-android.yml            # CI/CD : tests, JaCoCo, Lint, Detekt, SonarCloud, APK signé & Release auto
 ```
 
 ---
@@ -64,9 +64,12 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 Prérequis : **JDK 17+** et **Android SDK** (`compileSdk 36`, `minSdk 26`, `targetSdk 36`).
 
 ```powershell
-# Tests unitaires (:domain + Room/Robolectric :app)
+# Tests unitaires (:domain + Room/ViewModel/Service :app)
 .\gradlew.bat :domain:test :app:testDebugUnitTest --no-daemon
 
-# Build APK Release signé
+# Qualité & couverture (JaCoCo + Android Lint + Detekt)
+.\gradlew.bat :domain:jacocoTestReport :app:jacocoDebugUnitTestReport :app:lintDebug :domain:detekt :app:detekt --no-daemon
+
+# Build APK Release (signé via variables d'environnement ou keystore.properties local ignoré par Git)
 .\gradlew.bat :app:assembleRelease --no-daemon
 ```

@@ -26,14 +26,14 @@ class PlateCalculatorTest {
             res100.platesPerSide
         )
 
-        val res77_5 = PlateCalculator.calculatePlatesPerSide(targetTotalKg = 77.5, barWeightKg = 20.0)
-        assertFalse(res77_5.isBarOnly)
-        assertEquals(28.75, res77_5.loadPerSideKg, 0.001)
-        assertEquals(77.5, res77_5.achievableTotalKg, 0.001)
-        assertEquals(0.0, res77_5.remainderTotalKg, 0.001)
+        val res77Half = PlateCalculator.calculatePlatesPerSide(targetTotalKg = 77.5, barWeightKg = 20.0)
+        assertFalse(res77Half.isBarOnly)
+        assertEquals(28.75, res77Half.loadPerSideKg, 0.001)
+        assertEquals(77.5, res77Half.achievableTotalKg, 0.001)
+        assertEquals(0.0, res77Half.remainderTotalKg, 0.001)
         assertEquals(
             listOf(PlateStack(25.0, 1), PlateStack(2.5, 1), PlateStack(1.25, 1)),
-            res77_5.platesPerSide
+            res77Half.platesPerSide
         )
     }
 

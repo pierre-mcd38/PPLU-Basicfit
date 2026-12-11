@@ -180,4 +180,17 @@ class UserPreferencesStore(private val context: Context) {
             prefs[Keys.HC_LAST_ERROR] = message
         }
     }
+
+    suspend fun resetWorkoutPreferences() {
+        context.ppluDataStore.edit { prefs ->
+            prefs.remove(Keys.KEEP_SCREEN_ON)
+            prefs.remove(Keys.LAST_TAB_INDEX)
+            prefs.remove(Keys.PLATE_BAR_OLYMPIC_KG)
+            prefs.remove(Keys.PLATE_BAR_SMITH_KG)
+            prefs.remove(Keys.PLATE_BAR_EZ_KG)
+            prefs.remove(Keys.PLATE_BAR_PRESS_KG)
+            prefs.remove(Keys.DELOAD_ENABLED)
+            prefs.remove(Keys.DELOAD_MODE)
+        }
+    }
 }

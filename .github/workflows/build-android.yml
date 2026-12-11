@@ -6,10 +6,12 @@ on:
     paths:
       - 'app/**'
       - 'domain/**'
+      - 'config/detekt/**'
       - 'gradle/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle.properties'
+      - 'sonar-project.properties'
       - '.github/workflows/build-android.yml'
   workflow_dispatch:
 
@@ -23,6 +25,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Java JDK 17
         uses: actions/setup-java@v4
@@ -33,29 +37,46 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
-      - name: Configure signing keystore from secrets (if provided)
+      - name: Run Unit Tests, JaCoCo Coverage, Android Lint & Detekt
+        run: |
+          chmod +x gradlew
+          ./gradlew :domain:test :app:testDebugUnitTest :domain:jacocoTestReport :app:jacocoDebugUnitTestReport :app:lintDebug :domain:detekt :app:detekt --no-daemon
+
+      - name: Check SonarCloud token availability
+        id: check_sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "SONAR_TOKEN non défini : analyse SonarCloud ignorée."
+          fi
+
+      - name: Publish Coverage & Quality Reports to SonarCloud
+        if: steps.check_sonar.outputs.enabled == 'true'
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: Configure Release signing keystore from secrets (required)
         env:
           PPLU_KEYSTORE_BASE64: ${{ secrets.PPLU_KEYSTORE_BASE64 }}
           PPLU_STORE_PASSWORD: ${{ secrets.PPLU_STORE_PASSWORD }}
           PPLU_KEY_ALIAS: ${{ secrets.PPLU_KEY_ALIAS }}
           PPLU_KEY_PASSWORD: ${{ secrets.PPLU_KEY_PASSWORD }}
         run: |
-          if [ -n "$PPLU_KEYSTORE_BASE64" ]; then
-            if [ -z "$PPLU_STORE_PASSWORD" ] || [ -z "$PPLU_KEY_ALIAS" ] || [ -z "$PPLU_KEY_PASSWORD" ]; then
-              echo "PPLU_KEYSTORE_BASE64 est défini mais certains secrets de signature sont manquants."
-              exit 1
-            fi
-            printf '%s' "$PPLU_KEYSTORE_BASE64" | base64 --decode > /tmp/pplu-release.keystore
-            echo "PPLU_KEYSTORE_PATH=/tmp/pplu-release.keystore" >> "$GITHUB_ENV"
-            echo "PPLU_STORE_PASSWORD=$PPLU_STORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "PPLU_KEY_ALIAS=$PPLU_KEY_ALIAS" >> "$GITHUB_ENV"
-            echo "PPLU_KEY_PASSWORD=$PPLU_KEY_PASSWORD" >> "$GITHUB_ENV"
+          if [ -z "$PPLU_KEYSTORE_BASE64" ] || [ -z "$PPLU_STORE_PASSWORD" ] || [ -z "$PPLU_KEY_ALIAS" ] || [ -z "$PPLU_KEY_PASSWORD" ]; then
+            echo "::error::Secrets de signature Release manquants (PPLU_KEYSTORE_BASE64, PPLU_STORE_PASSWORD, PPLU_KEY_ALIAS, PPLU_KEY_PASSWORD)."
+            exit 1
           fi
-
-      - name: Run Domain & Room Unit Tests
-        run: |
-          chmod +x gradlew
-          ./gradlew :domain:test :app:testDebugUnitTest --no-daemon
+          printf '%s' "$PPLU_KEYSTORE_BASE64" | base64 --decode > /tmp/pplu-release.keystore
+          echo "PPLU_REQUIRE_RELEASE_SIGNING=true" >> "$GITHUB_ENV"
+          echo "PPLU_KEYSTORE_PATH=/tmp/pplu-release.keystore" >> "$GITHUB_ENV"
+          echo "PPLU_STORE_PASSWORD=$PPLU_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "PPLU_KEY_ALIAS=$PPLU_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "PPLU_KEY_PASSWORD=$PPLU_KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Build Signed Release APK
         run: |
@@ -76,6 +97,7 @@ jobs:
           tag_name: v3.0.${{ github.run_number }}
           name: "PPLU Native v3.0.${{ github.run_number }}"
           make_latest: true
+          generate_release_notes: true
           body: |
             Version native 100 % Kotlin + Jetpack Compose (Material 3) de **PPLU Basic-Fit**.
             Compatible avec les sauvegardes JSON v5/v6/v7 et mises à jour automatiques via Obtainium.

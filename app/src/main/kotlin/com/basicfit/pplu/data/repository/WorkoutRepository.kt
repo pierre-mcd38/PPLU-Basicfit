@@ -409,6 +409,11 @@ class WorkoutRepository(private val dao: PpluDao) {
         touchMetadata()
     }
 
+    suspend fun resetAllData() = writeMutex.withLock {
+        val empty = BackupMigrator.createEmptySnapshot().copy(updatedAt = 0L)
+        dao.replaceAllSnapshot(BackupRoomMapper.toRoomBundle(empty))
+    }
+
     suspend fun archiveWorkoutSession(
         workoutIdx: Int,
         deload: DeloadConfig = DeloadConfig()

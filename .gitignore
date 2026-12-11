@@ -13,7 +13,10 @@ local.properties
 .idea/
 .DS_Store
 
-# Local generated packages
+# Local generated packages & signing secrets
 *.apk
 *.ap_
 *.aab
+keystore.properties
+*.keystore
+*.jks

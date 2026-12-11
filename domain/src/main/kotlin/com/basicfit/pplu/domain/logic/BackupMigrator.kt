@@ -360,8 +360,8 @@ object BackupMigrator {
             val obj = rootElement as? JsonObject
                 ?: throw IllegalArgumentException("Format de sauvegarde invalide")
 
-            if (!obj.containsKey("records") && !obj.containsKey("selectedVariants")) {
-                throw IllegalArgumentException("Format de sauvegarde invalide : clés records/selectedVariants absentes")
+            require(obj.containsKey("records") || obj.containsKey("selectedVariants")) {
+                "Format de sauvegarde invalide : clés records/selectedVariants absentes"
             }
 
             val parsed = compactJson.decodeFromString<BackupSnapshot>(candidate)

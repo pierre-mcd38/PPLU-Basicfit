@@ -24,6 +24,7 @@ import com.basicfit.pplu.platform.share.AndroidFileTransfer
 import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.platform.timer.NotificationPermissionStatus
 import com.basicfit.pplu.platform.timer.NotificationPermissions
+import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.ui.components.UiSnackbarMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -61,6 +62,7 @@ class SystemViewModel(
     private val preferencesStore: UserPreferencesStore,
     private val autoBackupManager: AutoBackupManager? = null,
     private val healthConnectManager: HealthConnectManager? = null,
+    private val timerController: RestTimerController? = null,
     private val onWidgetRefresh: (suspend () -> Unit)? = null
 ) : ViewModel() {
 
@@ -227,14 +229,16 @@ class SystemViewModel(
         }
     }
 
-    fun exportJsonToUri(context: Context, uri: Uri) {
+    fun exportJsonToUri(context: Context, uri: Uri, onSuccess: (() -> Unit)? = null) {
         viewModelScope.launch {
             val json = withContext(Dispatchers.IO) { repository.exportJsonSnapshot(prettyPrint = true) }
             val result = withContext(Dispatchers.IO) { AndroidFileTransfer.writeTextToUri(context, uri, json) }
-            emitMessage(
-                if (result.isSuccess) "Sauvegarde JSON enregistrée"
-                else "Échec de l'enregistrement : ${result.exceptionOrNull()?.message}"
-            )
+            if (result.isSuccess) {
+                onSuccess?.invoke()
+                emitMessage("Sauvegarde JSON enregistrée")
+            } else {
+                emitMessage("Échec de l'enregistrement : ${result.exceptionOrNull()?.message}")
+            }
         }
     }
 
@@ -356,6 +360,16 @@ class SystemViewModel(
         }
     }
 
+    fun resetAllWorkoutData() {
+        viewModelScope.launch {
+            timerController?.stop()
+            repository.resetAllData()
+            preferencesStore.resetWorkoutPreferences()
+            onWidgetRefresh?.invoke()
+            emitMessage("Données d'entraînement et réglages de séance réinitialisés")
+        }
+    }
+
     private suspend fun runAutoBackupInternal(successMsg: String, onlyIfEnabled: Boolean) {
         val manager = autoBackupManager ?: return
         autoBackupRunningState.value = true
@@ -376,6 +390,7 @@ class SystemViewModel(
         private val preferencesStore: UserPreferencesStore,
         private val autoBackupManager: AutoBackupManager? = null,
         private val healthConnectManager: HealthConnectManager? = null,
+        private val timerController: RestTimerController? = null,
         private val onWidgetRefresh: (suspend () -> Unit)? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -385,6 +400,7 @@ class SystemViewModel(
                 preferencesStore = preferencesStore,
                 autoBackupManager = autoBackupManager,
                 healthConnectManager = healthConnectManager,
+                timerController = timerController,
                 onWidgetRefresh = onWidgetRefresh
             ) as T
         }

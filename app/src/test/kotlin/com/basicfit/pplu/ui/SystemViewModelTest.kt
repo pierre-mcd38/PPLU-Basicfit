@@ -1,0 +1,289 @@
+package com.basicfit.pplu.ui
+
+import android.content.Context
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.basicfit.pplu.data.local.PpluDatabase
+import com.basicfit.pplu.data.prefs.UserPreferencesStore
+import com.basicfit.pplu.data.repository.WorkoutRepository
+import com.basicfit.pplu.domain.logic.EquipmentBarCategory
+import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.domain.model.ImportMode
+import com.basicfit.pplu.platform.timer.RestTimerController
+import com.basicfit.pplu.ui.components.UiSnackbarMessage
+import com.basicfit.pplu.ui.system.SystemViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.rules.Timeout
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SystemViewModelTest {
+
+    @get:Rule
+    val timeoutRule: TestRule = Timeout.seconds(15)
+
+    private val mainDispatcher = UnconfinedTestDispatcher()
+    private lateinit var collectScope: CoroutineScope
+    private lateinit var context: Context
+    private lateinit var db: PpluDatabase
+    private lateinit var repository: WorkoutRepository
+    private lateinit var preferencesStore: UserPreferencesStore
+    private lateinit var viewModelStore: ViewModelStore
+    private lateinit var viewModel: SystemViewModel
+    private var widgetRefreshCount = 0
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(mainDispatcher)
+        collectScope = CoroutineScope(SupervisorJob() + mainDispatcher)
+        context = ApplicationProvider.getApplicationContext()
+        db = Room.inMemoryDatabaseBuilder(context, PpluDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = WorkoutRepository(db.ppluDao())
+        preferencesStore = UserPreferencesStore(context)
+        runBlocking { preferencesStore.resetWorkoutPreferences() }
+        widgetRefreshCount = 0
+
+        viewModelStore = ViewModelStore()
+        viewModel = ViewModelProvider(
+            viewModelStore,
+            SystemViewModel.Factory(
+                repository = repository,
+                preferencesStore = preferencesStore,
+                timerController = RestTimerController(context),
+                onWidgetRefresh = { widgetRefreshCount++ }
+            )
+        )[SystemViewModel::class.java]
+        collectScope.launch { viewModel.uiState.collect() }
+    }
+
+    @After
+    fun tearDown() {
+        collectScope.cancel()
+        viewModelStore.clear()
+        runBlocking { preferencesStore.resetWorkoutPreferences() }
+        db.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun awaitCondition(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            mainDispatcher.scheduler.runCurrent()
+            if (predicate()) return
+            Thread.sleep(20)
+        }
+        mainDispatcher.scheduler.runCurrent()
+        assertTrue("Condition non atteinte dans le délai imparti", predicate())
+    }
+
+    @Test
+    fun prepareAndConfirmImportHandlesValidAndInvalidJson() {
+        val messages = mutableListOf<UiSnackbarMessage>()
+        val msgJob = collectScope.launch {
+            viewModel.messages.collect { messages.add(it) }
+        }
+        try {
+            viewModel.prepareImportFromRawText("{invalid json")
+            assertNull(viewModel.uiState.value.pendingImport)
+            assertTrue(messages.isNotEmpty())
+
+            val validJson = """
+                {
+                  "version": 7,
+                  "updatedAt": 5000,
+                  "records": {
+                    "0_0_0": {
+                      "lastSets": [{"kg": "80", "reps": "8"}],
+                      "lastDate": "10/12/26",
+                      "history": [{"date": "10/12/26", "sets": [{"kg": "80", "reps": "8"}]}]
+                    }
+                  },
+                  "sessionLogs": [
+                    {
+                      "id": "0_5000",
+                      "workoutIdx": 0,
+                      "completedAtMs": 5000,
+                      "dateLabel": "10/12/26",
+                      "durationMin": 42,
+                      "completedSets": 18,
+                      "totalSets": 18,
+                      "exercisesCount": 6,
+                      "totalVolumeKg": 5000.0,
+                      "prCount": 1
+                    }
+                  ]
+                }
+            """.trimIndent()
+
+            viewModel.prepareImportFromRawText(validJson)
+            awaitCondition { viewModel.uiState.value.pendingImport != null }
+
+            viewModel.confirmPendingImport(ImportMode.REPLACE)
+            awaitCondition {
+                viewModel.uiState.value.pendingImport == null &&
+                    viewModel.uiState.value.totalRecords == 1 &&
+                    viewModel.uiState.value.totalHistoryEntries == 1
+            }
+            assertEquals(1, widgetRefreshCount)
+        } finally {
+            msgJob.cancel()
+        }
+    }
+
+    @Test
+    fun deleteSessionLogSupportsUndoAndPreferencesUpdate() {
+        val validJson = """
+            {
+              "version": 7,
+              "updatedAt": 5000,
+              "records": {},
+              "sessionLogs": [
+                {
+                  "id": "0_5000",
+                  "workoutIdx": 0,
+                  "completedAtMs": 5000,
+                  "dateLabel": "10/12/26",
+                  "durationMin": 40,
+                  "completedSets": 18,
+                  "totalSets": 18,
+                  "exercisesCount": 6,
+                  "totalVolumeKg": 4200.0,
+                  "prCount": 0
+                }
+              ]
+            }
+        """.trimIndent()
+        viewModel.prepareImportFromRawText(validJson)
+        awaitCondition { viewModel.uiState.value.pendingImport != null }
+        viewModel.confirmPendingImport(ImportMode.REPLACE)
+        awaitCondition { viewModel.uiState.value.analytics.recentLogs.size == 1 }
+
+        val messages = mutableListOf<UiSnackbarMessage>()
+        val msgJob = collectScope.launch {
+            viewModel.messages.collect { messages.add(it) }
+        }
+        try {
+            val targetLog = viewModel.uiState.value.analytics.recentLogs.single()
+            viewModel.deleteSessionLog(targetLog)
+            awaitCondition {
+                viewModel.uiState.value.analytics.recentLogs.isEmpty() &&
+                    messages.any { it.actionLabel == "Annuler" }
+            }
+
+            messages.last { it.actionLabel == "Annuler" }.onAction?.invoke()
+            awaitCondition { viewModel.uiState.value.analytics.recentLogs.size == 1 }
+        } finally {
+            msgJob.cancel()
+        }
+    }
+
+    @Test
+    fun resetAllWorkoutDataClearsRoomAndWorkoutPrefsButPreservesAutoBackupAndHealthConnect() = runBlocking {
+        val validJson = """
+            {
+              "version": 7,
+              "updatedAt": 8000,
+              "records": {
+                "0_0_0": {
+                  "currentSets": [{"kg": "90", "reps": "8", "done": true}],
+                  "lastSets": [{"kg": "87.5", "reps": "8"}],
+                  "lastDate": "10/12/26",
+                  "history": [{"date": "10/12/26", "sets": [{"kg": "87.5", "reps": "8"}]}]
+                }
+              },
+              "sessionLogs": [
+                {
+                  "id": "0_8000",
+                  "workoutIdx": 0,
+                  "completedAtMs": 8000,
+                  "dateLabel": "10/12/26",
+                  "durationMin": 45,
+                  "completedSets": 18,
+                  "totalSets": 18,
+                  "exercisesCount": 6,
+                  "totalVolumeKg": 6500.0,
+                  "prCount": 1
+                }
+              ]
+            }
+        """.trimIndent()
+        viewModel.prepareImportFromRawText(validJson)
+        awaitCondition { viewModel.uiState.value.pendingImport != null }
+        viewModel.confirmPendingImport(ImportMode.REPLACE)
+
+        viewModel.setKeepScreenOn(true)
+        viewModel.setDeloadConfig(true, DeloadMode.SETS_MINUS_1)
+        preferencesStore.setLastTabIndex(2)
+        preferencesStore.setPlateBarWeight(EquipmentBarCategory.BARBELL, 15.0)
+        preferencesStore.setAutoBackupFolder("content://tree/pplu-backup", "Documents/PPLU")
+        preferencesStore.setHealthConnectAutoExportEnabled(true)
+
+        awaitCondition {
+            viewModel.uiState.value.totalRecords == 1 &&
+                viewModel.uiState.value.keepScreenOn &&
+                viewModel.uiState.value.deloadConfig.enabled &&
+                viewModel.uiState.value.autoBackup.enabled &&
+                viewModel.uiState.value.healthConnectSettings.autoExportEnabled
+        }
+
+        val refreshesBefore = widgetRefreshCount
+        viewModel.resetAllWorkoutData()
+
+        awaitCondition {
+            val s = viewModel.uiState.value
+            s.totalRecords == 0 &&
+                s.totalHistoryEntries == 0 &&
+                s.analytics.recentLogs.isEmpty() &&
+                !s.keepScreenOn &&
+                !s.deloadConfig.enabled &&
+                s.deloadConfig.mode == DeloadMode.LOAD_MINUS_15
+        }
+
+        val finalSnap = repository.getSnapshot()
+        assertTrue(finalSnap.records.isEmpty())
+        assertTrue(finalSnap.sessionLogs.isEmpty())
+        assertEquals(0L, finalSnap.updatedAt)
+
+        assertEquals(0, preferencesStore.lastTabIndex.first())
+        assertEquals(
+            EquipmentBarCategory.BARBELL.defaultBarKg,
+            preferencesStore.plateBarWeights.first()[EquipmentBarCategory.BARBELL] ?: 0.0,
+            0.01
+        )
+
+        val autoBackup = preferencesStore.autoBackupSettings.first()
+        assertTrue(autoBackup.enabled)
+        assertEquals("content://tree/pplu-backup", autoBackup.treeUri)
+        assertEquals("Documents/PPLU", autoBackup.folderLabel)
+        assertTrue(preferencesStore.healthConnectSettings.first().autoExportEnabled)
+        assertFalse(widgetRefreshCount <= refreshesBefore)
+    }
+}

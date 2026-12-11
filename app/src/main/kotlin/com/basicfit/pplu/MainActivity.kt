@@ -173,6 +173,7 @@ private fun PpluRootScreen(
             preferencesStore = container.preferencesStore,
             autoBackupManager = container.autoBackupManager,
             healthConnectManager = container.healthConnectManager,
+            timerController = container.restTimerController,
             onWidgetRefresh = { container.refreshWidgets() }
         )
     )

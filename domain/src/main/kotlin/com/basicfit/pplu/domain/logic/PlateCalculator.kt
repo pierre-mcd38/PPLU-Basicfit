@@ -113,13 +113,13 @@ object PlateCalculator {
         val stacks = mutableListOf<PlateStack>()
 
         for (plate in availablePlates.sortedDescending()) {
-            if (plate <= 0.0) continue
-            val pCenti = round(plate * 100.0).toLong()
-            if (pCenti <= 0L) continue
-            val count = (remainingPerSideCenti / pCenti).toInt()
-            if (count > 0) {
-                stacks.add(PlateStack(plateKg = plate, countPerSide = count))
-                remainingPerSideCenti -= count * pCenti
+            val pCenti = if (plate > 0.0) round(plate * 100.0).toLong() else 0L
+            if (pCenti > 0L) {
+                val count = (remainingPerSideCenti / pCenti).toInt()
+                if (count > 0) {
+                    stacks.add(PlateStack(plateKg = plate, countPerSide = count))
+                    remainingPerSideCenti -= count * pCenti
+                }
             }
         }
 

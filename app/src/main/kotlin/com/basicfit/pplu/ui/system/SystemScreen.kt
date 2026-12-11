@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
@@ -41,6 +43,8 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -58,6 +62,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -113,6 +118,10 @@ fun SystemScreen(
     var showAllSessionLogs by remember { mutableStateOf(false) }
     var pendingDeleteLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
     var recapShareLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
+    var resetStep by remember { mutableIntStateOf(0) }
+    var pendingExportForReset by remember { mutableStateOf(false) }
+    var exportedBeforeReset by remember { mutableStateOf(false) }
+    var resetAckChecked by remember { mutableStateOf(false) }
 
     val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
@@ -138,8 +147,14 @@ fun SystemScreen(
     val createJsonLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
+        val fromReset = pendingExportForReset
+        pendingExportForReset = false
         if (uri != null) {
-            viewModel.exportJsonToUri(context, uri)
+            viewModel.exportJsonToUri(context, uri) {
+                if (fromReset) {
+                    exportedBeforeReset = true
+                }
+            }
         }
     }
 
@@ -894,7 +909,35 @@ fun SystemScreen(
             }
         }
 
-        // 5. Infos build
+        // 5. Zone sensible : Réinitialisation propre
+        item(key = "sys-reset") {
+            SystemSectionCard(
+                title = "Réinitialisation",
+                badge = "Zone sensible",
+                badgeColor = ObsidianColors.Danger,
+                badgeBg = ObsidianColors.DangerContainer
+            ) {
+                Text(
+                    text = "Efface vos données d'entraînement (historique, charges, notes, journal, variantes et ordre personnalisé) et rétablit les réglages de séance par défaut. Le dossier d'auto-sauvegarde et Health Connect restent conservés.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ObsidianColors.TextSecondary
+                )
+                SystemActionButton(
+                    icon = Icons.Rounded.RestartAlt,
+                    label = "Réinitialiser les données",
+                    containerColor = ObsidianColors.DangerContainer,
+                    contentColor = ObsidianColors.Danger,
+                    onClick = {
+                        exportedBeforeReset = false
+                        resetAckChecked = false
+                        resetStep = 1
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        // 6. Infos build
         item(key = "sys-footer") {
             Text(
                 text = "PPLU Native v${BuildConfig.VERSION_NAME} • ${BuildConfig.APPLICATION_ID} • Room SQLite",
@@ -995,6 +1038,182 @@ fun SystemScreen(
             onDismiss = { recapShareLog = null }
         )
     }
+
+    if (resetStep == 1) {
+        ResetExportStepDialog(
+            exportedBeforeReset = exportedBeforeReset,
+            onExportClick = {
+                pendingExportForReset = true
+                createJsonLauncher.launch(AndroidFileTransfer.defaultJsonFilename())
+            },
+            onContinue = {
+                resetAckChecked = false
+                resetStep = 2
+            },
+            onDismiss = { resetStep = 0 }
+        )
+    } else if (resetStep == 2) {
+        ResetFinalConfirmDialog(
+            checked = resetAckChecked,
+            onCheckedChange = { resetAckChecked = it },
+            onConfirmReset = {
+                resetStep = 0
+                resetAckChecked = false
+                viewModel.resetAllWorkoutData()
+            },
+            onBack = { resetStep = 1 },
+            onDismiss = {
+                resetStep = 0
+                resetAckChecked = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun ResetExportStepDialog(
+    exportedBeforeReset: Boolean,
+    onExportClick: () -> Unit,
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianColors.Surface,
+        title = { Text("Réinitialiser l'application ?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Cette action effacera toutes vos données locales d'entraînement (séries, historique, journal, notes, variantes et ordre personnalisé) ainsi que les réglages de séance (Deload, écran allumé, poids de barres).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ObsidianColors.TextSecondary
+                )
+                Text(
+                    text = "Votre dossier d'auto-sauvegarde et vos réglages Health Connect seront conservés.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ObsidianColors.InfoLight
+                )
+                if (exportedBeforeReset) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = ObsidianColors.SuccessContainer,
+                        border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = ObsidianColors.SuccessLight,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Sauvegarde .JSON exportée avec succès.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ObsidianColors.SuccessLight,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+                SystemActionButton(
+                    icon = Icons.Rounded.SaveAs,
+                    label = "Exporter en .JSON d'abord",
+                    containerColor = ObsidianColors.InfoContainer,
+                    contentColor = ObsidianColors.InfoLight,
+                    onClick = onExportClick,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onContinue) {
+                Text("Continuer", color = ObsidianColors.Danger, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annuler", color = ObsidianColors.TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun ResetFinalConfirmDialog(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    onConfirmReset: () -> Unit,
+    onBack: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianColors.Surface,
+        title = { Text("Confirmation définitive", color = ObsidianColors.Danger) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Opération irréversible : aucune donnée supprimée ne pourra être récupérée sans un fichier de sauvegarde .JSON.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ObsidianColors.TextSecondary
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = ObsidianColors.DangerContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, ObsidianColors.Danger.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onCheckedChange(!checked) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = onCheckedChange,
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = ObsidianColors.Danger,
+                                uncheckedColor = ObsidianColors.TextSecondary,
+                                checkmarkColor = ObsidianColors.Background
+                            )
+                        )
+                        Text(
+                            text = "Je comprends que mes données locales seront définitivement effacées.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianColors.TextPrimary
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmReset,
+                enabled = checked,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ObsidianColors.Danger,
+                    contentColor = ObsidianColors.Background,
+                    disabledContainerColor = ObsidianColors.DangerContainer.copy(alpha = 0.4f),
+                    disabledContentColor = ObsidianColors.TextMuted
+                )
+            ) {
+                Text("Tout réinitialiser", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onBack) {
+                Text("Retour", color = ObsidianColors.TextSecondary)
+            }
+        }
+    )
 }
 
 @Composable
