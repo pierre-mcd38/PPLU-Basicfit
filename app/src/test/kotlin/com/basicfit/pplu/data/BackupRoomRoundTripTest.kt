@@ -40,7 +40,22 @@ class BackupRoomRoundTripTest {
 
     @Test
     fun v7BackupRoundTripsThroughRoomWithoutAnyLoss() = runTest {
-        val rawV7 = """
+        val prepared = BackupMigrator.parseAndPrepareImport(sampleV7).getOrThrow()
+        repository.importPreparedBackup(prepared, ImportMode.REPLACE)
+
+        val exportedJson = repository.exportJsonSnapshot(prettyPrint = true)
+        val reParsed = BackupMigrator.parseAndPrepareImport(exportedJson).getOrThrow()
+
+        assertEquals(prepared.snapshot, reParsed.snapshot)
+        assertEquals(1, reParsed.snapshot.sessionLogs.size)
+        assertEquals(48, reParsed.snapshot.sessionLogs[0].durationMin)
+        assertEquals(
+            listOf("03/12/26", "26/11/26"),
+            reParsed.snapshot.records["0_0_2"]?.history?.map { it.date }
+        )
+    }
+
+    private val sampleV7 = """
             {
               "version": 7,
               "updatedAt": 1765280000123,
@@ -146,21 +161,6 @@ class BackupRoomRoundTripTest {
               ]
             }
         """.trimIndent()
-
-        val prepared = BackupMigrator.parseAndPrepareImport(rawV7).getOrThrow()
-        repository.importPreparedBackup(prepared, ImportMode.REPLACE)
-
-        val exportedJson = repository.exportJsonSnapshot(prettyPrint = true)
-        val reParsed = BackupMigrator.parseAndPrepareImport(exportedJson).getOrThrow()
-
-        assertEquals(prepared.snapshot, reParsed.snapshot)
-        assertEquals(1, reParsed.snapshot.sessionLogs.size)
-        assertEquals(48, reParsed.snapshot.sessionLogs[0].durationMin)
-        assertEquals(
-            listOf("03/12/26", "26/11/26"),
-            reParsed.snapshot.records["0_0_2"]?.history?.map { it.date }
-        )
-    }
 
     @Test
     fun v5BackupImportsIntoRoomAndExportsAsV7() = runTest {

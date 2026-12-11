@@ -193,4 +193,8 @@ class UserPreferencesStore(private val context: Context) {
             prefs.remove(Keys.DELOAD_MODE)
         }
     }
+
+    internal suspend fun clearAllForTest() {
+        context.ppluDataStore.edit { it.clear() }
+    }
 }

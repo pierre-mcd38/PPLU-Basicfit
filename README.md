@@ -54,7 +54,7 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 │       └── ui/                      # Écrans Compose (workout/, system/, story/, components/, theme/)
 ├── config/detekt/                   # Règles qualité Detekt
 └── .github/workflows/
-    └── build-android.yml            # CI/CD parallèle : qualité (tests/JaCoCo/Lint/Detekt/Sonar) + APK signé -> Release auto
+    └── build-android.yml            # CI/CD parallèle (push & PR) : qualité (tests/JaCoCo/Lint/Detekt/Sonar) + APK -> Release auto sur main
 ```
 
 ---

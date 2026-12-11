@@ -29,12 +29,19 @@ data class HealthConnectStatus(
 
 class HealthConnectManager(
     private val context: Context,
-    private val preferencesStore: UserPreferencesStore
+    private val preferencesStore: UserPreferencesStore,
+    private val sdkStatusProvider: (Context) -> Int = { HealthConnectClient.getSdkStatus(it) },
+    private val grantedPermissionsProvider: suspend (Context) -> Set<String> = { ctx ->
+        HealthConnectClient.getOrCreate(ctx).permissionController.getGrantedPermissions()
+    },
+    private val insertRecordAction: suspend (Context, ExerciseSessionRecord) -> Unit = { ctx, record ->
+        HealthConnectClient.getOrCreate(ctx).insertRecords(listOf(record))
+    }
 ) {
 
     fun getAvailability(): HealthConnectAvailability {
         val sdkStatus = runCatching {
-            HealthConnectClient.getSdkStatus(context)
+            sdkStatusProvider(context)
         }.getOrDefault(HealthConnectClient.SDK_UNAVAILABLE)
 
         return when (sdkStatus) {
@@ -50,8 +57,7 @@ class HealthConnectManager(
             return HealthConnectStatus(availability = availability, hasWritePermission = false)
         }
         val granted = runCatching {
-            val client = HealthConnectClient.getOrCreate(context)
-            client.permissionController.getGrantedPermissions()
+            grantedPermissionsProvider(context)
         }.getOrDefault(emptySet())
 
         return HealthConnectStatus(
@@ -88,9 +94,8 @@ class HealthConnectManager(
         }
 
         return runCatching {
-            val client = HealthConnectClient.getOrCreate(context)
             val record = buildExerciseSessionRecord(log)
-            client.insertRecords(listOf(record))
+            insertRecordAction(context, record)
             val resolvedId = log.id.ifBlank { "${log.workoutIdx}_${log.completedAtMs}" }
             preferencesStore.recordHealthConnectExportSuccess(
                 timestampMs = System.currentTimeMillis(),

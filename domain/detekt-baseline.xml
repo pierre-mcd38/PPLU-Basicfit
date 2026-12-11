@@ -2,18 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:BackupMigrator.kt$BackupMigrator$fun mergeSnapshots(local: BackupSnapshot, incoming: BackupSnapshot): BackupSnapshot</ID>
-    <ID>CyclomaticComplexMethod:BackupMigrator.kt$BackupMigrator$fun migrateV6ToV7(snapshot: BackupSnapshot): BackupSnapshot</ID>
-    <ID>CyclomaticComplexMethod:PpluProgram.kt$PpluProgram$fun volumeGroupIndexFor(workoutIdx: Int, origIdx: Int): Int?</ID>
-    <ID>CyclomaticComplexMethod:ProgressionEngine.kt$ProgressionEngine$fun detectStagnation( variant: ExerciseVariant?, record: ExerciseRecord, thresholdSessions: Int = 3 ): StagnationStatus</ID>
-    <ID>CyclomaticComplexMethod:ProgressionEngine.kt$ProgressionEngine$fun getAdvice( exercise: ExerciseDefinition, variant: ExerciseVariant?, record: ExerciseRecord, deload: DeloadConfig = DeloadConfig() ): ProgressionAdvice?</ID>
-    <ID>CyclomaticComplexMethod:SetValidationEngine.kt$SetValidationEngine$fun applyProgressionTarget( exercise: ExerciseDefinition, variant: ExerciseVariant?, record: ExerciseRecord, advice: ProgressionAdvice, deload: DeloadConfig = DeloadConfig() ): Pair&lt;ExerciseRecord, Boolean&gt;</ID>
-    <ID>CyclomaticComplexMethod:SetValidationEngine.kt$SetValidationEngine$fun archiveWorkoutSession( snapshot: BackupSnapshot, workoutIdx: Int, todayDateLabel: String, nowMs: Long, deload: DeloadConfig = DeloadConfig() ): ArchiveSessionResult</ID>
-    <ID>CyclomaticComplexMethod:SetValidationEngine.kt$SetValidationEngine$fun computePrAndHistoryPoints( variant: ExerciseVariant?, record: ExerciseRecord ): Pair&lt;PrSummary, List&lt;HistoryPoint&gt;&gt;</ID>
     <ID>LargeClass:PpluProgram.kt$PpluProgram</ID>
-    <ID>LongMethod:BackupMigrator.kt$BackupMigrator$fun migrateV6ToV7(snapshot: BackupSnapshot): BackupSnapshot</ID>
-    <ID>LongMethod:BackupMigratorTest.kt$BackupMigratorTest$@Test fun roundTripV7JsonPreservesAllFieldsWithoutLoss()</ID>
-    <ID>LongMethod:ProgressionEngine.kt$ProgressionEngine$fun getAdvice( exercise: ExerciseDefinition, variant: ExerciseVariant?, record: ExerciseRecord, deload: DeloadConfig = DeloadConfig() ): ProgressionAdvice?</ID>
-    <ID>LongMethod:SetValidationEngine.kt$SetValidationEngine$fun archiveWorkoutSession( snapshot: BackupSnapshot, workoutIdx: Int, todayDateLabel: String, nowMs: Long, deload: DeloadConfig = DeloadConfig() ): ArchiveSessionResult</ID>
   </CurrentIssues>
 </SmellBaseline>

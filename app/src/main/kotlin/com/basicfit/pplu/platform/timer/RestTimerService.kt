@@ -56,13 +56,11 @@ class RestTimerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureChannels(this)
         val startedAsForeground = intent?.getBooleanExtra(EXTRA_STARTED_AS_FOREGROUND, false) == true
-        val action = intent?.action ?: ACTION_STOP
 
-        when (action) {
+        when (intent?.action ?: ACTION_STOP) {
             ACTION_START -> {
                 val rawDuration = intent?.getIntExtra(EXTRA_DURATION_SEC, 120) ?: 120
-                val duration = if (rawDuration <= 0) 120 else rawDuration
-                startTimer(duration)
+                startTimer(if (rawDuration <= 0) 120 else rawDuration)
             }
             ACTION_PAUSE -> {
                 pauseTimer()
@@ -72,28 +70,26 @@ class RestTimerService : Service() {
                 resumeTimer()
                 if (startedAsForeground && !isForeground) stopTimer(true)
             }
-            ACTION_TOGGLE_PAUSE -> {
-                val running: Boolean
-                val paused: Boolean
-                synchronized(LOCK) {
-                    running = sIsRunning
-                    paused = sIsPaused
-                }
-                when {
-                    running -> pauseTimer()
-                    paused -> resumeTimer()
-                    startedAsForeground && !isForeground -> stopTimer(true)
-                }
-            }
-            ACTION_ADJUST -> {
-                val delta = intent?.getIntExtra(EXTRA_DELTA_SEC, 15) ?: 15
-                adjustTimer(delta, startedAsForeground)
-            }
-            ACTION_STOP -> stopTimer(startedAsForeground)
+            ACTION_TOGGLE_PAUSE -> handleTogglePauseCommand(startedAsForeground)
+            ACTION_ADJUST -> adjustTimer(intent?.getIntExtra(EXTRA_DELTA_SEC, 15) ?: 15, startedAsForeground)
             else -> stopTimer(startedAsForeground)
         }
 
         return START_NOT_STICKY
+    }
+
+    private fun handleTogglePauseCommand(startedAsForeground: Boolean) {
+        val running: Boolean
+        val paused: Boolean
+        synchronized(LOCK) {
+            running = sIsRunning
+            paused = sIsPaused
+        }
+        when {
+            running -> pauseTimer()
+            paused -> resumeTimer()
+            startedAsForeground && !isForeground -> stopTimer(true)
+        }
     }
 
     override fun onDestroy() {
@@ -203,92 +199,109 @@ class RestTimerService : Service() {
         }
     }
 
+    private data class AdjustTimerOutcome(
+        val snapshot: RestTimerState,
+        val token: Long = 0L,
+        val endMs: Long = 0L,
+        val shouldCancelNow: Boolean = false
+    )
+
     private fun adjustTimer(deltaSec: Int, startedAsForeground: Boolean) {
-        val snapshot: RestTimerState
-        var shouldCancelNow = false
-        var token = 0L
-        var endMs = 0L
-
-        synchronized(LOCK) {
+        val outcome = synchronized(LOCK) {
             if (!sIsRunning && !sIsPaused) {
-                if (deltaSec > 0) {
-                    sTotalSec = deltaSec
-                    sRemainingSec = deltaSec
-                    sEndTimeMs = elapsedClockMs() + deltaSec * 1000L
-                    sIsRunning = true
-                    sIsPaused = false
-                    sSessionToken++
-                    token = sSessionToken
-                    endMs = sEndTimeMs
-                    snapshot = RestTimerState(
-                        isRunning = true,
-                        isPaused = false,
-                        remainingSec = deltaSec,
-                        totalSec = deltaSec,
-                        endTimeMs = endMs,
-                        finishedEventId = sFinishedEventId
-                    )
-                } else {
-                    if (startedAsForeground) {
-                        shouldCancelNow = true
-                        snapshot = RestTimerState(finishedEventId = sFinishedEventId)
-                    } else {
-                        return
-                    }
-                }
+                adjustIdleTimerLocked(deltaSec, startedAsForeground)
             } else {
-                var rem = if (sIsRunning) {
-                    val diff = sEndTimeMs - elapsedClockMs()
-                    max(0, ceil(diff / 1000.0).toInt())
-                } else {
-                    sRemainingSec
-                }
-                rem = max(0, rem + deltaSec)
-                sRemainingSec = rem
-                if (rem > sTotalSec) sTotalSec = rem
-
-                if (rem <= 0) {
-                    shouldCancelNow = true
-                    snapshot = RestTimerState(finishedEventId = sFinishedEventId)
-                } else if (sIsRunning) {
-                    cancelScheduledFinishLocked(this)
-                    sSessionToken++
-                    token = sSessionToken
-                    sEndTimeMs = elapsedClockMs() + rem * 1000L
-                    endMs = sEndTimeMs
-                    snapshot = RestTimerState(
-                        isRunning = true,
-                        isPaused = false,
-                        remainingSec = rem,
-                        totalSec = sTotalSec,
-                        endTimeMs = endMs,
-                        finishedEventId = sFinishedEventId
-                    )
-                } else {
-                    snapshot = RestTimerState(
-                        isRunning = false,
-                        isPaused = true,
-                        remainingSec = rem,
-                        totalSec = sTotalSec,
-                        endTimeMs = 0L,
-                        finishedEventId = sFinishedEventId
-                    )
-                }
+                adjustActiveTimerLocked(deltaSec)
             }
-        }
+        } ?: return
 
-        if (shouldCancelNow) {
+        if (outcome.shouldCancelNow) {
             stopTimer(startedAsForeground)
             return
         }
 
+        applyAdjustedTimerState(outcome)
+    }
+
+    private fun adjustIdleTimerLocked(deltaSec: Int, startedAsForeground: Boolean): AdjustTimerOutcome? {
+        if (deltaSec <= 0) {
+            return if (startedAsForeground) {
+                AdjustTimerOutcome(snapshot = RestTimerState(finishedEventId = sFinishedEventId), shouldCancelNow = true)
+            } else {
+                null
+            }
+        }
+        sTotalSec = deltaSec
+        sRemainingSec = deltaSec
+        sEndTimeMs = elapsedClockMs() + deltaSec * 1000L
+        sIsRunning = true
+        sIsPaused = false
+        sSessionToken++
+        return AdjustTimerOutcome(
+            snapshot = RestTimerState(
+                isRunning = true,
+                isPaused = false,
+                remainingSec = deltaSec,
+                totalSec = deltaSec,
+                endTimeMs = sEndTimeMs,
+                finishedEventId = sFinishedEventId
+            ),
+            token = sSessionToken,
+            endMs = sEndTimeMs
+        )
+    }
+
+    private fun adjustActiveTimerLocked(deltaSec: Int): AdjustTimerOutcome {
+        val currentRem = if (sIsRunning) {
+            max(0, ceil((sEndTimeMs - elapsedClockMs()) / 1000.0).toInt())
+        } else {
+            sRemainingSec
+        }
+        val rem = max(0, currentRem + deltaSec)
+        sRemainingSec = rem
+        if (rem > sTotalSec) sTotalSec = rem
+
+        if (rem <= 0) {
+            return AdjustTimerOutcome(snapshot = RestTimerState(finishedEventId = sFinishedEventId), shouldCancelNow = true)
+        }
+        if (sIsRunning) {
+            cancelScheduledFinishLocked(this)
+            sSessionToken++
+            sEndTimeMs = elapsedClockMs() + rem * 1000L
+            return AdjustTimerOutcome(
+                snapshot = RestTimerState(
+                    isRunning = true,
+                    isPaused = false,
+                    remainingSec = rem,
+                    totalSec = sTotalSec,
+                    endTimeMs = sEndTimeMs,
+                    finishedEventId = sFinishedEventId
+                ),
+                token = sSessionToken,
+                endMs = sEndTimeMs
+            )
+        }
+        return AdjustTimerOutcome(
+            snapshot = RestTimerState(
+                isRunning = false,
+                isPaused = true,
+                remainingSec = rem,
+                totalSec = sTotalSec,
+                endTimeMs = 0L,
+                finishedEventId = sFinishedEventId
+            )
+        )
+    }
+
+    private fun applyAdjustedTimerState(outcome: AdjustTimerOutcome) {
+        val snapshot = outcome.snapshot
         if (snapshot.isRunning) {
             cancelDoneNotification(this)
             updateOrPromoteNotification(
                 buildOngoingNotification(this, paused = false, remSec = snapshot.remainingSec, totalSec = snapshot.totalSec)
             )
-            scheduleFinish(this, endMs, token)
-            scheduleUiTick(this, token)
+            scheduleFinish(this, outcome.endMs, outcome.token)
+            scheduleUiTick(this, outcome.token)
         } else {
             updateOrPromoteNotification(
                 buildOngoingNotification(this, paused = true, remSec = snapshot.remainingSec, totalSec = snapshot.totalSec)

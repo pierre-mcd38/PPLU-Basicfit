@@ -39,7 +39,8 @@ data class ToggleSetResult(
 data class ArchiveSessionResult(
     val updatedSnapshot: BackupSnapshot,
     val archivedExercisesCount: Int,
-    val createdLog: WorkoutSessionLog? = null
+    val createdLog: WorkoutSessionLog? = null,
+    val archivedRecordKeys: List<RecordKey> = emptyList()
 )
 
 /**
@@ -206,60 +207,65 @@ object SetValidationEngine {
             if (idx >= activeNumSets || existing.done) {
                 existing
             } else {
-                val last = norm.lastSets.getOrNull(idx)
-                val lastKgConverted = if (isPulley) {
-                    PulleyCalculator.convertPulleyWeight(last?.kg, lastRatio, curRatio).trim()
-                } else {
-                    last?.kg?.trim().orEmpty()
-                }
-                val fallbackKg = lastKgConverted.ifEmpty { firstConvertedLastKg }
-                val lastReps = last?.reps?.trim()?.toIntOrNull()
-
-                when (advice) {
-                    is ProgressionAdvice.UpWeight -> {
-                        val targetKg = advice.nextKg?.let { PlateCalculator.formatPreciseWeight(it) } ?: fallbackKg
-                        CurrentSetEntry(
-                            kg = targetKg,
-                            reps = advice.targetRepMin.toString(),
-                            done = false
-                        )
-                    }
-                    is ProgressionAdvice.UpReps -> {
-                        val targetReps = if (lastReps != null && lastReps > 0) {
-                            minOf(lastReps + advice.repDelta, advice.targetRepMax).toString()
-                        } else {
-                            exercise.repMin.toString()
-                        }
-                        CurrentSetEntry(
-                            kg = fallbackKg,
-                            reps = targetReps,
-                            done = false
-                        )
-                    }
-                    is ProgressionAdvice.Maintain -> {
-                        val targetKg = advice.targetKg?.let { PlateCalculator.formatPreciseWeight(it) } ?: fallbackKg
-                        val targetReps = advice.targetReps?.toString()
-                            ?: lastReps?.takeIf { it > 0 }?.toString()
-                            ?: exercise.repMin.toString()
-                        CurrentSetEntry(
-                            kg = targetKg,
-                            reps = targetReps,
-                            done = false
-                        )
-                    }
-                    is ProgressionAdvice.Deload -> {
-                        val targetKg = advice.targetKg?.let { PlateCalculator.formatPreciseWeight(it) } ?: fallbackKg
-                        val targetReps = lastReps?.takeIf { it > 0 }?.toString() ?: exercise.repMin.toString()
-                        CurrentSetEntry(
-                            kg = targetKg,
-                            reps = targetReps,
-                            done = false
-                        )
-                    }
-                }
+                buildProgressionSet(
+                    exercise = exercise,
+                    advice = advice,
+                    last = norm.lastSets.getOrNull(idx),
+                    firstConvertedLastKg = firstConvertedLastKg,
+                    isPulley = isPulley,
+                    lastRatio = lastRatio,
+                    curRatio = curRatio
+                )
             }
         }
         return norm.copy(currentSets = updatedSets) to converted
+    }
+
+    private fun buildProgressionSet(
+        exercise: ExerciseDefinition,
+        advice: ProgressionAdvice,
+        last: ArchivedSetEntry?,
+        firstConvertedLastKg: String,
+        isPulley: Boolean,
+        lastRatio: Int,
+        curRatio: Int
+    ): CurrentSetEntry {
+        val lastKgConverted = if (isPulley) {
+            PulleyCalculator.convertPulleyWeight(last?.kg, lastRatio, curRatio).trim()
+        } else {
+            last?.kg?.trim().orEmpty()
+        }
+        val fallbackKg = lastKgConverted.ifEmpty { firstConvertedLastKg }
+        val lastReps = last?.reps?.trim()?.toIntOrNull()
+
+        return when (advice) {
+            is ProgressionAdvice.UpWeight -> CurrentSetEntry(
+                kg = advice.nextKg?.let { PlateCalculator.formatPreciseWeight(it) } ?: fallbackKg,
+                reps = advice.targetRepMin.toString(),
+                done = false
+            )
+            is ProgressionAdvice.UpReps -> CurrentSetEntry(
+                kg = fallbackKg,
+                reps = if (lastReps != null && lastReps > 0) {
+                    minOf(lastReps + advice.repDelta, advice.targetRepMax).toString()
+                } else {
+                    exercise.repMin.toString()
+                },
+                done = false
+            )
+            is ProgressionAdvice.Maintain -> CurrentSetEntry(
+                kg = advice.targetKg?.let { PlateCalculator.formatPreciseWeight(it) } ?: fallbackKg,
+                reps = advice.targetReps?.toString()
+                    ?: lastReps?.takeIf { it > 0 }?.toString()
+                    ?: exercise.repMin.toString(),
+                done = false
+            )
+            is ProgressionAdvice.Deload -> CurrentSetEntry(
+                kg = advice.targetKg?.let { PlateCalculator.formatPreciseWeight(it) } ?: fallbackKg,
+                reps = lastReps?.takeIf { it > 0 }?.toString() ?: exercise.repMin.toString(),
+                done = false
+            )
+        }
     }
 
     fun restoreHistoryEntry(
@@ -372,6 +378,14 @@ object SetValidationEngine {
         return ArchivePreview(filledExercises = filledExercises, doneSets = doneSets, totalSets = totalSets)
     }
 
+    private data class ArchivedExerciseOutcome(
+        val updatedRecord: ExerciseRecord,
+        val filledSets: Int,
+        val volumeKg: Double,
+        val prHighlight: SessionPrHighlight?,
+        val beatPr: Boolean
+    )
+
     fun archiveWorkoutSession(
         snapshot: BackupSnapshot,
         workoutIdx: Int,
@@ -383,129 +397,40 @@ object SetValidationEngine {
             ?: return ArchiveSessionResult(snapshot, 0)
 
         val nextRecords = snapshot.records.toMutableMap()
-        var archivedCount = 0
-        var completedSets = 0
+        val archivedKeys = mutableListOf<RecordKey>()
         var totalSets = 0
+        var completedSets = 0
         var totalVolumeKg = 0.0
         var prCount = 0
         val prHighlights = mutableListOf<SessionPrHighlight>()
         val setsByVolumeGroup = linkedMapOf<Int, Int>()
 
-        val startTs = snapshot.sessionStartTimes[workoutIdx.toString()]
-        val durationMin = if (startTs != null && startTs > 0L) {
-            val elapsedMs = nowMs - startTs
-            if (elapsedMs in 0L..SESSION_STALE_MS) {
-                max(1, floor(elapsedMs / 60000.0).toInt())
-            } else {
-                null
-            }
-        } else {
-            null
-        }
-
         workout.exercises.forEachIndexed { origIdx, ex ->
             val activeNumSets = effectiveNumSets(ex, deload)
             totalSets += activeNumSets
             val vIdx = snapshot.selectedVariants["${workoutIdx}_$origIdx"] ?: 0
-            val key = RecordKey(workoutIdx, origIdx, vIdx).toStorageKey()
+            val recordKey = RecordKey(workoutIdx, origIdx, vIdx)
+            val key = recordKey.toStorageKey()
             val rec = normalizeRecord(nextRecords[key], ex.numSets)
-            val activeCurrent = rec.currentSets.take(activeNumSets)
-            val hasFilledSet = activeCurrent.any {
-                it.kg.trim().isNotEmpty() || it.reps.trim().isNotEmpty()
-            }
-
-            if (hasFilledSet) {
-                val variant = ex.variants.getOrNull(vIdx)
-                val isPulley = PulleyCalculator.isPulleyVariant(variant)
-                val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(rec.pulleyRatio) else null
-
-                if (computePrAndHistoryPoints(variant, rec).first.currentBeatsPr) {
-                    prCount++
-                    val bestSet = activeCurrent
-                        .mapNotNull { s ->
-                            val kg = s.kg.replace(',', '.').trim().toDoubleOrNull() ?: return@mapNotNull null
-                            val reps = s.reps.trim().toIntOrNull() ?: return@mapNotNull null
-                            if (kg <= 0.0 || reps <= 0) return@mapNotNull null
-                            val e1rm = kg * (1.0 + reps / 30.0)
-                            Triple(kg, reps, e1rm)
-                        }
-                        .maxWithOrNull(compareBy<Triple<Double, Int, Double>> { it.third }.thenBy { it.first })
-                    if (bestSet != null) {
-                        val ratioSuffix = if (isPulley && curRatio == 2) " (2:1)" else ""
-                        val bestSetLabel = "${PlateCalculator.formatPreciseWeight(bestSet.first)} kg × ${bestSet.second}$ratioSuffix"
-                        prHighlights.add(
-                            SessionPrHighlight(
-                                exerciseName = variant?.name ?: ex.muscle,
-                                bestSetLabel = bestSetLabel
-                            )
-                        )
-                    }
-                }
-
-                var exFilledSets = 0
-                activeCurrent.forEach { s ->
-                    val hasData = s.kg.trim().isNotEmpty() || s.reps.trim().isNotEmpty() || s.done
-                    if (hasData) {
-                        exFilledSets++
-                    }
-                    val kgVal = s.kg.replace(',', '.').trim().toDoubleOrNull()
-                    val repsVal = s.reps.trim().toIntOrNull()
-                    if (kgVal != null && kgVal > 0.0 && repsVal != null && repsVal > 0) {
-                        val effectiveKg = if (isPulley && curRatio == 2) kgVal / 2.0 else kgVal
-                        totalVolumeKg += effectiveKg * repsVal
-                    }
-                }
-                completedSets += exFilledSets
+            val outcome = archiveExerciseRecord(ex, vIdx, rec, activeNumSets, todayDateLabel, deload)
+            if (outcome != null) {
+                nextRecords[key] = outcome.updatedRecord
+                archivedKeys.add(recordKey)
+                completedSets += outcome.filledSets
+                totalVolumeKg += outcome.volumeKg
+                if (outcome.beatPr) prCount++
+                outcome.prHighlight?.let(prHighlights::add)
                 PpluProgram.volumeGroupIndexFor(workoutIdx, origIdx)?.let { groupIdx ->
-                    setsByVolumeGroup[groupIdx] = (setsByVolumeGroup[groupIdx] ?: 0) + exFilledSets
+                    setsByVolumeGroup[groupIdx] = (setsByVolumeGroup[groupIdx] ?: 0) + outcome.filledSets
                 }
-
-                val archivedSets = (0 until activeNumSets).map { sIdx ->
-                    val s = activeCurrent[sIdx]
-                    ArchivedSetEntry(kg = s.kg.trim(), reps = s.reps.trim())
-                }
-
-                val historyItem = HistoryEntry(
-                    date = todayDateLabel,
-                    sets = archivedSets,
-                    pulleyRatio = curRatio,
-                    feeling = rec.currentFeeling,
-                    isDeload = deload.enabled
-                )
-
-                val keepPreviousReference = deload.enabled && ProgressionEngine.hasAnyArchivedSetData(rec.lastSets)
-                val paddedLastSets = if (keepPreviousReference) {
-                    rec.lastSets
-                } else {
-                    val padded = archivedSets.toMutableList()
-                    while (padded.size < ex.numSets) padded.add(ArchivedSetEntry())
-                    padded
-                }
-
-                val clearedCurrent = List(ex.numSets) { CurrentSetEntry() }
-                nextRecords[key] = rec.copy(
-                    currentSets = clearedCurrent,
-                    lastSets = paddedLastSets,
-                    lastDate = if (keepPreviousReference) rec.lastDate else todayDateLabel,
-                    lastPulleyRatio = if (keepPreviousReference) {
-                        rec.lastPulleyRatio
-                    } else if (isPulley) {
-                        curRatio
-                    } else {
-                        rec.lastPulleyRatio
-                    },
-                    currentFeeling = null,
-                    lastFeeling = if (keepPreviousReference) rec.lastFeeling else rec.currentFeeling,
-                    history = listOf(historyItem) + rec.history
-                )
-                archivedCount++
             }
         }
 
-        if (archivedCount == 0) {
+        if (archivedKeys.isEmpty()) {
             return ArchiveSessionResult(snapshot, 0, null)
         }
 
+        val durationMin = computeSessionDurationMin(snapshot.sessionStartTimes[workoutIdx.toString()], nowMs)
         val createdLog = WorkoutSessionLog(
             id = "${workoutIdx}_${nowMs}",
             workoutIdx = workoutIdx,
@@ -514,7 +439,7 @@ object SetValidationEngine {
             durationMin = durationMin,
             completedSets = completedSets,
             totalSets = totalSets,
-            exercisesCount = archivedCount,
+            exercisesCount = archivedKeys.size,
             totalVolumeKg = round(totalVolumeKg * 10.0) / 10.0,
             prCount = prCount,
             setsByVolumeGroup = setsByVolumeGroup,
@@ -522,9 +447,7 @@ object SetValidationEngine {
             prHighlights = prHighlights
         )
 
-        val nextStartTimes = snapshot.sessionStartTimes.toMutableMap()
-        nextStartTimes.remove(workoutIdx.toString())
-
+        val nextStartTimes = snapshot.sessionStartTimes.toMutableMap().apply { remove(workoutIdx.toString()) }
         val nextLogs = (listOf(createdLog) + snapshot.sessionLogs)
             .distinctBy { it.id.ifBlank { "${it.workoutIdx}_${it.completedAtMs}" } }
             .sortedByDescending { it.completedAtMs }
@@ -536,9 +459,107 @@ object SetValidationEngine {
                 records = nextRecords,
                 sessionLogs = nextLogs
             ),
-            archivedExercisesCount = archivedCount,
-            createdLog = createdLog
+            archivedExercisesCount = archivedKeys.size,
+            createdLog = createdLog,
+            archivedRecordKeys = archivedKeys
         )
+    }
+
+    private fun computeSessionDurationMin(startTs: Long?, nowMs: Long): Int? {
+        if (startTs == null || startTs <= 0L) return null
+        val elapsedMs = nowMs - startTs
+        return if (elapsedMs in 0L..SESSION_STALE_MS) {
+            max(1, floor(elapsedMs / 60000.0).toInt())
+        } else {
+            null
+        }
+    }
+
+    private fun archiveExerciseRecord(
+        ex: ExerciseDefinition,
+        vIdx: Int,
+        rec: ExerciseRecord,
+        activeNumSets: Int,
+        todayDateLabel: String,
+        deload: DeloadConfig
+    ): ArchivedExerciseOutcome? {
+        val activeCurrent = rec.currentSets.take(activeNumSets)
+        if (!activeCurrent.any { it.kg.trim().isNotEmpty() || it.reps.trim().isNotEmpty() }) {
+            return null
+        }
+
+        val variant = ex.variants.getOrNull(vIdx)
+        val isPulley = PulleyCalculator.isPulleyVariant(variant)
+        val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(rec.pulleyRatio) else null
+        val beatPr = computePrAndHistoryPoints(variant, rec).first.currentBeatsPr
+        val prHighlight = if (beatPr) computeBestPrHighlight(ex, variant, activeCurrent, isPulley, curRatio) else null
+        val (filledSets, volumeKg) = accumulateSetsVolumeAndCount(activeCurrent, isPulley, curRatio)
+
+        val archivedSets = activeCurrent.map { ArchivedSetEntry(kg = it.kg.trim(), reps = it.reps.trim()) }
+        val historyItem = HistoryEntry(
+            date = todayDateLabel,
+            sets = archivedSets,
+            pulleyRatio = curRatio,
+            feeling = rec.currentFeeling,
+            isDeload = deload.enabled
+        )
+        val keepPrev = deload.enabled && ProgressionEngine.hasAnyArchivedSetData(rec.lastSets)
+        val paddedLastSets = if (keepPrev) {
+            rec.lastSets
+        } else {
+            archivedSets.toMutableList().apply { while (size < ex.numSets) add(ArchivedSetEntry()) }
+        }
+        val updatedRec = rec.copy(
+            currentSets = List(ex.numSets) { CurrentSetEntry() },
+            lastSets = paddedLastSets,
+            lastDate = if (keepPrev) rec.lastDate else todayDateLabel,
+            lastPulleyRatio = if (!keepPrev && isPulley) curRatio else rec.lastPulleyRatio,
+            currentFeeling = null,
+            lastFeeling = if (keepPrev) rec.lastFeeling else rec.currentFeeling,
+            history = listOf(historyItem) + rec.history
+        )
+        return ArchivedExerciseOutcome(updatedRec, filledSets, volumeKg, prHighlight, beatPr)
+    }
+
+    private fun accumulateSetsVolumeAndCount(
+        activeCurrent: List<CurrentSetEntry>,
+        isPulley: Boolean,
+        curRatio: Int?
+    ): Pair<Int, Double> {
+        var filledSets = 0
+        var volumeKg = 0.0
+        activeCurrent.forEach { s ->
+            if (s.kg.trim().isNotEmpty() || s.reps.trim().isNotEmpty() || s.done) filledSets++
+            val kgVal = s.kg.replace(',', '.').trim().toDoubleOrNull()
+            val repsVal = s.reps.trim().toIntOrNull()
+            if (kgVal != null && kgVal > 0.0 && repsVal != null && repsVal > 0) {
+                val effectiveKg = if (isPulley && curRatio == 2) kgVal / 2.0 else kgVal
+                volumeKg += effectiveKg * repsVal
+            }
+        }
+        return filledSets to volumeKg
+    }
+
+    private fun computeBestPrHighlight(
+        ex: ExerciseDefinition,
+        variant: ExerciseVariant?,
+        activeCurrent: List<CurrentSetEntry>,
+        isPulley: Boolean,
+        curRatio: Int?
+    ): SessionPrHighlight? {
+        val bestSet = activeCurrent
+            .mapNotNull { s ->
+                val kg = s.kg.replace(',', '.').trim().toDoubleOrNull() ?: return@mapNotNull null
+                val reps = s.reps.trim().toIntOrNull() ?: return@mapNotNull null
+                if (kg <= 0.0 || reps <= 0) return@mapNotNull null
+                Triple(kg, reps, kg * (1.0 + reps / 30.0))
+            }
+            .maxWithOrNull(compareBy<Triple<Double, Int, Double>> { it.third }.thenBy { it.first })
+            ?: return null
+
+        val ratioSuffix = if (isPulley && curRatio == 2) " (2:1)" else ""
+        val bestSetLabel = "${PlateCalculator.formatPreciseWeight(bestSet.first)} kg × ${bestSet.second}$ratioSuffix"
+        return SessionPrHighlight(exerciseName = variant?.name ?: ex.muscle, bestSetLabel = bestSetLabel)
     }
 
     /**
@@ -552,19 +573,6 @@ object SetValidationEngine {
         val isPulley = PulleyCalculator.isPulleyVariant(variant)
         val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(record.pulleyRatio) else 1
 
-        fun normalizedSetMetrics(kgStr: String, repsStr: String, sourceRatio: Int): Pair<Double, Double>? {
-            val kgNormStr = if (isPulley) {
-                PulleyCalculator.convertPulleyWeight(kgStr, sourceRatio, curRatio)
-            } else {
-                kgStr
-            }
-            val kg = kgNormStr.replace(',', '.').trim().toDoubleOrNull() ?: return null
-            val reps = repsStr.trim().toIntOrNull() ?: 0
-            if (kg <= 0.0 || reps <= 0) return null
-            val e1rm = kg * (1.0 + reps / 30.0)
-            return kg to e1rm
-        }
-
         var histBestKg = 0.0
         var histBestE1Rm = 0.0
         val pointsChrono = mutableListOf<HistoryPoint>()
@@ -572,48 +580,24 @@ object SetValidationEngine {
         // L'historique stocké est du plus récent (0) au plus ancien ; on inverse pour tracer gauche -> droite
         record.history.asReversed().forEach { entry ->
             val entryRatio = if (isPulley) PulleyCalculator.normalizeRatio(entry.pulleyRatio) else 1
-            var maxKg = 0.0
-            var bestE1Rm = 0.0
-            entry.sets.forEach { s ->
-                val metrics = normalizedSetMetrics(s.kg, s.reps, entryRatio)
-                if (metrics != null) {
-                    if (metrics.first > maxKg) maxKg = metrics.first
-                    if (metrics.second > bestE1Rm) bestE1Rm = metrics.second
-                }
-            }
+            val (maxKg, bestE1Rm) = evaluateArchivedSetsBest(entry.sets, isPulley, entryRatio, curRatio)
             if (maxKg > 0.0) {
-                if (maxKg > histBestKg) histBestKg = maxKg
-                if (bestE1Rm > histBestE1Rm) histBestE1Rm = bestE1Rm
-                pointsChrono.add(
-                    HistoryPoint(
-                        dateLabel = entry.date,
-                        maxKgNormalized = maxKg,
-                        bestEstimated1Rm = bestE1Rm
-                    )
-                )
+                histBestKg = max(histBestKg, maxKg)
+                histBestE1Rm = max(histBestE1Rm, bestE1Rm)
+                pointsChrono.add(HistoryPoint(entry.date, maxKg, bestE1Rm))
             }
         }
 
-        // Si l'historique est vide mais lastSets a des données
         if (histBestKg == 0.0 && record.lastSets.isNotEmpty()) {
             val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(record.lastPulleyRatio) else 1
-            record.lastSets.forEach { s ->
-                val metrics = normalizedSetMetrics(s.kg, s.reps, lastRatio)
-                if (metrics != null) {
-                    if (metrics.first > histBestKg) histBestKg = metrics.first
-                    if (metrics.second > histBestE1Rm) histBestE1Rm = metrics.second
-                }
-            }
+            val (lastMax, lastE1Rm) = evaluateArchivedSetsBest(record.lastSets, isPulley, lastRatio, curRatio)
+            histBestKg = lastMax
+            histBestE1Rm = lastE1Rm
         }
 
-        var currentBeatsPr = false
-        if (histBestKg > 0.0) {
-            record.currentSets.forEach { s ->
-                val metrics = normalizedSetMetrics(s.kg, s.reps, curRatio)
-                if (metrics != null && (metrics.first > histBestKg || metrics.second > histBestE1Rm + 0.25)) {
-                    currentBeatsPr = true
-                }
-            }
+        val currentBeatsPr = histBestKg > 0.0 && record.currentSets.any { s ->
+            val metrics = normalizedSetMetrics(s.kg, s.reps, isPulley, curRatio, curRatio)
+            metrics != null && (metrics.first > histBestKg || metrics.second > histBestE1Rm + 0.25)
         }
 
         return PrSummary(
@@ -621,5 +605,37 @@ object SetValidationEngine {
             bestEstimated1Rm = histBestE1Rm,
             currentBeatsPr = currentBeatsPr
         ) to pointsChrono
+    }
+
+    private fun evaluateArchivedSetsBest(
+        sets: List<ArchivedSetEntry>,
+        isPulley: Boolean,
+        sourceRatio: Int,
+        targetRatio: Int
+    ): Pair<Double, Double> {
+        var maxKg = 0.0
+        var bestE1Rm = 0.0
+        sets.forEach { s ->
+            val metrics = normalizedSetMetrics(s.kg, s.reps, isPulley, sourceRatio, targetRatio)
+            if (metrics != null) {
+                maxKg = max(maxKg, metrics.first)
+                bestE1Rm = max(bestE1Rm, metrics.second)
+            }
+        }
+        return maxKg to bestE1Rm
+    }
+
+    private fun normalizedSetMetrics(
+        kgStr: String,
+        repsStr: String,
+        isPulley: Boolean,
+        sourceRatio: Int,
+        targetRatio: Int
+    ): Pair<Double, Double>? {
+        val kgNormStr = if (isPulley) PulleyCalculator.convertPulleyWeight(kgStr, sourceRatio, targetRatio) else kgStr
+        val kg = kgNormStr.replace(',', '.').trim().toDoubleOrNull() ?: return null
+        val reps = repsStr.trim().toIntOrNull() ?: 0
+        if (kg <= 0.0 || reps <= 0) return null
+        return kg to (kg * (1.0 + reps / 30.0))
     }
 }

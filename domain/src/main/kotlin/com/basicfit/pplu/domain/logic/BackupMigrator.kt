@@ -154,7 +154,21 @@ object BackupMigrator {
             return snapshot
         }
 
-        val oldRec = snapshot.records
+        val newRec = remapV6ToV7Records(snapshot.records)
+        val nextSv = if (snapshot.selectedVariants.isNotEmpty()) {
+            remapV6ToV7SelectedVariants(snapshot.selectedVariants)
+        } else {
+            snapshot.selectedVariants
+        }
+
+        return snapshot.copy(
+            version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
+            selectedVariants = nextSv,
+            records = newRec
+        )
+    }
+
+    private fun remapV6ToV7Records(oldRec: Map<String, ExerciseRecord>): Map<String, ExerciseRecord> {
         val newRec = oldRec.toMutableMap()
 
         // 1. PUSH : Triceps Pushdown (4 -> 5) & Overhead Poulie passé en Principal (5 -> 4)
@@ -162,12 +176,8 @@ object BackupMigrator {
             oldRec,
             newRec,
             listOf(
-                "0_4_0" to "0_5_0",
-                "0_4_1" to "0_5_1",
-                "0_4_2" to "0_5_2",
-                "0_5_1" to "0_4_0",
-                "0_5_2" to "0_4_1",
-                "0_5_0" to "0_4_2"
+                "0_4_0" to "0_5_0", "0_4_1" to "0_5_1", "0_4_2" to "0_5_2",
+                "0_5_1" to "0_4_0", "0_5_2" to "0_4_1", "0_5_0" to "0_4_2"
             )
         )
 
@@ -176,10 +186,8 @@ object BackupMigrator {
             oldRec,
             newRec,
             listOf(
-                "1_0_1" to "1_0_2",
-                "1_0_2" to "1_0_1",
-                "1_3_1" to "1_3_2",
-                "1_3_2" to "1_3_1"
+                "1_0_1" to "1_0_2", "1_0_2" to "1_0_1",
+                "1_3_1" to "1_3_2", "1_3_2" to "1_3_1"
             )
         )
 
@@ -188,89 +196,53 @@ object BackupMigrator {
             oldRec,
             newRec,
             listOf(
-                "2_1_0" to "2_2_0",
-                "2_1_1" to "2_2_1",
-                "2_1_2" to "2_2_2",
-                "2_2_0" to "2_3_0",
-                "2_2_1" to "2_3_1",
-                "2_2_2" to "2_3_2",
-                "2_3_0" to "2_5_0",
-                "2_3_1" to "2_5_1",
-                "2_3_2" to "2_5_2",
-                "2_4_0" to "2_6_0",
-                "2_4_1" to "2_6_2",
-                "2_4_2" to "2_6_1"
+                "2_1_0" to "2_2_0", "2_1_1" to "2_2_1", "2_1_2" to "2_2_2",
+                "2_2_0" to "2_3_0", "2_2_1" to "2_3_1", "2_2_2" to "2_3_2",
+                "2_3_0" to "2_5_0", "2_3_1" to "2_5_1", "2_3_2" to "2_5_2",
+                "2_4_0" to "2_6_0", "2_4_1" to "2_6_2", "2_4_2" to "2_6_1"
             )
         )
 
         // 4. UPPER : Ancien Curl face poulie (3_5_0) déplacé en V2 (3_5_2), 3_5_0 vierge pour Bayesian Curl
-        remapRecordKeys(
-            oldRec,
-            newRec,
-            listOf(
-                "3_5_0" to "3_5_2"
-            )
-        )
+        remapRecordKeys(oldRec, newRec, listOf("3_5_0" to "3_5_2"))
+        return newRec
+    }
 
-        val nextSv = snapshot.selectedVariants.toMutableMap()
-        if (snapshot.selectedVariants.isNotEmpty()) {
-            val oldSv = snapshot.selectedVariants
+    private fun remapV6ToV7SelectedVariants(oldSv: Map<String, Int>): Map<String, Int> {
+        val nextSv = oldSv.toMutableMap()
 
-            val snap04 = oldSv["0_4"]
-            val snap05 = oldSv["0_5"]
-            if (snap04 != null) nextSv["0_5"] = snap04 else nextSv.remove("0_5")
-            if (snap05 != null) {
-                nextSv["0_4"] = when (snap05) {
-                    0 -> 2
-                    1 -> 0
-                    2 -> 1
-                    else -> snap05
-                }
-            } else {
-                nextSv.remove("0_4")
-            }
-
-            when (oldSv["1_0"]) {
-                1 -> nextSv["1_0"] = 2
-                2 -> nextSv["1_0"] = 1
-            }
-            when (oldSv["1_3"]) {
-                1 -> nextSv["1_3"] = 2
-                2 -> nextSv["1_3"] = 1
-            }
-
-            val snap21 = oldSv["2_1"]
-            val snap22 = oldSv["2_2"]
-            val snap23 = oldSv["2_3"]
-            val snap24 = oldSv["2_4"]
-            if (snap21 != null) nextSv["2_2"] = snap21 else nextSv.remove("2_2")
-            if (snap22 != null) nextSv["2_3"] = snap22 else nextSv.remove("2_3")
-            if (snap23 != null) nextSv["2_5"] = snap23 else nextSv.remove("2_5")
-            if (snap24 != null) {
-                nextSv["2_6"] = when (snap24) {
-                    0 -> 0
-                    1 -> 2
-                    2 -> 1
-                    else -> snap24
-                }
-            } else {
-                nextSv.remove("2_6")
-            }
-            nextSv.remove("2_1")
-            nextSv.remove("2_4")
-
-            if (oldSv["3_5"] == 0) {
-                nextSv["3_5"] = 2
-            } else {
-                nextSv.remove("3_5")
-            }
+        oldSv["0_4"]?.let { nextSv["0_5"] = it } ?: nextSv.remove("0_5")
+        val snap05 = oldSv["0_5"]
+        if (snap05 != null) {
+            nextSv["0_4"] = mapOf(0 to 2, 1 to 0, 2 to 1)[snap05] ?: snap05
+        } else {
+            nextSv.remove("0_4")
         }
 
-        return snapshot.copy(
-            version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
-            selectedVariants = nextSv,
-            records = newRec
-        )
+        swapSelectedVariant12(oldSv, nextSv, "1_0")
+        swapSelectedVariant12(oldSv, nextSv, "1_3")
+
+        oldSv["2_1"]?.let { nextSv["2_2"] = it } ?: nextSv.remove("2_2")
+        oldSv["2_2"]?.let { nextSv["2_3"] = it } ?: nextSv.remove("2_3")
+        oldSv["2_3"]?.let { nextSv["2_5"] = it } ?: nextSv.remove("2_5")
+        val snap24 = oldSv["2_4"]
+        if (snap24 != null) {
+            nextSv["2_6"] = mapOf(0 to 0, 1 to 2, 2 to 1)[snap24] ?: snap24
+        } else {
+            nextSv.remove("2_6")
+        }
+        nextSv.remove("2_1")
+        nextSv.remove("2_4")
+
+        if (oldSv["3_5"] == 0) nextSv["3_5"] = 2 else nextSv.remove("3_5")
+        return nextSv
+    }
+
+    private fun swapSelectedVariant12(oldSv: Map<String, Int>, nextSv: MutableMap<String, Int>, key: String) {
+        when (oldSv[key]) {
+            1 -> nextSv[key] = 2
+            2 -> nextSv[key] = 1
+        }
     }
 
     fun isValidOrderPermutation(order: List<Int>?, expectedLength: Int): Boolean {
@@ -401,67 +373,10 @@ object BackupMigrator {
         val normLocal = normalize(local)
         val normIncoming = normalize(incoming)
 
-        val mergedVariants = normLocal.selectedVariants.toMutableMap().apply {
-            putAll(normIncoming.selectedVariants)
-        }
-        val mergedStartTimes = normLocal.sessionStartTimes.toMutableMap().apply {
-            normIncoming.sessionStartTimes.forEach { (k, v) ->
-                val cur = this[k]
-                if (cur == null || v > cur) this[k] = v
-            }
-        }
-        val mergedOrder = normLocal.exerciseOrder.toMutableMap().apply {
-            normIncoming.exerciseOrder.forEach { (k, v) ->
-                val wIdx = k.toIntOrNull()
-                if (wIdx != null && v != PpluProgram.defaultOrder(wIdx)) {
-                    this[k] = v
-                }
-            }
-        }
-
-        val mergedRecords = normLocal.records.toMutableMap()
-        normIncoming.records.forEach { (key, incRec) ->
-            val locRec = mergedRecords[key]
-            if (locRec == null) {
-                mergedRecords[key] = incRec
-            } else {
-                val mergedCurrent = if (SetValidationEngine.hasAnyCurrentSetData(incRec.currentSets)) {
-                    incRec.currentSets
-                } else {
-                    locRec.currentSets
-                }
-                val mergedLastSets = if (ProgressionEngine.hasAnyArchivedSetData(incRec.lastSets)) {
-                    incRec.lastSets
-                } else {
-                    locRec.lastSets
-                }
-                val mergedNote = incRec.note.ifBlank { locRec.note }
-                val mergedHistory = mergeHistoryLists(locRec.history, incRec.history)
-                val mergedCurrentFeeling = if (SetValidationEngine.hasAnyCurrentSetData(incRec.currentSets) || incRec.currentFeeling != null) {
-                    incRec.currentFeeling
-                } else {
-                    locRec.currentFeeling
-                }
-                val mergedLastFeeling = if (ProgressionEngine.hasAnyArchivedSetData(incRec.lastSets)) {
-                    incRec.lastFeeling ?: locRec.lastFeeling
-                } else {
-                    locRec.lastFeeling
-                }
-
-                mergedRecords[key] = locRec.copy(
-                    currentSets = mergedCurrent,
-                    lastSets = mergedLastSets,
-                    lastDate = incRec.lastDate ?: locRec.lastDate,
-                    note = mergedNote,
-                    pulleyRatio = incRec.pulleyRatio ?: locRec.pulleyRatio,
-                    lastPulleyRatio = incRec.lastPulleyRatio ?: locRec.lastPulleyRatio,
-                    currentFeeling = mergedCurrentFeeling,
-                    lastFeeling = mergedLastFeeling,
-                    history = mergedHistory
-                )
-            }
-        }
-
+        val mergedVariants = normLocal.selectedVariants + normIncoming.selectedVariants
+        val mergedStartTimes = mergeSessionStartTimes(normLocal.sessionStartTimes, normIncoming.sessionStartTimes)
+        val mergedOrder = mergeExerciseOrders(normLocal.exerciseOrder, normIncoming.exerciseOrder)
+        val mergedRecords = mergeRecordMaps(normLocal.records, normIncoming.records)
         val mergedSessionLogs = normalizeSessionLogs(normIncoming.sessionLogs + normLocal.sessionLogs)
 
         return BackupSnapshot(
@@ -472,6 +387,52 @@ object BackupMigrator {
             exerciseOrder = mergedOrder,
             records = mergedRecords,
             sessionLogs = mergedSessionLogs
+        )
+    }
+
+    private fun mergeSessionStartTimes(local: Map<String, Long>, incoming: Map<String, Long>): Map<String, Long> =
+        local.toMutableMap().apply {
+            incoming.forEach { (k, v) ->
+                val cur = this[k]
+                if (cur == null || v > cur) this[k] = v
+            }
+        }
+
+    private fun mergeExerciseOrders(
+        local: Map<String, List<Int>>,
+        incoming: Map<String, List<Int>>
+    ): Map<String, List<Int>> = local.toMutableMap().apply {
+        incoming.forEach { (k, v) ->
+            val wIdx = k.toIntOrNull()
+            if (wIdx != null && v != PpluProgram.defaultOrder(wIdx)) {
+                this[k] = v
+            }
+        }
+    }
+
+    private fun mergeRecordMaps(
+        local: Map<String, ExerciseRecord>,
+        incoming: Map<String, ExerciseRecord>
+    ): Map<String, ExerciseRecord> = local.toMutableMap().apply {
+        incoming.forEach { (key, incRec) ->
+            val locRec = this[key]
+            this[key] = if (locRec == null) incRec else mergeRecord(locRec, incRec)
+        }
+    }
+
+    private fun mergeRecord(locRec: ExerciseRecord, incRec: ExerciseRecord): ExerciseRecord {
+        val incHasCurrent = SetValidationEngine.hasAnyCurrentSetData(incRec.currentSets)
+        val incHasLast = ProgressionEngine.hasAnyArchivedSetData(incRec.lastSets)
+        return locRec.copy(
+            currentSets = if (incHasCurrent) incRec.currentSets else locRec.currentSets,
+            lastSets = if (incHasLast) incRec.lastSets else locRec.lastSets,
+            lastDate = incRec.lastDate ?: locRec.lastDate,
+            note = incRec.note.ifBlank { locRec.note },
+            pulleyRatio = incRec.pulleyRatio ?: locRec.pulleyRatio,
+            lastPulleyRatio = incRec.lastPulleyRatio ?: locRec.lastPulleyRatio,
+            currentFeeling = if (incHasCurrent || incRec.currentFeeling != null) incRec.currentFeeling else locRec.currentFeeling,
+            lastFeeling = if (incHasLast) (incRec.lastFeeling ?: locRec.lastFeeling) else locRec.lastFeeling,
+            history = mergeHistoryLists(locRec.history, incRec.history)
         )
     }
 

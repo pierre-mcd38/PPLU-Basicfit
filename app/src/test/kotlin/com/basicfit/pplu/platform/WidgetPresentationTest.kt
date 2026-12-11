@@ -1,0 +1,89 @@
+package com.basicfit.pplu.platform
+
+import androidx.compose.ui.graphics.Color
+import com.basicfit.pplu.R
+import com.basicfit.pplu.domain.model.StreakStatus
+import com.basicfit.pplu.domain.model.WidgetDashboardSummary
+import com.basicfit.pplu.platform.widget.formatWidgetTonnage
+import com.basicfit.pplu.platform.widget.resolveVisualTokens
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class WidgetPresentationTest {
+
+    private fun summary(
+        status: StreakStatus,
+        inProgress: Boolean = false,
+        doneSets: Int = 0,
+        totalSets: Int = 18
+    ) = WidgetDashboardSummary(
+        nextWorkoutIdx = 1,
+        nextWorkoutShortTab = "PULL",
+        nextWorkoutTitle = "Dos / Épaules / Biceps",
+        nextWorkoutSubTab = "Épaisseur & Largeur",
+        isSessionInProgress = inProgress,
+        inProgressDoneSets = doneSets,
+        inProgressTotalSets = totalSets,
+        streakWeeks = 3,
+        streakStatus = status,
+        sessionsThisWeek = 2,
+        completedWorkoutIndicesThisWeek = setOf(0),
+        lastSessionDateLabel = "10/12/26",
+        volume7DaysKg = 5400.0,
+        trainedWeekdaysThisWeek = setOf(1, 3),
+        todayDayOfWeekIso = 5
+    )
+
+    @Test
+    fun resolveVisualTokensCoversSecuredAtRiskInactiveAndInProgressStates() {
+        val secured = resolveVisualTokens(summary(StreakStatus.SECURED_THIS_WEEK))
+        assertEquals(R.drawable.ic_widget_flame_active, secured.flameRes)
+        assertEquals(Color(0xFFFFB703), secured.streakAccent)
+        assertEquals(Color(0xFF6EE7B7), secured.statusColor)
+        assertEquals("Série en feu !", secured.statusShort)
+        assertEquals("Série sécurisée cette semaine", secured.statusLong)
+        assertEquals(R.drawable.widget_cta_primary, secured.ctaBg)
+        assertEquals(Color.White, secured.ctaTextColor)
+        assertEquals("PULL →", secured.ctaCompact)
+        assertEquals("Prochaine : PULL →", secured.ctaStandard)
+
+        val atRisk = resolveVisualTokens(summary(StreakStatus.AT_RISK))
+        assertEquals(R.drawable.ic_widget_flame_risk, atRisk.flameRes)
+        assertEquals(Color(0xFFFCD34D), atRisk.streakAccent)
+        assertEquals(Color(0xFFFBBF24), atRisk.statusColor)
+        assertEquals("Flamme en jeu !", atRisk.statusShort)
+        assertEquals("1 séance pour garder ta flamme", atRisk.statusLong)
+
+        val inactive = resolveVisualTokens(summary(StreakStatus.INACTIVE))
+        assertEquals(R.drawable.ic_widget_flame_off, inactive.flameRes)
+        assertEquals(Color(0xFF94A3B8), inactive.streakAccent)
+        assertEquals(Color(0xFF94A3B8), inactive.statusColor)
+        assertEquals("Lance ta série !", inactive.statusShort)
+        assertEquals("Démarre ta 1re séance", inactive.statusLong)
+
+        val active = resolveVisualTokens(
+            summary(StreakStatus.SECURED_THIS_WEEK, inProgress = true, doneSets = 7, totalSets = 18)
+        )
+        assertEquals("Séance active", active.statusShort)
+        assertEquals("PULL en cours • 7/18", active.statusLong)
+        assertEquals(R.drawable.widget_cta_active, active.ctaBg)
+        assertEquals(Color(0xFF6EE7B7), active.ctaTextColor)
+        assertEquals("PULL 7/18", active.ctaCompact)
+        assertEquals("Reprendre PULL • 7/18", active.ctaStandard)
+    }
+
+    @Test
+    fun formatWidgetTonnageFormatsZeroNegativeKgAndTons() {
+        assertEquals("0 kg", formatWidgetTonnage(0.0))
+        assertEquals("0 kg", formatWidgetTonnage(-150.0))
+        assertEquals("845 kg", formatWidgetTonnage(845.4))
+        val tons = formatWidgetTonnage(12450.0)
+        assertTrue("Expected 12,5 t or 12,4 t, got $tons", tons == "12,5 t" || tons == "12,4 t")
+    }
+}

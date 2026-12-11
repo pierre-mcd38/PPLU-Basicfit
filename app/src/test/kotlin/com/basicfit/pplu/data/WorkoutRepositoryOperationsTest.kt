@@ -229,4 +229,104 @@ class WorkoutRepositoryOperationsTest {
         assertTrue(after.history.first().isDeload)
         assertEquals(EffortFeeling.TARGET, after.history.first().feeling)
     }
+
+    @Test
+    fun archiveWorkoutSessionUpdatesOnlyTargetWorkoutWithoutTouchingOtherWorkouts() = runTest {
+        repository.importPreparedBackup(
+            BackupMigrator.parseAndPrepareImport(multiWorkoutSeedJson).getOrThrow(),
+            ImportMode.REPLACE
+        )
+
+        val dao = db.ppluDao()
+        val beforeOtherRecord = requireNotNull(dao.getExerciseRecord(1, 0, 0))
+        val beforeOtherHistory = dao.getHistoryForVariant(1, 0, 0)
+        val beforeOtherSessionState = requireNotNull(dao.getSessionState(1))
+        val beforeOtherOrder = requireNotNull(dao.getWorkoutOrder(1))
+        val beforeUnselectedVariant = requireNotNull(dao.getExerciseRecord(0, 0, 1))
+        assertEquals(2, beforeOtherHistory.size)
+
+        val archiveRes = repository.archiveWorkoutSession(0)
+        assertEquals(1, archiveRes.archivedExercisesCount)
+        val createdLog = requireNotNull(archiveRes.createdLog)
+
+        // Target workout 0 is archived and its session_state is cleared
+        assertEquals(null, dao.getSessionState(0))
+        val archived0 = requireNotNull(dao.getExerciseRecord(0, 0, 0))
+        assertTrue(archived0.currentSetsJson.contains("\"kg\":\"\""))
+        assertEquals(1, dao.getHistoryForVariant(0, 0, 0).size)
+
+        // Unrelated workout 1 rows (including SQLite auto-generated history IDs) & unselected 0_0_1 are untouched
+        assertEquals(beforeOtherRecord, dao.getExerciseRecord(1, 0, 0))
+        assertEquals(beforeOtherHistory, dao.getHistoryForVariant(1, 0, 0))
+        assertEquals(beforeOtherSessionState, dao.getSessionState(1))
+        assertEquals(beforeOtherOrder, dao.getWorkoutOrder(1))
+        assertEquals(beforeUnselectedVariant, dao.getExerciseRecord(0, 0, 1))
+
+        val logs = dao.getSessionLogs()
+        assertEquals(2, logs.size)
+        assertTrue(logs.any { it.id == createdLog.id })
+        assertTrue(logs.any { it.id == "1_3500000" })
+    }
+
+    private val multiWorkoutSeedJson = """
+            {
+              "version": 7,
+              "updatedAt": 4000,
+              "selectedVariants": {
+                "0_0": 0,
+                "1_0": 0
+              },
+              "sessionStartTimes": {
+                "0": 4000000,
+                "1": 3500000
+              },
+              "exerciseOrder": {
+                "1": [1, 0, 2, 3, 4, 5]
+              },
+              "records": {
+                "0_0_0": {
+                  "currentSets": [
+                    {"kg": "80", "reps": "8", "done": true},
+                    {"kg": "80", "reps": "8", "done": true},
+                    {"kg": "80", "reps": "8", "done": true}
+                  ]
+                },
+                "0_0_1": {
+                  "note": "Variante non sélectionnée",
+                  "lastSets": [
+                    {"kg": "60", "reps": "10"}
+                  ],
+                  "lastDate": "02/12/26"
+                },
+                "1_0_0": {
+                  "currentSets": [
+                    {"kg": "55", "reps": "10", "done": true}
+                  ],
+                  "lastSets": [
+                    {"kg": "52.5", "reps": "10"}
+                  ],
+                  "lastDate": "03/12/26",
+                  "note": "Prise neutre",
+                  "history": [
+                    {"date": "03/12/26", "sets": [{"kg": "52.5", "reps": "10"}]},
+                    {"date": "28/11/26", "sets": [{"kg": "50", "reps": "10"}]}
+                  ]
+                }
+              },
+              "sessionLogs": [
+                {
+                  "id": "1_3500000",
+                  "workoutIdx": 1,
+                  "completedAtMs": 3500000,
+                  "dateLabel": "03/12/26",
+                  "durationMin": 40,
+                  "completedSets": 15,
+                  "totalSets": 18,
+                  "exercisesCount": 6,
+                  "totalVolumeKg": 5100.0,
+                  "prCount": 1
+                }
+              ]
+            }
+        """.trimIndent()
 }

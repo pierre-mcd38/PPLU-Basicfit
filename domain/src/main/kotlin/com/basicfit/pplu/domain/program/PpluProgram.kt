@@ -883,35 +883,25 @@ object PpluProgram {
     fun variantAt(workoutIdx: Int, origIdx: Int, variantIdx: Int): ExerciseVariant? =
         exerciseAt(workoutIdx, origIdx)?.variants?.getOrNull(variantIdx)
 
+    private val VOLUME_GROUP_MAP: Map<Pair<Int, Int>, Int> = mapOf(
+        (0 to 0) to 0, (0 to 2) to 0, // PUSH: Pectoraux
+        (0 to 1) to 2, (0 to 3) to 2, // PUSH: Épaules
+        (0 to 4) to 4, (0 to 5) to 4, // PUSH: Triceps
+        (1 to 0) to 1, (1 to 1) to 1, (1 to 2) to 1, // PULL: Dos
+        (1 to 3) to 2,                // PULL: Épaules (Deltoïdes postérieurs)
+        (1 to 4) to 3, (1 to 5) to 3, // PULL: Biceps & Avant-bras
+        (2 to 0) to 5, (2 to 3) to 5, (2 to 4) to 5, // LEGS: Quadriceps & Adducteurs
+        (2 to 1) to 6, (2 to 2) to 6, (2 to 5) to 6, (2 to 6) to 6, // LEGS: Ischios, Mollets & Abdos
+        (3 to 0) to 0, (3 to 2) to 0, // UPPER: Pectoraux
+        (3 to 1) to 1, (3 to 3) to 1, // UPPER: Dos
+        (3 to 4) to 2,                // UPPER: Épaules
+        (3 to 5) to 3,                // UPPER: Biceps
+        (3 to 6) to 4                 // UPPER: Triceps
+    )
+
     /**
      * Associe chaque exercice du programme PPLU à son index dans [volumeData] (0..6).
      */
-    fun volumeGroupIndexFor(workoutIdx: Int, origIdx: Int): Int? = when (workoutIdx) {
-        0 -> when (origIdx) {
-            0, 2 -> 0 // Pectoraux
-            1, 3 -> 2 // Épaules
-            4, 5 -> 4 // Triceps
-            else -> null
-        }
-        1 -> when (origIdx) {
-            0, 1, 2 -> 1 // Dos
-            3 -> 2       // Épaules (Deltoïdes postérieurs)
-            4, 5 -> 3    // Biceps & Avant-bras
-            else -> null
-        }
-        2 -> when (origIdx) {
-            0, 3, 4 -> 5       // Quadriceps & Adducteurs
-            1, 2, 5, 6 -> 6    // Ischios, Mollets & Abdos
-            else -> null
-        }
-        3 -> when (origIdx) {
-            0, 2 -> 0    // Pectoraux
-            1, 3 -> 1    // Dos
-            4 -> 2       // Épaules
-            5 -> 3       // Biceps
-            6 -> 4       // Triceps
-            else -> null
-        }
-        else -> null
-    }
+    fun volumeGroupIndexFor(workoutIdx: Int, origIdx: Int): Int? =
+        VOLUME_GROUP_MAP[workoutIdx to origIdx]
 }

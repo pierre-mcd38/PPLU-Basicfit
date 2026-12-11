@@ -13,6 +13,18 @@ on:
       - 'gradle.properties'
       - 'sonar-project.properties'
       - '.github/workflows/build-android.yml'
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - 'app/**'
+      - 'domain/**'
+      - 'config/detekt/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'sonar-project.properties'
+      - '.github/workflows/build-android.yml'
   workflow_dispatch:
 
 permissions:
@@ -86,14 +98,19 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
-      - name: Configure Release signing keystore from secrets (required)
+      - name: Configure Release signing keystore from secrets (required on push/dispatch)
         env:
+          EVENT_NAME: ${{ github.event_name }}
           PPLU_KEYSTORE_BASE64: ${{ secrets.PPLU_KEYSTORE_BASE64 }}
           PPLU_STORE_PASSWORD: ${{ secrets.PPLU_STORE_PASSWORD }}
           PPLU_KEY_ALIAS: ${{ secrets.PPLU_KEY_ALIAS }}
           PPLU_KEY_PASSWORD: ${{ secrets.PPLU_KEY_PASSWORD }}
         run: |
           if [ -z "$PPLU_KEYSTORE_BASE64" ] || [ -z "$PPLU_STORE_PASSWORD" ] || [ -z "$PPLU_KEY_ALIAS" ] || [ -z "$PPLU_KEY_PASSWORD" ]; then
+            if [ "$EVENT_NAME" = "pull_request" ]; then
+              echo "PR sans secrets de signature : compilation Release non signée pour validation R8/ProGuard."
+              exit 0
+            fi
             echo "::error::Secrets de signature Release manquants (PPLU_KEYSTORE_BASE64, PPLU_STORE_PASSWORD, PPLU_KEY_ALIAS, PPLU_KEY_PASSWORD)."
             exit 1
           fi
@@ -104,13 +121,16 @@ jobs:
           echo "PPLU_KEY_ALIAS=$PPLU_KEY_ALIAS" >> "$GITHUB_ENV"
           echo "PPLU_KEY_PASSWORD=$PPLU_KEY_PASSWORD" >> "$GITHUB_ENV"
 
-      - name: Build Signed Release APK
+      - name: Build Release APK
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/pplu-native-v3.0.${{ github.run_number }}.apk
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/pplu-native-v3.0.${{ github.run_number }}.apk
+          fi
 
       - name: Upload APK Artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PPLU-Native-APK

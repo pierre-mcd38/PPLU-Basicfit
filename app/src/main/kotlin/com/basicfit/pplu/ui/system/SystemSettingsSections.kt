@@ -1,0 +1,317 @@
+package com.basicfit.pplu.ui.system
+
+import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.domain.model.WeeklyMuscleVolume
+import com.basicfit.pplu.domain.program.PpluProgram
+import com.basicfit.pplu.ui.theme.ObsidianColors
+import com.basicfit.pplu.ui.theme.TabularNumericStyle
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SystemTimerAndCoachingSection(
+    state: SystemUiState,
+    onSetKeepScreenOn: (Boolean) -> Unit,
+    onSetDeloadConfig: (Boolean, DeloadMode) -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onOpenNowBarSettings: () -> Unit
+) {
+    SystemSectionCard(
+        title = "Chrono, Écran & Samsung Now Bar",
+        badge = "Android ${Build.VERSION.SDK_INT}",
+        badgeColor = ObsidianColors.PrimaryLight,
+        badgeBg = ObsidianColors.PrimaryContainer
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.65f))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = "Garder l'écran allumé en séance",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ObsidianColors.TextPrimary
+                )
+                Text(
+                    text = "Empêche la mise en veille automatique pendant l'entraînement.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ObsidianColors.TextSecondary
+                )
+            }
+            Switch(
+                checked = state.keepScreenOn,
+                onCheckedChange = onSetKeepScreenOn,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = ObsidianColors.Primary
+                )
+            )
+        }
+
+        // Mode Semaine Deload
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.65f))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = "Semaine Deload temporaire",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ObsidianColors.TextPrimary
+                    )
+                    Text(
+                        text = "Allège la séance tout en conservant vos charges de référence.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ObsidianColors.TextSecondary
+                    )
+                }
+                Switch(
+                    checked = state.deloadConfig.enabled,
+                    onCheckedChange = { onSetDeloadConfig(it, state.deloadConfig.mode) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = ObsidianColors.Warning
+                    )
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    DeloadMode.LOAD_MINUS_15 to "-15 % charge",
+                    DeloadMode.SETS_MINUS_1 to "-1 série"
+                ).forEach { (mode, label) ->
+                    val selected = state.deloadConfig.mode == mode
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) ObsidianColors.WarningContainer else ObsidianColors.Background.copy(alpha = 0.6f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) ObsidianColors.Warning else ObsidianColors.OutlineSubtle
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable {
+                                onSetDeloadConfig(state.deloadConfig.enabled, mode)
+                            }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) ObsidianColors.WarningLight else ObsidianColors.TextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val notifOk = state.notifStatus.notificationsEnabled
+            StatusBadge(
+                text = if (notifOk) "Notifications autorisées" else "Notifications désactivées",
+                ok = notifOk
+            )
+
+            if (state.notifStatus.sdkInt >= 36) {
+                val promotedOk = state.notifStatus.canPostPromoted
+                StatusBadge(
+                    text = if (promotedOk) "Now Bar / Live Updates actif" else "Now Bar à activer (Samsung)",
+                    ok = promotedOk
+                )
+            } else {
+                StatusBadge(
+                    text = "Notification écran verrouillé active",
+                    ok = true
+                )
+            }
+        }
+
+        if (!state.notifStatus.notificationsEnabled) {
+            SystemActionButton(
+                icon = Icons.Rounded.NotificationsActive,
+                label = "Autoriser les Notifications",
+                containerColor = ObsidianColors.SuccessContainer,
+                contentColor = ObsidianColors.SuccessLight,
+                onClick = onRequestNotificationPermission,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        SystemActionButton(
+            icon = Icons.Rounded.Settings,
+            label = "Réglages Now Bar / Live Updates",
+            containerColor = ObsidianColors.InfoContainer,
+            contentColor = ObsidianColors.InfoLight,
+            onClick = onOpenNowBarSettings,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+internal fun SystemWeeklyVolumeSection(
+    weeklyVolume: List<WeeklyMuscleVolume>
+) {
+    SystemSectionCard(
+        title = "Volume Hebdomadaire Scientifique",
+        badge = "7 derniers jours",
+        badgeColor = ObsidianColors.InfoLight,
+        badgeBg = ObsidianColors.InfoContainer
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            weeklyVolume.forEach { vol ->
+                val ratio = (vol.actualSets.toFloat() / vol.targetSets.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                val barColor = when {
+                    vol.actualSets >= vol.targetSets -> ObsidianColors.Success
+                    vol.actualSets > 0 -> ObsidianColors.Primary
+                    else -> ObsidianColors.TextMuted.copy(alpha = 0.45f)
+                }
+                val countColor = when {
+                    vol.actualSets >= vol.targetSets -> ObsidianColors.SuccessLight
+                    vol.actualSets > 0 -> ObsidianColors.PrimaryLight
+                    else -> ObsidianColors.TextSecondary
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = vol.muscle,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ObsidianColors.TextPrimary,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        Text(
+                            text = "${vol.actualSets} / ${vol.targetSets} séries",
+                            style = TabularNumericStyle.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = countColor
+                            )
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { ratio },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                        color = barColor,
+                        trackColor = ObsidianColors.SurfaceHighest,
+                        strokeCap = StrokeCap.Round
+                    )
+                    Text(
+                        text = vol.targetLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ObsidianColors.TextMuted
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SystemBiomechanicsSection() {
+    SystemSectionCard(
+        title = "Principes d'Hypertrophie",
+        badge = "Science-Based",
+        badgeColor = ObsidianColors.SuccessLight,
+        badgeBg = ObsidianColors.SuccessContainer
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PpluProgram.biomechanicsRules.forEach { rule ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.6f))
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = ObsidianColors.SuccessLight,
+                        modifier = Modifier.size(16.dp).padding(top = 2.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = rule.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ObsidianColors.TextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = rule.desc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ObsidianColors.TextSecondary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

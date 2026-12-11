@@ -2,9 +2,9 @@ package com.basicfit.pplu.data.repository
 
 import com.basicfit.pplu.data.local.PpluDao
 import com.basicfit.pplu.data.local.RoomSnapshotBundle
+import com.basicfit.pplu.data.local.VariantHistoryReplacement
 import com.basicfit.pplu.data.local.entities.BackupMetadataEntity
 import com.basicfit.pplu.data.local.entities.ExerciseRecordEntity
-import com.basicfit.pplu.data.local.entities.HistoryEntryEntity
 import com.basicfit.pplu.data.local.entities.SelectedVariantEntity
 import com.basicfit.pplu.data.local.entities.SessionStateEntity
 import com.basicfit.pplu.data.local.entities.WorkoutOrderEntity
@@ -344,19 +344,10 @@ class WorkoutRepository(private val dao: PpluDao) {
         val removed = rec.history[historyIdx]
         val nextHistory = rec.history.toMutableList().apply { removeAt(historyIdx) }
         val updatedRec = rec.copy(history = nextHistory)
-        val historyEntities = nextHistory.mapIndexed { idx, entry ->
-            HistoryEntryEntity(
-                workoutIdx = workoutIdx,
-                exerciseOrigIdx = origIdx,
-                variantIdx = variantIdx,
-                sortOrder = idx,
-                dateLabel = entry.date,
-                setsJson = BackupRoomMapper.encodeArchivedSets(entry.sets),
-                pulleyRatio = entry.pulleyRatio,
-                feeling = entry.feeling?.name,
-                isDeload = entry.isDeload
-            )
-        }
+        val historyEntities = BackupRoomMapper.toHistoryEntryEntities(
+            RecordKey(workoutIdx, origIdx, variantIdx),
+            nextHistory
+        )
         dao.replaceHistoryForVariant(workoutIdx, origIdx, variantIdx, historyEntities)
         persistRecordOnly(key, updatedRec)
         touchMetadata()
@@ -376,19 +367,10 @@ class WorkoutRepository(private val dao: PpluDao) {
         val nextHistory = rec.history.toMutableList().apply {
             add(index.coerceIn(0, size), entry)
         }
-        val historyEntities = nextHistory.mapIndexed { idx, item ->
-            HistoryEntryEntity(
-                workoutIdx = workoutIdx,
-                exerciseOrigIdx = origIdx,
-                variantIdx = variantIdx,
-                sortOrder = idx,
-                dateLabel = item.date,
-                setsJson = BackupRoomMapper.encodeArchivedSets(item.sets),
-                pulleyRatio = item.pulleyRatio,
-                feeling = item.feeling?.name,
-                isDeload = item.isDeload
-            )
-        }
+        val historyEntities = BackupRoomMapper.toHistoryEntryEntities(
+            RecordKey(workoutIdx, origIdx, variantIdx),
+            nextHistory
+        )
         dao.replaceHistoryForVariant(workoutIdx, origIdx, variantIdx, historyEntities)
         persistRecordOnly(key, rec.copy(history = nextHistory))
         touchMetadata()
@@ -422,8 +404,33 @@ class WorkoutRepository(private val dao: PpluDao) {
         val nowMs = System.currentTimeMillis()
         val todayStr = SimpleDateFormat("dd/MM/yy", Locale.FRANCE).format(Date(nowMs))
         val res = SetValidationEngine.archiveWorkoutSession(current, workoutIdx, todayStr, nowMs, deload)
-        if (res.archivedExercisesCount > 0) {
-            dao.replaceAllSnapshot(BackupRoomMapper.toRoomBundle(res.updatedSnapshot))
+        val createdLog = res.createdLog
+        if (res.archivedExercisesCount > 0 && createdLog != null) {
+            val updatedRecords = mutableListOf<ExerciseRecordEntity>()
+            val historyReplacements = mutableListOf<VariantHistoryReplacement>()
+            res.archivedRecordKeys.forEach { key ->
+                val rec = res.updatedSnapshot.records[key.toStorageKey()] ?: return@forEach
+                updatedRecords.add(BackupRoomMapper.toExerciseRecordEntity(key, rec))
+                historyReplacements.add(
+                    VariantHistoryReplacement(
+                        workoutIdx = key.workoutIdx,
+                        origIdx = key.exerciseOrigIdx,
+                        variantIdx = key.variantIdx,
+                        entries = BackupRoomMapper.toHistoryEntryEntities(key, rec.history)
+                    )
+                )
+            }
+            dao.archiveSessionTargeted(
+                workoutIdx = workoutIdx,
+                updatedRecords = updatedRecords,
+                historyReplacements = historyReplacements,
+                sessionLog = BackupRoomMapper.toSessionLogEntity(createdLog),
+                metadata = BackupMetadataEntity(
+                    id = 1,
+                    schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
+                    updatedAt = res.updatedSnapshot.updatedAt
+                )
+            )
         }
         res
     }
@@ -447,21 +454,7 @@ class WorkoutRepository(private val dao: PpluDao) {
 
     private suspend fun persistRecordOnly(rawKey: String, record: ExerciseRecord) {
         val parsed = RecordKey.parse(rawKey) ?: return
-        dao.upsertExerciseRecord(
-            ExerciseRecordEntity(
-                workoutIdx = parsed.workoutIdx,
-                exerciseOrigIdx = parsed.exerciseOrigIdx,
-                variantIdx = parsed.variantIdx,
-                currentSetsJson = BackupRoomMapper.encodeCurrentSets(record.currentSets),
-                lastSetsJson = BackupRoomMapper.encodeArchivedSets(record.lastSets),
-                lastDate = record.lastDate,
-                note = record.note,
-                pulleyRatio = record.pulleyRatio,
-                lastPulleyRatio = record.lastPulleyRatio,
-                currentFeeling = record.currentFeeling?.name,
-                lastFeeling = record.lastFeeling?.name
-            )
-        )
+        dao.upsertExerciseRecord(BackupRoomMapper.toExerciseRecordEntity(parsed, record))
     }
 
     private suspend fun ensureSessionTimerStartedLocked(workoutIdx: Int) {

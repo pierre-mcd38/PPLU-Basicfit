@@ -36,108 +36,129 @@ object ProgressionEngine {
         record: ExerciseRecord,
         deload: DeloadConfig = DeloadConfig()
     ): ProgressionAdvice? {
-        val activeNumSets = SetValidationEngine.effectiveNumSets(exercise, deload)
         val activeLastSets = record.lastSets.take(exercise.numSets)
         if (!hasAnyArchivedSetData(activeLastSets)) return null
 
-        val repMin = exercise.repMin
-        val repMax = exercise.repMax
-        val validReps = activeLastSets.mapNotNull { s ->
-            val r = s.reps.trim().toIntOrNull()
-            if (r != null && r > 0) r else null
-        }
+        val validReps = activeLastSets.mapNotNull { s -> s.reps.trim().toIntOrNull()?.takeIf { it > 0 } }
         if (validReps.isEmpty()) return null
 
+        val firstKg = resolveFirstKg(variant, record, activeLastSets)
+        val stepKg = resolveWeightStepKg(variant, record)
+
+        if (deload.enabled) {
+            val activeNumSets = SetValidationEngine.effectiveNumSets(exercise, deload)
+            return buildDeloadAdvice(deload, firstKg, stepKg, activeNumSets)
+        }
+
+        val allHitMax = validReps.size >= exercise.numSets && validReps.all { it >= exercise.repMax }
+        return if (allHitMax) {
+            buildAllHitMaxAdvice(exercise, record.lastFeeling, firstKg, stepKg)
+        } else {
+            buildSubMaxAdvice(exercise.repMax, record.lastFeeling, firstKg)
+        }
+    }
+
+    private fun resolveFirstKg(
+        variant: ExerciseVariant?,
+        record: ExerciseRecord,
+        activeLastSets: List<ArchivedSetEntry>
+    ): Double? {
         val isPulley = PulleyCalculator.isPulleyVariant(variant)
         val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(record.pulleyRatio) else 1
         val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(record.lastPulleyRatio) else 1
-
         val firstKgRaw = if (isPulley) {
             PulleyCalculator.convertPulleyWeight(activeLastSets.firstOrNull()?.kg, lastRatio, curRatio)
         } else {
             activeLastSets.firstOrNull()?.kg.orEmpty()
         }
-        val firstKg = firstKgRaw.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it > 0.0 }
-        val stepKg = resolveWeightStepKg(variant, record)
+        return firstKgRaw.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+    }
 
-        if (deload.enabled) {
-            return when (deload.mode) {
-                DeloadMode.LOAD_MINUS_15 -> {
-                    val targetKg = firstKg?.let { base ->
-                        val raw = base * 0.85
-                        var snapped = (round(raw / stepKg) * stepKg).coerceAtLeast(0.0)
-                        if (snapped >= base && base > stepKg) {
-                            snapped = (base - stepKg).coerceAtLeast(0.0)
-                        }
-                        round(snapped * 100.0) / 100.0
-                    }
-                    val targetText = targetKg?.let { "${PlateCalculator.formatPreciseWeight(it)} kg" } ?: "-15 %"
-                    ProgressionAdvice.Deload(
-                        targetKg = targetKg,
-                        reducedSets = null,
-                        mode = DeloadMode.LOAD_MINUS_15,
-                        text = "Deload -15 % : travaille à $targetText (technique propre)"
-                    )
+    private fun buildDeloadAdvice(
+        deload: DeloadConfig,
+        firstKg: Double?,
+        stepKg: Double,
+        activeNumSets: Int
+    ): ProgressionAdvice.Deload = when (deload.mode) {
+        DeloadMode.LOAD_MINUS_15 -> {
+            val targetKg = firstKg?.let { base ->
+                var snapped = (round((base * 0.85) / stepKg) * stepKg).coerceAtLeast(0.0)
+                if (snapped >= base && base > stepKg) {
+                    snapped = (base - stepKg).coerceAtLeast(0.0)
                 }
-                DeloadMode.SETS_MINUS_1 -> {
-                    ProgressionAdvice.Deload(
-                        targetKg = firstKg,
-                        reducedSets = activeNumSets,
-                        mode = DeloadMode.SETS_MINUS_1,
-                        text = "Deload -1 série : garde la charge sur $activeNumSets série(s)"
-                    )
-                }
+                round(snapped * 100.0) / 100.0
             }
-        }
-
-        val allHitMax = validReps.size >= exercise.numSets && validReps.all { it >= repMax }
-        val lastFeeling = record.lastFeeling
-
-        if (allHitMax) {
-            if (lastFeeling == EffortFeeling.FAILURE) {
-                val kgPrefix = firstKg?.let { "${PlateCalculator.formatPreciseWeight(it)} kg " } ?: ""
-                return ProgressionAdvice.Maintain(
-                    targetKg = firstKg,
-                    targetReps = repMax,
-                    text = "Échec atteint : consolide ${kgPrefix}à $repMax reps (RIR 1-2)"
-                )
-            }
-            val nextKgVal = firstKg?.let { round((it + stepKg) * 100.0) / 100.0 }
-            val nextKgStr = if (nextKgVal != null) {
-                "${PlateCalculator.formatPreciseWeight(nextKgVal)} kg"
-            } else {
-                "+${PlateCalculator.formatPreciseWeight(stepKg)} kg"
-            }
-            val text = if (lastFeeling == EffortFeeling.EASY) {
-                "Séance facile : monte à $nextKgStr (vise $repMin reps)"
-            } else {
-                "Objectif : Monte à $nextKgStr (vise $repMin reps)"
-            }
-            return ProgressionAdvice.UpWeight(
-                nextKg = nextKgVal,
-                stepKg = stepKg,
-                targetRepMin = repMin,
-                text = text
+            val targetText = targetKg?.let { "${PlateCalculator.formatPreciseWeight(it)} kg" } ?: "-15 %"
+            ProgressionAdvice.Deload(
+                targetKg = targetKg,
+                reducedSets = null,
+                mode = DeloadMode.LOAD_MINUS_15,
+                text = "Deload -15 % : travaille à $targetText (technique propre)"
             )
         }
+        DeloadMode.SETS_MINUS_1 -> ProgressionAdvice.Deload(
+            targetKg = firstKg,
+            reducedSets = activeNumSets,
+            mode = DeloadMode.SETS_MINUS_1,
+            text = "Deload -1 série : garde la charge sur $activeNumSets série(s)"
+        )
+    }
 
-        return when (lastFeeling) {
-            EffortFeeling.FAILURE -> ProgressionAdvice.Maintain(
+    private fun buildAllHitMaxAdvice(
+        exercise: ExerciseDefinition,
+        lastFeeling: EffortFeeling?,
+        firstKg: Double?,
+        stepKg: Double
+    ): ProgressionAdvice {
+        val repMin = exercise.repMin
+        val repMax = exercise.repMax
+        if (lastFeeling == EffortFeeling.FAILURE) {
+            val kgPrefix = firstKg?.let { "${PlateCalculator.formatPreciseWeight(it)} kg " } ?: ""
+            return ProgressionAdvice.Maintain(
                 targetKg = firstKg,
-                targetReps = null,
-                text = "Échec atteint : maintiens la charge & stabilise tes reps"
-            )
-            EffortFeeling.EASY -> ProgressionAdvice.UpReps(
-                targetRepMax = repMax,
-                repDelta = 2,
-                text = "Ressenti facile : garde la charge & vise +2 reps (cible $repMax)"
-            )
-            EffortFeeling.TARGET, null -> ProgressionAdvice.UpReps(
-                targetRepMax = repMax,
-                repDelta = 1,
-                text = "Objectif : Garde la charge & vise +1 rep (cible $repMax)"
+                targetReps = repMax,
+                text = "Échec atteint : consolide ${kgPrefix}à $repMax reps (RIR 1-2)"
             )
         }
+        val nextKgVal = firstKg?.let { round((it + stepKg) * 100.0) / 100.0 }
+        val nextKgStr = if (nextKgVal != null) {
+            "${PlateCalculator.formatPreciseWeight(nextKgVal)} kg"
+        } else {
+            "+${PlateCalculator.formatPreciseWeight(stepKg)} kg"
+        }
+        val text = if (lastFeeling == EffortFeeling.EASY) {
+            "Séance facile : monte à $nextKgStr (vise $repMin reps)"
+        } else {
+            "Objectif : Monte à $nextKgStr (vise $repMin reps)"
+        }
+        return ProgressionAdvice.UpWeight(
+            nextKg = nextKgVal,
+            stepKg = stepKg,
+            targetRepMin = repMin,
+            text = text
+        )
+    }
+
+    private fun buildSubMaxAdvice(
+        repMax: Int,
+        lastFeeling: EffortFeeling?,
+        firstKg: Double?
+    ): ProgressionAdvice = when (lastFeeling) {
+        EffortFeeling.FAILURE -> ProgressionAdvice.Maintain(
+            targetKg = firstKg,
+            targetReps = null,
+            text = "Échec atteint : maintiens la charge & stabilise tes reps"
+        )
+        EffortFeeling.EASY -> ProgressionAdvice.UpReps(
+            targetRepMax = repMax,
+            repDelta = 2,
+            text = "Ressenti facile : garde la charge & vise +2 reps (cible $repMax)"
+        )
+        EffortFeeling.TARGET, null -> ProgressionAdvice.UpReps(
+            targetRepMax = repMax,
+            repDelta = 1,
+            text = "Objectif : Garde la charge & vise +1 rep (cible $repMax)"
+        )
     }
 
     private data class SessionMetrics(
@@ -156,40 +177,11 @@ object ProgressionEngine {
         val metrics = record.history
             .asSequence()
             .filter { !it.isDeload }
-            .mapNotNull { entry ->
-                val entryRatio = if (isPulley) PulleyCalculator.normalizeRatio(entry.pulleyRatio) else 1
-                var maxKg = 0.0
-                var bestE1Rm = 0.0
-                var totalReps = 0
-                var validCount = 0
-                entry.sets.forEach { s ->
-                    val reps = s.reps.trim().toIntOrNull() ?: 0
-                    if (reps <= 0) return@forEach
-                    val kgRaw = if (isPulley) {
-                        PulleyCalculator.convertPulleyWeight(s.kg, entryRatio, 1)
-                    } else {
-                        s.kg
-                    }
-                    val kg = kgRaw.replace(',', '.').trim().toDoubleOrNull() ?: 0.0
-                    validCount++
-                    totalReps += reps
-                    if (kg > maxKg) maxKg = kg
-                    val e1rm = if (kg > 0.0) kg * (1.0 + reps / 30.0) else 0.0
-                    if (e1rm > bestE1Rm) bestE1Rm = e1rm
-                }
-                if (validCount > 0) SessionMetrics(maxKg, bestE1Rm, totalReps) else null
-            }
+            .mapNotNull { extractSessionMetrics(it.sets, isPulley, it.pulleyRatio) }
             .toList()
 
         if (metrics.size < safeThreshold) {
             return StagnationStatus(isStagnating = false, plateauSessions = 0)
-        }
-
-        fun didProgress(newer: SessionMetrics, older: SessionMetrics): Boolean {
-            if (newer.maxKg > older.maxKg + 0.01) return true
-            if (abs(newer.maxKg - older.maxKg) <= 0.01 && newer.totalReps > older.totalReps) return true
-            if (newer.bestE1Rm > older.bestE1Rm + 0.25) return true
-            return false
         }
 
         var plateauCount = 1
@@ -207,4 +199,33 @@ object ProgressionEngine {
             plateauSessions = if (stagnating) plateauCount else 0
         )
     }
+
+    private fun extractSessionMetrics(
+        sets: List<ArchivedSetEntry>,
+        isPulley: Boolean,
+        pulleyRatio: Int?
+    ): SessionMetrics? {
+        val entryRatio = if (isPulley) PulleyCalculator.normalizeRatio(pulleyRatio) else 1
+        var maxKg = 0.0
+        var bestE1Rm = 0.0
+        var totalReps = 0
+        var validCount = 0
+        sets.forEach { s ->
+            val reps = s.reps.trim().toIntOrNull() ?: 0
+            if (reps <= 0) return@forEach
+            val kgRaw = if (isPulley) PulleyCalculator.convertPulleyWeight(s.kg, entryRatio, 1) else s.kg
+            val kg = kgRaw.replace(',', '.').trim().toDoubleOrNull() ?: 0.0
+            validCount++
+            totalReps += reps
+            if (kg > maxKg) maxKg = kg
+            val e1rm = if (kg > 0.0) kg * (1.0 + reps / 30.0) else 0.0
+            if (e1rm > bestE1Rm) bestE1Rm = e1rm
+        }
+        return if (validCount > 0) SessionMetrics(maxKg, bestE1Rm, totalReps) else null
+    }
+
+    private fun didProgress(newer: SessionMetrics, older: SessionMetrics): Boolean =
+        newer.maxKg > older.maxKg + 0.01 ||
+            (abs(newer.maxKg - older.maxKg) <= 0.01 && newer.totalReps > older.totalReps) ||
+            newer.bestE1Rm > older.bestE1Rm + 0.25
 }

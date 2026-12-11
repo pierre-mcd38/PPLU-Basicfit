@@ -11,7 +11,18 @@ class BackupMigratorTest {
 
     @Test
     fun roundTripV7JsonPreservesAllFieldsWithoutLoss() {
-        val sampleV7 = """
+        val prepared = BackupMigrator.parseAndPrepareImport(sampleV7).getOrThrow()
+        assertFalse(prepared.preview.migratedFromV5)
+        assertEquals(7, prepared.preview.sourceVersion)
+        assertEquals(3, prepared.preview.totalHistoryEntries)
+
+        val reExported = BackupMigrator.encodeToJson(prepared.snapshot, prettyPrint = true)
+        val reParsed = BackupMigrator.parseAndPrepareImport(reExported).getOrThrow()
+
+        assertEquals(prepared.snapshot, reParsed.snapshot)
+    }
+
+    private val sampleV7 = """
             {
               "version": 7,
               "updatedAt": 1765280000123,
@@ -96,17 +107,6 @@ class BackupMigratorTest {
               }
             }
         """.trimIndent()
-
-        val prepared = BackupMigrator.parseAndPrepareImport(sampleV7).getOrThrow()
-        assertFalse(prepared.preview.migratedFromV5)
-        assertEquals(7, prepared.preview.sourceVersion)
-        assertEquals(3, prepared.preview.totalHistoryEntries)
-
-        val reExported = BackupMigrator.encodeToJson(prepared.snapshot, prettyPrint = true)
-        val reParsed = BackupMigrator.parseAndPrepareImport(reExported).getOrThrow()
-
-        assertEquals(prepared.snapshot, reParsed.snapshot)
-    }
 
     @Test
     fun migratesLegacyV5BackupThroughV6ToV7Correctly() {

@@ -24,6 +24,13 @@ data class RoomSnapshotBundle(
     val sessionLogs: List<WorkoutSessionLogEntity> = emptyList()
 )
 
+data class VariantHistoryReplacement(
+    val workoutIdx: Int,
+    val origIdx: Int,
+    val variantIdx: Int,
+    val entries: List<HistoryEntryEntity>
+)
+
 @Dao
 interface PpluDao {
 
@@ -169,6 +176,28 @@ interface PpluDao {
         if (entries.isNotEmpty()) {
             insertHistoryEntries(entries)
         }
+    }
+
+    @Transaction
+    suspend fun archiveSessionTargeted(
+        workoutIdx: Int,
+        updatedRecords: List<ExerciseRecordEntity>,
+        historyReplacements: List<VariantHistoryReplacement>,
+        sessionLog: WorkoutSessionLogEntity,
+        metadata: BackupMetadataEntity
+    ) {
+        if (updatedRecords.isNotEmpty()) {
+            upsertExerciseRecords(updatedRecords)
+        }
+        historyReplacements.forEach { replacement ->
+            deleteHistoryForVariant(replacement.workoutIdx, replacement.origIdx, replacement.variantIdx)
+            if (replacement.entries.isNotEmpty()) {
+                insertHistoryEntries(replacement.entries)
+            }
+        }
+        upsertSessionLog(sessionLog)
+        deleteSessionState(workoutIdx)
+        upsertMetadata(metadata)
     }
 
     @Transaction
