@@ -10,13 +10,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
+import androidx.annotation.ColorInt
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -117,7 +119,7 @@ class RestTimerService : Service() {
             token = sSessionToken
             sTotalSec = durationSec
             sRemainingSec = durationSec
-            sEndTimeMs = System.currentTimeMillis() + durationSec * 1000L
+            sEndTimeMs = elapsedClockMs() + durationSec * 1000L
             endMs = sEndTimeMs
             sIsRunning = true
             sIsPaused = false
@@ -142,7 +144,7 @@ class RestTimerService : Service() {
         val snapshot: RestTimerState?
         synchronized(LOCK) {
             if (!sIsRunning) return
-            val diff = sEndTimeMs - System.currentTimeMillis()
+            val diff = sEndTimeMs - elapsedClockMs()
             val rem = max(1, ceil(diff / 1000.0).toInt())
             cancelScheduledFinishLocked(this)
             sSessionToken++
@@ -177,7 +179,7 @@ class RestTimerService : Service() {
             if (!sIsPaused || sRemainingSec <= 0) return
             sSessionToken++
             token = sSessionToken
-            sEndTimeMs = System.currentTimeMillis() + sRemainingSec * 1000L
+            sEndTimeMs = elapsedClockMs() + sRemainingSec * 1000L
             endMs = sEndTimeMs
             sIsRunning = true
             sIsPaused = false
@@ -212,7 +214,7 @@ class RestTimerService : Service() {
                 if (deltaSec > 0) {
                     sTotalSec = deltaSec
                     sRemainingSec = deltaSec
-                    sEndTimeMs = System.currentTimeMillis() + deltaSec * 1000L
+                    sEndTimeMs = elapsedClockMs() + deltaSec * 1000L
                     sIsRunning = true
                     sIsPaused = false
                     sSessionToken++
@@ -236,7 +238,7 @@ class RestTimerService : Service() {
                 }
             } else {
                 var rem = if (sIsRunning) {
-                    val diff = sEndTimeMs - System.currentTimeMillis()
+                    val diff = sEndTimeMs - elapsedClockMs()
                     max(0, ceil(diff / 1000.0).toInt())
                 } else {
                     sRemainingSec
@@ -252,7 +254,7 @@ class RestTimerService : Service() {
                     cancelScheduledFinishLocked(this)
                     sSessionToken++
                     token = sSessionToken
-                    sEndTimeMs = System.currentTimeMillis() + rem * 1000L
+                    sEndTimeMs = elapsedClockMs() + rem * 1000L
                     endMs = sEndTimeMs
                     snapshot = RestTimerState(
                         isRunning = true,
@@ -379,6 +381,60 @@ class RestTimerService : Service() {
         private const val REQ_ACTION_STOP = 103
         private const val REQ_ALARM = 104
 
+        @ColorInt
+        private const val COLOR_PRIMARY = 0xFF7C6CF6.toInt()
+        @ColorInt
+        private const val COLOR_PAUSED = 0xFFF59E0B.toInt()
+        @ColorInt
+        private const val COLOR_DONE = 0xFF22C58B.toInt()
+
+        internal var elapsedClockMs: () -> Long = { SystemClock.elapsedRealtime() }
+
+        @VisibleForTesting
+        internal fun seedRunningStateForTest(durationSec: Int = 90) {
+            val snapshot: RestTimerState
+            synchronized(LOCK) {
+                sSessionToken++
+                sTotalSec = durationSec
+                sRemainingSec = durationSec
+                sEndTimeMs = elapsedClockMs() + durationSec * 1000L
+                sIsRunning = true
+                sIsPaused = false
+                snapshot = RestTimerState(
+                    isRunning = true,
+                    isPaused = false,
+                    remainingSec = durationSec,
+                    totalSec = durationSec,
+                    endTimeMs = sEndTimeMs,
+                    finishedEventId = sFinishedEventId
+                )
+            }
+            emitState(snapshot)
+        }
+
+        @VisibleForTesting
+        internal fun resetStateForTest() {
+            val snapshot: RestTimerState
+            synchronized(LOCK) {
+                sFinishRunnable?.let {
+                    MAIN_HANDLER.removeCallbacks(it)
+                    sFinishRunnable = null
+                }
+                sTickRunnable?.let {
+                    MAIN_HANDLER.removeCallbacks(it)
+                    sTickRunnable = null
+                }
+                sSessionToken++
+                sIsRunning = false
+                sIsPaused = false
+                sRemainingSec = 0
+                sTotalSec = 0
+                sEndTimeMs = 0L
+                snapshot = RestTimerState(finishedEventId = sFinishedEventId)
+            }
+            emitState(snapshot)
+        }
+
         private val LOCK = Any()
         private val MAIN_HANDLER = Handler(Looper.getMainLooper())
 
@@ -396,22 +452,73 @@ class RestTimerService : Service() {
         private val _state = MutableStateFlow(RestTimerState())
         val state: StateFlow<RestTimerState> = _state.asStateFlow()
 
-        fun refreshSnapshotFromClock() {
+        fun refreshSnapshotFromClock(context: Context? = null) {
+            var expiredToken = -1L
+            var expiredCtx: Context? = null
+            var updatedState: RestTimerState? = null
             synchronized(LOCK) {
                 if (sIsRunning && sEndTimeMs > 0L) {
-                    val diff = sEndTimeMs - System.currentTimeMillis()
-                    val rem = max(0, ceil(diff / 1000.0).toInt())
-                    sRemainingSec = rem
-                    _state.value = RestTimerState(
-                        isRunning = true,
-                        isPaused = false,
-                        remainingSec = rem,
-                        totalSec = sTotalSec,
-                        endTimeMs = sEndTimeMs,
-                        finishedEventId = sFinishedEventId
-                    )
+                    val diff = sEndTimeMs - elapsedClockMs()
+                    if (diff <= 0L) {
+                        expiredToken = sSessionToken
+                        expiredCtx = context?.applicationContext ?: sInstance?.applicationContext
+                    } else {
+                        val rem = max(1, ceil(diff / 1000.0).toInt())
+                        sRemainingSec = rem
+                        updatedState = RestTimerState(
+                            isRunning = true,
+                            isPaused = false,
+                            remainingSec = rem,
+                            totalSec = sTotalSec,
+                            endTimeMs = sEndTimeMs,
+                            finishedEventId = sFinishedEventId
+                        )
+                    }
                 }
             }
+            if (expiredToken > 0L) {
+                val ctx = expiredCtx
+                if (ctx != null) {
+                    handleTimerFinished(ctx, expiredToken)
+                } else {
+                    finishWithoutContext(expiredToken)
+                }
+            } else {
+                updatedState?.let { emitState(it) }
+            }
+        }
+
+        private fun finishWithoutContext(token: Long) {
+            val nextFinishedId: Long
+            synchronized(LOCK) {
+                if (!sIsRunning || token != sSessionToken) return
+                sFinishRunnable?.let {
+                    MAIN_HANDLER.removeCallbacks(it)
+                    sFinishRunnable = null
+                }
+                sTickRunnable?.let {
+                    MAIN_HANDLER.removeCallbacks(it)
+                    sTickRunnable = null
+                }
+                sSessionToken++
+                sIsRunning = false
+                sIsPaused = false
+                sRemainingSec = 0
+                sTotalSec = 0
+                sEndTimeMs = 0L
+                sFinishedEventId++
+                nextFinishedId = sFinishedEventId
+            }
+            emitState(
+                RestTimerState(
+                    isRunning = false,
+                    isPaused = false,
+                    remainingSec = 0,
+                    totalSec = 0,
+                    endTimeMs = 0L,
+                    finishedEventId = nextFinishedId
+                )
+            )
         }
 
         private fun emitState(newState: RestTimerState) {
@@ -419,7 +526,7 @@ class RestTimerService : Service() {
         }
 
         private fun scheduleFinish(context: Context, endTimeMs: Long, token: Long) {
-            val delayMs = max(0L, endTimeMs - System.currentTimeMillis())
+            val delayMs = max(0L, endTimeMs - elapsedClockMs())
             val appCtx = context.applicationContext
 
             synchronized(LOCK) {
@@ -434,13 +541,13 @@ class RestTimerService : Service() {
             try {
                 val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
                 if (canExact) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, alarmPi)
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endTimeMs, alarmPi)
                 } else {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, alarmPi)
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endTimeMs, alarmPi)
                 }
             } catch (_: SecurityException) {
                 try {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, alarmPi)
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endTimeMs, alarmPi)
                 } catch (_: SecurityException) {
                 }
             }
@@ -458,7 +565,7 @@ class RestTimerService : Service() {
                         val finishedId: Long
                         synchronized(LOCK) {
                             if (!sIsRunning || token != sSessionToken) return
-                            val diff = sEndTimeMs - System.currentTimeMillis()
+                            val diff = sEndTimeMs - elapsedClockMs()
                             rem = max(0, ceil(diff / 1000.0).toInt())
                             sRemainingSec = rem
                             tot = sTotalSec
@@ -565,7 +672,6 @@ class RestTimerService : Service() {
         }
 
         fun ensureChannels(context: Context) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
 
             if (nm.getNotificationChannel(CHANNEL_LIVE) == null) {
@@ -613,7 +719,7 @@ class RestTimerService : Service() {
             val formatted = formatMMSS(remSec)
             val safeTotal = max(1, totalSec)
             val safeRem = max(0, min(safeTotal, remSec))
-            val barColor = if (paused) Color.parseColor("#F59E0B") else Color.parseColor("#7C6CF6")
+            val barColor = if (paused) COLOR_PAUSED else COLOR_PRIMARY
 
             val progressStyle = NotificationCompat.ProgressStyle()
                 .setStyledByProgress(true)
@@ -624,7 +730,7 @@ class RestTimerService : Service() {
 
             val builder = NotificationCompat.Builder(context, CHANNEL_LIVE)
                 .setSmallIcon(R.drawable.ic_stat_timer)
-                .setColor(Color.parseColor("#7C6CF6"))
+                .setColor(COLOR_PRIMARY)
                 .setContentTitle(if (paused) "Repos en pause" else "Temps de repos")
                 .setContentText(formatted)
                 .setShortCriticalText(formatted)
@@ -660,7 +766,7 @@ class RestTimerService : Service() {
             val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             return NotificationCompat.Builder(context, CHANNEL_DONE)
                 .setSmallIcon(R.drawable.ic_stat_timer)
-                .setColor(Color.parseColor("#22C58B"))
+                .setColor(COLOR_DONE)
                 .setContentTitle("Temps de repos terminé")
                 .setContentText("Prêt pour la série suivante")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)

@@ -39,9 +39,9 @@ import com.basicfit.pplu.ui.theme.TabularNumericStyle
 fun CondensedScreenMode(
     snapshot: BackupSnapshot,
     workoutIdx: Int,
-    deloadConfig: DeloadConfig = DeloadConfig(),
     contentPadding: PaddingValues,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    deloadConfig: DeloadConfig = DeloadConfig()
 ) {
     val workout = PpluProgram.workouts[workoutIdx]
     val order = snapshot.exerciseOrder[workoutIdx.toString()] ?: PpluProgram.defaultOrder(workoutIdx)

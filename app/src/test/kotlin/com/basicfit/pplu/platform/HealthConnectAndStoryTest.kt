@@ -4,13 +4,17 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import com.basicfit.pplu.domain.model.SessionPrHighlight
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.health.HealthConnectManager
+import com.basicfit.pplu.platform.share.AndroidFileTransfer
 import com.basicfit.pplu.platform.share.StoryCardRenderer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.nio.file.Files
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -80,5 +84,47 @@ class HealthConnectAndStoryTest {
         val bmpNoPr = StoryCardRenderer.renderPostSessionRecapBitmap(logNoPr, streakWeeks = 0)
         assertEquals(1080, bmpNoPr.width)
         assertEquals(1920, bmpNoPr.height)
+    }
+
+    @Test
+    fun purgeStaleCacheFilesDeletesExpiredAndExcessFilesWhileKeepingProtected() {
+        val tempDir = Files.createTempDirectory("pplu-cache-test").toFile()
+        try {
+            val nowMs = 10_000_000_000L
+            val maxAgeMs = 24L * 60L * 60L * 1000L
+            val created = (0 until 7).map { idx ->
+                File(tempDir, "item_$idx.tmp").apply {
+                    writeText("data-$idx")
+                    setLastModified(nowMs - idx * 60_000L)
+                }
+            }
+            val expiredProtected = File(tempDir, "protected.tmp").apply {
+                writeText("keep")
+                setLastModified(nowMs - maxAgeMs - 5_000L)
+            }
+            val expiredOther = File(tempDir, "expired.tmp").apply {
+                writeText("drop")
+                setLastModified(nowMs - maxAgeMs - 1_000L)
+            }
+
+            AndroidFileTransfer.purgeStaleCacheFiles(
+                dir = tempDir,
+                protectFile = expiredProtected,
+                maxAgeMs = maxAgeMs,
+                keepNewestCount = 5,
+                nowMs = nowMs
+            )
+
+            assertTrue(expiredProtected.exists())
+            assertFalse(expiredOther.exists())
+            // Protected file was sorted last (index 7 >= 5) and skipped, while items 0..4 (top 5) remain
+            for (idx in 0..4) {
+                assertTrue("item_$idx should be kept", created[idx].exists())
+            }
+            assertFalse(created[5].exists())
+            assertFalse(created[6].exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

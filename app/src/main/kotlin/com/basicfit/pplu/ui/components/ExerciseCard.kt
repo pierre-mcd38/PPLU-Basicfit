@@ -87,7 +87,6 @@ fun ExerciseCard(
     exercise: ExerciseDefinition,
     selectedVariantIdx: Int,
     record: ExerciseRecord,
-    deloadConfig: DeloadConfig = DeloadConfig(),
     onSelectVariant: (Int) -> Unit,
     onMoveOrder: (Int) -> Unit,
     onStartRestTimer: (Int) -> Unit,
@@ -104,7 +103,8 @@ fun ExerciseCard(
     onSelectFeeling: (EffortFeeling?) -> Unit,
     onEnableDeload: () -> Unit,
     onUpdateNote: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    deloadConfig: DeloadConfig = DeloadConfig()
 ) {
     val haptics = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current

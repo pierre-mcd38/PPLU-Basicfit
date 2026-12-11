@@ -145,7 +145,7 @@ class PpluDatabaseMigrationTest {
             assertEquals(false, snap.sessionLogs.single().isDeload)
 
             repo.setCurrentFeeling(0, 0, 0, EffortFeeling.EASY)
-            val updated = repo.getSnapshot().records["0_0_0"]!!
+            val updated = requireNotNull(repo.getSnapshot().records["0_0_0"])
             assertEquals(EffortFeeling.EASY, updated.currentFeeling)
         } finally {
             migratedDb.close()

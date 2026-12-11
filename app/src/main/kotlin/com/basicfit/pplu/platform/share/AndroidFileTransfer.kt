@@ -13,6 +13,30 @@ import java.util.Locale
 
 object AndroidFileTransfer {
 
+    private const val CACHE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
+    private const val CACHE_KEEP_NEWEST = 5
+
+    internal fun purgeStaleCacheFiles(
+        dir: File,
+        protectFile: File? = null,
+        maxAgeMs: Long = CACHE_MAX_AGE_MS,
+        keepNewestCount: Int = CACHE_KEEP_NEWEST,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        val files = dir.listFiles()
+            ?.filter { it.isFile }
+            ?.sortedByDescending { it.lastModified() }
+            ?: return
+        val protectedPath = protectFile?.absolutePath
+        files.forEachIndexed { index, candidate ->
+            if (candidate.absolutePath == protectedPath) return@forEachIndexed
+            val isTooOld = (nowMs - candidate.lastModified()) > maxAgeMs
+            if (index >= keepNewestCount || isTooOld) {
+                candidate.delete()
+            }
+        }
+    }
+
     fun defaultJsonFilename(): String {
         val dateTag = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         return "pplu-performances-$dateTag.json"
@@ -36,6 +60,7 @@ object AndroidFileTransfer {
         val fileName = defaultJsonFilename()
         val file = File(dir, fileName)
         file.writeText(jsonContent, Charsets.UTF_8)
+        purgeStaleCacheFiles(dir, protectFile = file)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
         val intent = Intent(Intent.ACTION_SEND).apply {

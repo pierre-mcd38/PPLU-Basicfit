@@ -21,8 +21,8 @@ import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import kotlinx.serialization.encodeToString
 
 /**
- * Mapping bidirectionnel lossless entre BackupSnapshot (modèle domaine/JSON v6)
- * et RoomSnapshotBundle (6 tables SQLite).
+ * Mapping bidirectionnel lossless entre BackupSnapshot (modèle domaine/JSON v7)
+ * et RoomSnapshotBundle (7 tables SQLite).
  */
 object BackupRoomMapper {
 

@@ -10,7 +10,7 @@ data class BackupMetadataEntity(
     @ColumnInfo(name = "id")
     val id: Int = 1,
     @ColumnInfo(name = "schema_version")
-    val schemaVersion: Int = 6,
+    val schemaVersion: Int = 7,
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long = 0L
 )

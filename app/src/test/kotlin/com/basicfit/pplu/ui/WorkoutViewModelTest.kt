@@ -1,5 +1,6 @@
 package com.basicfit.pplu.ui
 
+import android.app.Application
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -13,6 +14,7 @@ import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.timer.RestTimerController
+import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.ui.components.UiSnackbarMessage
 import com.basicfit.pplu.ui.workout.WorkoutViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +40,7 @@ import org.junit.rules.TestRule
 import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -280,6 +283,35 @@ class WorkoutViewModelTest {
             awaitCondition { widgetRefreshCount > previousCount }
         } finally {
             msgJob.cancel()
+        }
+    }
+
+    @Test
+    fun archiveSessionStopsRunningRestTimer() {
+        RestTimerService.seedRunningStateForTest(90)
+        assertTrue(RestTimerService.state.value.isRunning)
+
+        val shadowApp = shadowOf(context as Application)
+        shadowApp.clearStartedServices()
+
+        val recaps = mutableListOf<WorkoutSessionLog>()
+        val recapJob = collectScope.launch {
+            viewModel.archivedSessionRecap.collect { recaps.add(it) }
+        }
+        try {
+            viewModel.updateSetMetric(0, 0, 0, 0, kg = "80", reps = "8", immediate = true)
+            awaitCondition {
+                viewModel.uiState.value.snapshot.records["0_0_0"]?.currentSets?.get(0)?.kg == "80"
+            }
+
+            viewModel.archiveSession(0)
+            awaitCondition { recaps.size == 1 }
+
+            val stoppedIntent = shadowApp.nextStartedService
+            assertEquals(RestTimerService.ACTION_STOP, stoppedIntent?.action)
+        } finally {
+            recapJob.cancel()
+            RestTimerService.resetStateForTest()
         }
     }
 }

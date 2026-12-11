@@ -62,6 +62,6 @@ class RestTimerController(private val appContext: Context) {
     }
 
     fun syncClock() {
-        RestTimerService.refreshSnapshotFromClock()
+        RestTimerService.refreshSnapshotFromClock(appContext)
     }
 }

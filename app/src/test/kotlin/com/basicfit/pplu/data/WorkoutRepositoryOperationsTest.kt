@@ -76,12 +76,11 @@ class WorkoutRepositoryOperationsTest {
         // Edit S2 reps & toggle S1/S2/S3 done
         repository.updateSetMetric(0, 0, 0, 1, reps = "7")
         repository.updateNote(0, 0, 0, "Siège cran 3")
-        val toggleRes = repository.toggleSetDone(0, 0, 0, 0)
-        assertNotNull(toggleRes)
-        assertTrue(toggleRes!!.nowDone)
+        val toggleRes = requireNotNull(repository.toggleSetDone(0, 0, 0, 0))
+        assertTrue(toggleRes.nowDone)
 
         val midSnap = repository.getSnapshot()
-        val rec = midSnap.records["0_0_0"]!!
+        val rec = requireNotNull(midSnap.records["0_0_0"])
         assertEquals("72.5", rec.currentSets[0].kg)
         assertEquals("7", rec.currentSets[1].reps)
         assertEquals("Siège cran 3", rec.note)
@@ -148,7 +147,7 @@ class WorkoutRepositoryOperationsTest {
         // 1. applyWeightToOpenSets updates only non-done sets
         val updatedCount = repository.applyWeightToOpenSets(0, 0, 0, "82.5")
         assertEquals(2, updatedCount)
-        val afterPlateApply = repository.getSnapshot().records["0_0_0"]!!
+        val afterPlateApply = requireNotNull(repository.getSnapshot().records["0_0_0"])
         assertEquals("80", afterPlateApply.currentSets[0].kg)
         assertTrue(afterPlateApply.currentSets[0].done)
         assertEquals("82.5", afterPlateApply.currentSets[1].kg)
@@ -157,10 +156,10 @@ class WorkoutRepositoryOperationsTest {
         // 2. clearCurrentSets -> restoreCurrentSets
         val previousSets = repository.clearCurrentSets(0, 0, 0)
         assertEquals("80", previousSets[0].kg)
-        assertTrue(repository.getSnapshot().records["0_0_0"]!!.currentSets.all { it.kg.isEmpty() && !it.done })
+        assertTrue(requireNotNull(repository.getSnapshot().records["0_0_0"]).currentSets.all { it.kg.isEmpty() && !it.done })
 
         repository.restoreCurrentSets(0, 0, 0, previousSets)
-        val restoredSets = repository.getSnapshot().records["0_0_0"]!!.currentSets
+        val restoredSets = requireNotNull(repository.getSnapshot().records["0_0_0"]).currentSets
         assertEquals(listOf(
             CurrentSetEntry("80", "8", true),
             CurrentSetEntry("82.5", "7", false),
@@ -170,10 +169,10 @@ class WorkoutRepositoryOperationsTest {
         // 3. deleteHistoryEntry -> insertHistoryEntry at exact index
         val removedHist = requireNotNull(repository.deleteHistoryEntry(0, 0, 0, 0))
         assertEquals("05/12/26", removedHist.date)
-        assertEquals(1, repository.getSnapshot().records["0_0_0"]!!.history.size)
+        assertEquals(1, requireNotNull(repository.getSnapshot().records["0_0_0"]).history.size)
 
         repository.insertHistoryEntry(0, 0, 0, 0, removedHist)
-        val restoredHist = repository.getSnapshot().records["0_0_0"]!!.history
+        val restoredHist = requireNotNull(repository.getSnapshot().records["0_0_0"]).history
         assertEquals(2, restoredHist.size)
         assertEquals("05/12/26", restoredHist[0].date)
         assertEquals(listOf(ArchivedSetEntry("77.5", "8")), restoredHist[0].sets)
@@ -219,13 +218,13 @@ class WorkoutRepositoryOperationsTest {
         val (applied, _) = repository.applyProgressionTarget(0, 0, 0, deload)
         assertTrue(applied)
 
-        val midRec = repository.getSnapshot().records["0_0_0"]!!
+        val midRec = requireNotNull(repository.getSnapshot().records["0_0_0"])
         assertEquals(EffortFeeling.TARGET, midRec.currentFeeling)
         assertEquals("60", midRec.currentSets[0].kg)
 
         val archiveRes = repository.archiveWorkoutSession(0, deload)
         assertTrue(requireNotNull(archiveRes.createdLog).isDeload)
-        val after = repository.getSnapshot().records["0_0_0"]!!
+        val after = requireNotNull(repository.getSnapshot().records["0_0_0"])
         assertEquals("01/12/26", after.lastDate)
         assertTrue(after.history.first().isDeload)
         assertEquals(EffortFeeling.TARGET, after.history.first().feeling)

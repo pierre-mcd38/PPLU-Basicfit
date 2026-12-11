@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.core.net.toUri
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +33,7 @@ class AutoBackupManager(
                 Result.failure(IllegalStateException("Aucun dossier d'auto-sauvegarde configuré"))
             }
 
-        val treeUri = runCatching { Uri.parse(rawTreeUri) }.getOrNull()
+        val treeUri = runCatching { rawTreeUri.toUri() }.getOrNull()
             ?: return@withContext Result.failure(IllegalArgumentException("URI de dossier invalide"))
 
         val resolver = context.contentResolver

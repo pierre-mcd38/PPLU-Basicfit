@@ -28,12 +28,14 @@ class RestTimerServiceTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        RestTimerService.elapsedClockMs = { android.os.SystemClock.elapsedRealtime() }
         stopServiceCleanly()
     }
 
     @After
     fun tearDown() {
         stopServiceCleanly()
+        RestTimerService.elapsedClockMs = { android.os.SystemClock.elapsedRealtime() }
     }
 
     private fun stopServiceCleanly() {
@@ -149,5 +151,38 @@ class RestTimerServiceTest {
         timerController.adjust(15)
         timerController.syncClock()
         timerController.stop()
+    }
+
+    @Test
+    fun refreshSnapshotFromClockUpdatesRemainingAndFinishesCleanlyAfterDoze() {
+        var nowMs = 10_000L
+        RestTimerService.elapsedClockMs = { nowMs }
+        val timerController = RestTimerController(context)
+        val beforeFinishedId = timerController.state.value.finishedEventId
+
+        sendAction(RestTimerService.ACTION_START) {
+            putExtra(RestTimerService.EXTRA_DURATION_SEC, 60)
+            putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+        }
+
+        // Advance 25s -> 35s remaining, still running
+        nowMs = 35_000L
+        timerController.syncClock()
+        val midState = RestTimerService.state.value
+        assertTrue(midState.isRunning)
+        assertFalse(midState.isPaused)
+        assertEquals(35, midState.remainingSec)
+
+        // Advance past deadline (Doze wakeup) -> cleanly finishes timer
+        nowMs = 75_000L
+        timerController.syncClock()
+        val finishedState = RestTimerService.state.value
+        assertFalse(finishedState.isRunning)
+        assertFalse(finishedState.isPaused)
+        assertEquals(0, finishedState.remainingSec)
+        assertEquals(beforeFinishedId + 1, finishedState.finishedEventId)
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        assertNotNull(shadowOf(nm).getNotification(RestTimerService.DONE_NOTIF_ID))
     }
 }

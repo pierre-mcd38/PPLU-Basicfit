@@ -84,4 +84,26 @@ class PpluProgramTest {
             }
         }
     }
+
+    @Test
+    fun backVolumeTargetAndAllWeeklyGroupSetTotalsMatchProgram() {
+        val backMetric = PpluProgram.volumeData[1]
+        assertEquals(15, backMetric.sets)
+        assertEquals("12-16 séries (9 Pull + 6 Upper)", backMetric.target)
+
+        val actualTotals = IntArray(PpluProgram.volumeData.size)
+        PpluProgram.workouts.forEachIndexed { wIdx, workout ->
+            workout.exercises.forEachIndexed { origIdx, ex ->
+                val groupIdx = requireNotNull(PpluProgram.volumeGroupIndexFor(wIdx, origIdx))
+                actualTotals[groupIdx] += ex.numSets
+            }
+        }
+        PpluProgram.volumeData.forEachIndexed { idx, metric ->
+            assertEquals(
+                "Volume group $idx (${metric.muscle}) target sets must match programmed sets",
+                metric.sets,
+                actualTotals[idx]
+            )
+        }
+    }
 }

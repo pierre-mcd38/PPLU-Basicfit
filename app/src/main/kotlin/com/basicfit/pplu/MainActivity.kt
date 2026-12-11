@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -192,10 +193,10 @@ private fun PpluRootScreen(
 
     var activeMainTab by rememberSaveable { mutableIntStateOf(0) }
     var initializedTab by rememberSaveable { mutableStateOf(false) }
-    var handledDeepLinkId by rememberSaveable { mutableStateOf(0L) }
+    var handledDeepLinkId by rememberSaveable { mutableLongStateOf(0L) }
     var showStorySheet by remember { mutableStateOf(false) }
     var pendingRecapLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
-    var lastFinishedTimerId by remember { mutableStateOf(0L) }
+    var lastFinishedTimerId by remember { mutableLongStateOf(0L) }
     var askedNotifOnce by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(deepLinkTarget) {

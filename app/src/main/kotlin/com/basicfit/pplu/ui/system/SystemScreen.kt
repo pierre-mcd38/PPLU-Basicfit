@@ -184,7 +184,7 @@ fun SystemScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Carte Sauvegarde Room & Import/Export JSON v5/v6
+        // 1. Carte Sauvegarde Room & Import/Export JSON v5/v6/v7
         item(key = "sys-backup") {
             SystemSectionCard(
                 title = "Sauvegarde Room & JSON",

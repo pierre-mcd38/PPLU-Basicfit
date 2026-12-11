@@ -13,4 +13,6 @@
     <string name="widget_qg_description">Prochaine séance, série hebdomadaire et suivi 7 jours (redimensionnable)</string>
     <string name="widget_express_label">PPLU — Barre Express</string>
     <string name="widget_express_description">Bandeau compact 4×1 avec flamme de série et accès rapide (redimensionnable)</string>
+    <string name="widget_loading_title">PPLU</string>
+    <string name="widget_loading_subtitle">Chargement…</string>
 </resources>

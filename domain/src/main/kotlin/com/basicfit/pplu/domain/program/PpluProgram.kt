@@ -811,7 +811,7 @@ object PpluProgram {
 
     val volumeData: List<VolumeMetric> = listOf(
         VolumeMetric("Pectoraux (Moyen & Claviculaire)", 12, "10-14 séries (6 Push + 6 Upper)"),
-        VolumeMetric("Dos (Grand Dorsal, Trapèzes, Rhomboïdes)", 12, "10-14 séries (6 Pull + 6 Upper)"),
+        VolumeMetric("Dos (Grand Dorsal, Trapèzes, Rhomboïdes)", 15, "12-16 séries (9 Pull + 6 Upper)"),
         VolumeMetric("Épaules (Antérieur, Latéral, Postérieur)", 12, "10-14 séries (6 Push + 3 Pull + 3 Upper)"),
         VolumeMetric("Biceps & Brachio-radial (Avant-bras)", 9, "8-12 séries (6 Pull + 3 Upper)"),
         VolumeMetric("Triceps (Chef Long, Latéral & Médial)", 9, "8-12 séries (6 Push + 3 Upper)"),

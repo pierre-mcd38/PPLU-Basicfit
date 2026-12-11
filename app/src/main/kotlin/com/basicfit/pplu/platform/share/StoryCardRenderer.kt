@@ -13,7 +13,9 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
 import android.text.TextPaint
+import androidx.annotation.ColorInt
 import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
 import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.BackupSnapshot
@@ -34,17 +36,74 @@ object StoryCardRenderer {
     private const val WIDTH = 1080
     private const val HEIGHT = 1920
 
+    @ColorInt
+    private const val COLOR_BG = 0xFF090B10.toInt()
+    @ColorInt
+    private const val COLOR_GLOW_PRIMARY_SOFT = 0x2A7C6CF6
+    @ColorInt
+    private const val COLOR_GLOW_PRIMARY = 0x2E7C6CF6
+    @ColorInt
+    private const val COLOR_GLOW_EMERALD = 0x2422C58B
+    @ColorInt
+    private const val COLOR_PRIMARY = 0xFF7C6CF6.toInt()
+    @ColorInt
+    private const val COLOR_EMERALD = 0xFF22C58B.toInt()
+    @ColorInt
+    private const val COLOR_TEXT_PRIMARY = 0xFFF1F5F9.toInt()
+    @ColorInt
+    private const val COLOR_TEXT_SECONDARY = 0xFF94A3B8.toInt()
+    @ColorInt
+    private const val COLOR_CARD_BG = 0xFF121620.toInt()
+    @ColorInt
+    private const val COLOR_CARD_BORDER = 0xFF263044.toInt()
+    @ColorInt
+    private const val COLOR_PRIMARY_LIGHT = 0xFFB5ADFF.toInt()
+    @ColorInt
+    private const val COLOR_INFO_LIGHT = 0xFF38BDF8.toInt()
+    @ColorInt
+    private const val COLOR_WARNING = 0xFFF59E0B.toInt()
+    @ColorInt
+    private const val COLOR_TEXT_MUTED = 0xFF64748B.toInt()
+    @ColorInt
+    private const val COLOR_TEXT_BODY = 0xFFCBD5E1.toInt()
+    @ColorInt
+    private const val COLOR_WARNING_BG = 0xFF2D2312.toInt()
+    @ColorInt
+    private const val COLOR_WARNING_TEXT = 0xFFFCD34D.toInt()
+    @ColorInt
+    private const val COLOR_PRIMARY_CONTAINER = 0xFF242048.toInt()
+    @ColorInt
+    private const val COLOR_TEXT_CHIP = 0xFFE2E8F0.toInt()
+    @ColorInt
+    private const val COLOR_SURFACE_ALT = 0xFF1A202E.toInt()
+    @ColorInt
+    private const val COLOR_EMERALD_LIGHT = 0xFF6EE7B7.toInt()
+    @ColorInt
+    private const val COLOR_EMERALD_BG = 0xFF102B24.toInt()
+    @ColorInt
+    private const val COLOR_BAR_TRACK = 0xFF232B3D.toInt()
+
+    private data class RecapKpiCardSpec(
+        val left: Float,
+        val top: Float,
+        val width: Float,
+        val height: Float,
+        val label: String,
+        val value: String,
+        @ColorInt val accentColor: Int
+    )
+
     fun renderWorkoutBitmap(snapshot: BackupSnapshot, workoutIdx: Int): Bitmap {
         val safeIdx = workoutIdx.coerceIn(PpluProgram.workouts.indices)
         val workout = PpluProgram.workouts[safeIdx]
         val order = snapshot.exerciseOrder[safeIdx.toString()] ?: PpluProgram.defaultOrder(safeIdx)
 
-        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(WIDTH, HEIGHT)
         val canvas = Canvas(bitmap)
 
         // Fond Obsidian profond + halo Indigo subtil en haut
         val bgPaint = Paint().apply {
-            color = Color.parseColor("#090B10")
+            color = COLOR_BG
             style = Paint.Style.FILL
         }
         canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), bgPaint)
@@ -54,7 +113,7 @@ object StoryCardRenderer {
                 WIDTH * 0.85f,
                 140f,
                 680f,
-                Color.parseColor("#2A7C6CF6"),
+                COLOR_GLOW_PRIMARY_SOFT,
                 Color.TRANSPARENT,
                 Shader.TileMode.CLAMP
             )
@@ -68,8 +127,8 @@ object StoryCardRenderer {
                 0f,
                 WIDTH.toFloat(),
                 0f,
-                Color.parseColor("#7C6CF6"),
-                Color.parseColor("#22C58B"),
+                COLOR_PRIMARY,
+                COLOR_EMERALD,
                 Shader.TileMode.CLAMP
             )
         }
@@ -77,14 +136,14 @@ object StoryCardRenderer {
 
         // En-tête séance
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F1F5F9")
+            color = COLOR_TEXT_PRIMARY
             textSize = 40f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         canvas.drawText(workout.title, 44f, 68f, titlePaint)
 
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#94A3B8")
+            color = COLOR_TEXT_SECONDARY
             textSize = 21f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
@@ -98,16 +157,16 @@ object StoryCardRenderer {
         val cardH = minOf(310f, slotH - 12f)
 
         val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#121620")
+            color = COLOR_CARD_BG
             style = Paint.Style.FILL
         }
         val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#263044")
+            color = COLOR_CARD_BORDER
             style = Paint.Style.STROKE
             strokeWidth = 2f
         }
         val accentStripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#7C6CF6")
+            color = COLOR_PRIMARY
             style = Paint.Style.FILL
         }
 
@@ -140,12 +199,12 @@ object StoryCardRenderer {
             var yBio = y + (if (isCompact) 149f else 165f)
 
             val exTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#F1F5F9")
+                color = COLOR_TEXT_PRIMARY
                 textSize = titleSize
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             val tagPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#B5ADFF")
+                color = COLOR_PRIMARY_LIGHT
                 textSize = 17f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
@@ -168,7 +227,7 @@ object StoryCardRenderer {
             )
 
             val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#B5ADFF")
+                color = COLOR_PRIMARY_LIGHT
                 textSize = metaSize
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
@@ -182,7 +241,7 @@ object StoryCardRenderer {
             )
 
             val gripPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#38BDF8")
+                color = COLOR_INFO_LIGHT
                 textSize = gripSize
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
@@ -199,14 +258,14 @@ object StoryCardRenderer {
             var perfLine: String
             if (curPerf.isNotEmpty()) {
                 perfLine = "Aujourd'hui : $curPerf"
-                perfColor = Color.parseColor("#22C58B")
+                perfColor = COLOR_EMERALD
             } else if (lastPerf.isNotEmpty()) {
                 val ratioNote = if (isPulley && curRatio != lastRatio) " • ${lastRatio}:1→${curRatio}:1" else ""
                 perfLine = "Dernière (${rec.lastDate ?: "Archivée"}$ratioNote) : $lastPerf"
-                perfColor = Color.parseColor("#F59E0B")
+                perfColor = COLOR_WARNING
             } else {
                 perfLine = "Perf : Aucune série enregistrée"
-                perfColor = Color.parseColor("#64748B")
+                perfColor = COLOR_TEXT_MUTED
             }
             if (rec.note.isNotBlank()) {
                 perfLine += "  |  Note : ${rec.note.trim()}"
@@ -220,7 +279,7 @@ object StoryCardRenderer {
             drawEllipsizedText(canvas, perfLine, 62f, yPerf, 956f, perfPaint)
 
             val bioPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#CBD5E1")
+                color = COLOR_TEXT_BODY
                 textSize = bioSize
             }
             val bioText = variant.bio.ifBlank { ex.bio }
@@ -251,12 +310,12 @@ object StoryCardRenderer {
         val safeIdx = log.workoutIdx.coerceIn(PpluProgram.workouts.indices)
         val workout = PpluProgram.workouts[safeIdx]
 
-        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(WIDTH, HEIGHT)
         val canvas = Canvas(bitmap)
 
         // Fond Obsidian profond + halos Indigo & Emerald
         val bgPaint = Paint().apply {
-            color = Color.parseColor("#090B10")
+            color = COLOR_BG
             style = Paint.Style.FILL
         }
         canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), bgPaint)
@@ -266,7 +325,7 @@ object StoryCardRenderer {
                 WIDTH * 0.88f,
                 160f,
                 740f,
-                Color.parseColor("#2E7C6CF6"),
+                COLOR_GLOW_PRIMARY,
                 Color.TRANSPARENT,
                 Shader.TileMode.CLAMP
             )
@@ -278,7 +337,7 @@ object StoryCardRenderer {
                 WIDTH * 0.14f,
                 HEIGHT - 220f,
                 680f,
-                Color.parseColor("#2422C58B"),
+                COLOR_GLOW_EMERALD,
                 Color.TRANSPARENT,
                 Shader.TileMode.CLAMP
             )
@@ -292,8 +351,8 @@ object StoryCardRenderer {
                 0f,
                 WIDTH.toFloat(),
                 0f,
-                Color.parseColor("#7C6CF6"),
-                Color.parseColor("#22C58B"),
+                COLOR_PRIMARY,
+                COLOR_EMERALD,
                 Shader.TileMode.CLAMP
             )
         }
@@ -301,7 +360,7 @@ object StoryCardRenderer {
 
         // Eyebrow + badges
         val eyebrowPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#94A3B8")
+            color = COLOR_TEXT_SECONDARY
             textSize = 24f
             letterSpacing = 0.14f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -315,9 +374,9 @@ object StoryCardRenderer {
                 label = "DELOAD",
                 rightX = rightBadgeX,
                 centerY = 108f,
-                bgColor = Color.parseColor("#2D2312"),
-                borderColor = Color.parseColor("#F59E0B"),
-                textColor = Color.parseColor("#FCD34D")
+                bgColor = COLOR_WARNING_BG,
+                borderColor = COLOR_WARNING,
+                textColor = COLOR_WARNING_TEXT
             ) - 14f
         }
         drawPillBadge(
@@ -325,21 +384,21 @@ object StoryCardRenderer {
             label = "RECAP SÉANCE",
             rightX = rightBadgeX,
             centerY = 108f,
-            bgColor = Color.parseColor("#242048"),
-            borderColor = Color.parseColor("#7C6CF6"),
-            textColor = Color.parseColor("#B5ADFF")
+            bgColor = COLOR_PRIMARY_CONTAINER,
+            borderColor = COLOR_PRIMARY,
+            textColor = COLOR_PRIMARY_LIGHT
         )
 
         // Grand titre séance
         val heroTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F1F5F9")
+            color = COLOR_TEXT_PRIMARY
             textSize = 96f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         canvas.drawText(workout.shortTab, 64f, 240f, heroTitlePaint)
 
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#94A3B8")
+            color = COLOR_TEXT_SECONDARY
             textSize = 26f
         }
         drawEllipsizedText(canvas, workout.subtitle, 64f, 294f, WIDTH - 128f, subtitlePaint)
@@ -347,7 +406,7 @@ object StoryCardRenderer {
         // Chip date
         val dateText = log.dateLabel.ifBlank { "Séance archivée" }
         val dateTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#E2E8F0")
+            color = COLOR_TEXT_CHIP
             textSize = 26f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -355,11 +414,11 @@ object StoryCardRenderer {
         val dateChipW = dateTextPaint.measureText(dateText) + datePadX * 2f
         val dateChipRect = RectF(64f, 336f, 64f + dateChipW, 396f)
         val chipBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1A202E")
+            color = COLOR_SURFACE_ALT
             style = Paint.Style.FILL
         }
         val chipBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#263044")
+            color = COLOR_CARD_BORDER
             style = Paint.Style.STROKE
             strokeWidth = 2f
         }
@@ -369,11 +428,11 @@ object StoryCardRenderer {
 
         // Grille 2x2 KPI
         val cardFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#121620")
+            color = COLOR_CARD_BG
             style = Paint.Style.FILL
         }
         val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#263044")
+            color = COLOR_CARD_BORDER
             style = Paint.Style.STROKE
             strokeWidth = 2.5f
         }
@@ -389,34 +448,58 @@ object StoryCardRenderer {
         val prValue = "${log.prCount}"
 
         drawRecapKpiCard(
-            canvas, 64f, gridTop, cardW, cardH,
-            label = "DURÉE",
-            value = durationValue,
-            accentHex = "#38BDF8",
+            canvas = canvas,
+            spec = RecapKpiCardSpec(
+                left = 64f,
+                top = gridTop,
+                width = cardW,
+                height = cardH,
+                label = "DURÉE",
+                value = durationValue,
+                accentColor = COLOR_INFO_LIGHT
+            ),
             cardFillPaint = cardFillPaint,
             cardBorderPaint = cardBorderPaint
         )
         drawRecapKpiCard(
-            canvas, 64f + cardW + gridGap, gridTop, cardW, cardH,
-            label = "TONNAGE",
-            value = tonnageValue,
-            accentHex = "#F59E0B",
+            canvas = canvas,
+            spec = RecapKpiCardSpec(
+                left = 64f + cardW + gridGap,
+                top = gridTop,
+                width = cardW,
+                height = cardH,
+                label = "TONNAGE",
+                value = tonnageValue,
+                accentColor = COLOR_WARNING
+            ),
             cardFillPaint = cardFillPaint,
             cardBorderPaint = cardBorderPaint
         )
         drawRecapKpiCard(
-            canvas, 64f, gridTop + cardH + gridGap, cardW, cardH,
-            label = "SÉRIES",
-            value = setsValue,
-            accentHex = "#7C6CF6",
+            canvas = canvas,
+            spec = RecapKpiCardSpec(
+                left = 64f,
+                top = gridTop + cardH + gridGap,
+                width = cardW,
+                height = cardH,
+                label = "SÉRIES",
+                value = setsValue,
+                accentColor = COLOR_PRIMARY
+            ),
             cardFillPaint = cardFillPaint,
             cardBorderPaint = cardBorderPaint
         )
         drawRecapKpiCard(
-            canvas, 64f + cardW + gridGap, gridTop + cardH + gridGap, cardW, cardH,
-            label = "PR DU JOUR",
-            value = prValue,
-            accentHex = if (log.prCount > 0) "#22C58B" else "#94A3B8",
+            canvas = canvas,
+            spec = RecapKpiCardSpec(
+                left = 64f + cardW + gridGap,
+                top = gridTop + cardH + gridGap,
+                width = cardW,
+                height = cardH,
+                label = "PR DU JOUR",
+                value = prValue,
+                accentColor = if (log.prCount > 0) COLOR_EMERALD else COLOR_TEXT_SECONDARY
+            ),
             cardFillPaint = cardFillPaint,
             cardBorderPaint = cardBorderPaint
         )
@@ -429,7 +512,7 @@ object StoryCardRenderer {
         canvas.drawRoundRect(highlightRect, 28f, 28f, cardBorderPaint)
 
         val sectionHeaderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (log.prCount > 0) Color.parseColor("#6EE7B7") else Color.parseColor("#B5ADFF")
+            color = if (log.prCount > 0) COLOR_EMERALD_LIGHT else COLOR_PRIMARY_LIGHT
             textSize = 24f
             letterSpacing = 0.10f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -438,7 +521,7 @@ object StoryCardRenderer {
         canvas.drawText(sectionTitle, 102f, highlightTop + 56f, sectionHeaderPaint)
 
         val dividerPaint = Paint().apply {
-            color = Color.parseColor("#263044")
+            color = COLOR_CARD_BORDER
             strokeWidth = 2f
         }
         canvas.drawLine(102f, highlightTop + 82f, WIDTH - 102f, highlightTop + 82f, dividerPaint)
@@ -450,25 +533,25 @@ object StoryCardRenderer {
                 val rowStartY = highlightTop + 144f
                 val rowStep = 104f
                 val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#F1F5F9")
+                    color = COLOR_TEXT_PRIMARY
                     textSize = 28f
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 }
                 val perfPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#6EE7B7")
+                    color = COLOR_EMERALD_LIGHT
                     textSize = 25f
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 }
                 val rowBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#1A202E")
+                    color = COLOR_SURFACE_ALT
                     style = Paint.Style.FILL
                 }
                 val badgeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#102B24")
+                    color = COLOR_EMERALD_BG
                     style = Paint.Style.FILL
                 }
                 val badgeBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#22C58B")
+                    color = COLOR_EMERALD
                     style = Paint.Style.STROKE
                     strokeWidth = 2f
                 }
@@ -491,7 +574,7 @@ object StoryCardRenderer {
 
                 if (log.prHighlights.size > maxVisible) {
                     val morePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.parseColor("#94A3B8")
+                        color = COLOR_TEXT_SECONDARY
                         textSize = 24f
                         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                     }
@@ -506,7 +589,7 @@ object StoryCardRenderer {
             }
             log.prCount > 0 -> {
                 val msgPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#F1F5F9")
+                    color = COLOR_TEXT_PRIMARY
                     textSize = 36f
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 }
@@ -517,7 +600,7 @@ object StoryCardRenderer {
                     msgPaint
                 )
                 val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#94A3B8")
+                    color = COLOR_TEXT_SECONDARY
                     textSize = 26f
                 }
                 canvas.drawText(
@@ -529,7 +612,7 @@ object StoryCardRenderer {
             }
             else -> {
                 val msgPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#F1F5F9")
+                    color = COLOR_TEXT_PRIMARY
                     textSize = 36f
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 }
@@ -546,7 +629,7 @@ object StoryCardRenderer {
                 }
                 val pct = (ratio * 100f).roundToInt()
                 val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#94A3B8")
+                    color = COLOR_TEXT_SECONDARY
                     textSize = 26f
                 }
                 canvas.drawText(
@@ -556,14 +639,14 @@ object StoryCardRenderer {
                     subPaint
                 )
                 val barBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#232B3D")
+                    color = COLOR_BAR_TRACK
                     style = Paint.Style.FILL
                 }
                 val barFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     shader = LinearGradient(
                         102f, 0f, WIDTH - 102f, 0f,
-                        Color.parseColor("#7C6CF6"),
-                        Color.parseColor("#22C58B"),
+                        COLOR_PRIMARY,
+                        COLOR_EMERALD,
                         Shader.TileMode.CLAMP
                     )
                 }
@@ -579,7 +662,7 @@ object StoryCardRenderer {
         if (streakWeeks > 0) {
             val streakLabel = "🔥 $streakWeeks sem. de régularité"
             val streakTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#FCD34D")
+                color = COLOR_WARNING_TEXT
                 textSize = 28f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
@@ -587,11 +670,11 @@ object StoryCardRenderer {
             val streakLeft = (WIDTH - streakW) / 2f
             val streakRect = RectF(streakLeft, HEIGHT - 186f, streakLeft + streakW, HEIGHT - 122f)
             val streakBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#2D2312")
+                color = COLOR_WARNING_BG
                 style = Paint.Style.FILL
             }
             val streakBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#F59E0B")
+                color = COLOR_WARNING
                 style = Paint.Style.STROKE
                 strokeWidth = 2f
             }
@@ -601,7 +684,7 @@ object StoryCardRenderer {
         }
 
         val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#64748B")
+            color = COLOR_TEXT_MUTED
             textSize = 22f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -618,6 +701,7 @@ object StoryCardRenderer {
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
+        AndroidFileTransfer.purgeStaleCacheFiles(dir, protectFile = file)
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
@@ -673,41 +757,35 @@ object StoryCardRenderer {
 
     private fun drawRecapKpiCard(
         canvas: Canvas,
-        left: Float,
-        top: Float,
-        width: Float,
-        height: Float,
-        label: String,
-        value: String,
-        accentHex: String,
+        spec: RecapKpiCardSpec,
         cardFillPaint: Paint,
         cardBorderPaint: Paint
     ) {
-        val rect = RectF(left, top, left + width, top + height)
+        val rect = RectF(spec.left, spec.top, spec.left + spec.width, spec.top + spec.height)
         canvas.drawRoundRect(rect, 28f, 28f, cardFillPaint)
         canvas.drawRoundRect(rect, 28f, 28f, cardBorderPaint)
 
         val stripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor(accentHex)
+            color = spec.accentColor
             style = Paint.Style.FILL
         }
-        val stripeRect = RectF(left + 28f, top + 28f, left + 76f, top + 36f)
+        val stripeRect = RectF(spec.left + 28f, spec.top + 28f, spec.left + 76f, spec.top + 36f)
         canvas.drawRoundRect(stripeRect, 4f, 4f, stripePaint)
 
         val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#94A3B8")
+            color = COLOR_TEXT_SECONDARY
             textSize = 23f
             letterSpacing = 0.08f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText(label, left + 28f, top + 84f, labelPaint)
+        canvas.drawText(spec.label, spec.left + 28f, spec.top + 84f, labelPaint)
 
         val valuePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor(accentHex)
+            color = spec.accentColor
             textSize = 56f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        drawEllipsizedText(canvas, value, left + 28f, top + 164f, width - 56f, valuePaint)
+        drawEllipsizedText(canvas, spec.value, spec.left + 28f, spec.top + 164f, spec.width - 56f, valuePaint)
     }
 
     private fun drawPillBadge(

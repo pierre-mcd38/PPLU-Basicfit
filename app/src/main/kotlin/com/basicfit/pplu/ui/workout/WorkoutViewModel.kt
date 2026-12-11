@@ -420,6 +420,7 @@ class WorkoutViewModel(
             if (res.archivedExercisesCount == 0) {
                 emitMessage("Saisissez au moins une série avant d'archiver")
             } else {
+                timerController.stop()
                 val prSuffix = res.createdLog?.prCount?.takeIf { it > 0 }?.let { " • $it PR" }.orEmpty()
                 val deloadSuffix = if (deload.enabled) " • Deload" else ""
                 emitMessage("Séance $shortName archivée (${res.archivedExercisesCount} exo(s)$prSuffix$deloadSuffix)")
