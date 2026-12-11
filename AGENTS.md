@@ -10,6 +10,7 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
 - **Format des plans pour l'utilisateur** : décrire uniquement les changements concrets et fonctionnels (ex. « ajouter un graphique », « rendre l'objectif cliquable »), **sans citer de noms de fichiers, classes, modules ni jargon technique**, sauf demande explicite.
 - **Validation avant action & Git** : toujours proposer un plan concret et attendre le feu vert de l'utilisateur avant d'agir ; dès que l'utilisateur valide le plan ou la modification, exécuter, vérifier (tests et compilation) et pousser directement sur Git dans la foulée sans redemander confirmation (sauf instruction contraire).
 - **Tests & vérification systématiques** : toujours lancer les tests et vérifier que le projet compile proprement avant de conclure ou de pousser sur Git.
+- **Maintien à jour du `README.md`** : à chaque changement fonctionnel ou d'architecture notable, mettre à jour `README.md` proprement — actualiser ce qui change et ajouter ce qui manque, tout en restant concis et sans surcharger le document.
 - **Alimentation continue des règles** : lorsque l'utilisateur formule une nouvelle préférence, contrainte produit ou règle durable pour ce projet, l'ajouter directement dans ce fichier `AGENTS.md` pour qu'elle s'applique aux prochaines conversations.
 
 ---
@@ -28,11 +29,11 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
 ## 3. Contexte technique & Build
 
 - **Architecture Gradle multi-modules** :
-  - `:domain` (`domain/`, Kotlin JVM pur) : programme `PpluProgram` v7 (`PUSH`, `PULL`, `LEGS`, `UPPER`, 3 variantes/exercice, `volumeData`, `biomechanicsRules`, `orderGroup` + verrous), modèles (`ProgramModels`, `TrackingModels`, `WorkoutCalculations`) et moteurs (`ProgressionEngine`, `WarmupCalculator`, `PulleyCalculator`, `SetValidationEngine`, `WorkoutAnalyticsEngine`, `BackupMigrator`).
+  - `:domain` (`domain/`, Kotlin JVM pur) : programme `PpluProgram` v7 (`PUSH`, `PULL`, `LEGS`, `UPPER`, 3 variantes/exercice, `volumeData`, `biomechanicsRules`, `orderGroup` + verrous), modèles (`ProgramModels`, `TrackingModels`, `WorkoutCalculations`) et moteurs (`ProgressionEngine`, `WarmupCalculator`, `PulleyCalculator`, `PlateCalculator`, `SetValidationEngine`, `WorkoutAnalyticsEngine`, `BackupMigrator`).
   - `:app` (`app/`, Android `com.basicfit.pplu.kt`, `compileSdk`/`targetSdk` 36, `minSdk` 26, AGP `8.9.1`, Kotlin `2.1.10`, Gradle `8.11.1`) :
-    - Persistance Room v2 (`PpluDatabase` avec `MIGRATION_1_2` et schémas dans `app/schemas/`, `PpluDao` avec requêtes ciblées, entités incluant `workout_session_log`), `UserPreferencesStore` (DataStore), `WorkoutRepository`.
-    - Plateforme : `RestTimerService` (`ForegroundService` `specialUse` + `AlarmManager` + Now Bar), `StoryCardRenderer` (PNG 9:16), `AndroidFileTransfer`, `AutoBackupManager` (sauvegarde automatique SAF).
-    - Interface : thème sombre Obsidian, navigation bas 5 onglets avec reprise intelligente de séance, saisies avec *debounce* 250 ms et protection du focus, tableau de bord Activité & Régularité (28j, volume réel 7j vs cible).
+    - Persistance Room v4 (`PpluDatabase` avec `MIGRATION_1_2` à `MIGRATION_3_4` et schémas dans `app/schemas/`, `PpluDao` avec requêtes ciblées, entités incluant `workout_session_log`), `UserPreferencesStore` (DataStore), `WorkoutRepository`.
+    - Plateforme : `RestTimerService` (`ForegroundService` `specialUse` + `AlarmManager` + Now Bar), `HealthConnectManager`, widgets Glance (`PpluExpressWidget`, `PpluStreakWidget`), raccourcis d'application, `StoryCardRenderer` (PNG 9:16), `AndroidFileTransfer`, `AutoBackupManager` (sauvegarde automatique SAF).
+    - Interface : thème sombre Obsidian, navigation bas 5 onglets avec reprise intelligente de séance, saisies avec *debounce* 250 ms et protection du focus, `RecapStoryBottomSheet` et tableau de bord Activité & Régularité (28j, volume réel 7j vs cible).
 - **CI/CD & Signature (`.github/workflows/build-android.yml`)** :
   - Keystore `app/pplu-debug.keystore` (override optionnel via secrets `PPLU_KEYSTORE_BASE64` / `PPLU_STORE_*`).
   - `versionCode = maxOf(300, 300 + ciRunNumber)`, `versionName = "3.0.$ciRunNumber"`, GitHub Release `v3.0.<run>` compatible Obtainium.

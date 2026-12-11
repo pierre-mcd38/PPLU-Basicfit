@@ -1,83 +1,72 @@
-# 📱 PPLU Basic-Fit • Application Android Native (Kotlin & Jetpack Compose)
+# 📱 PPLU Basic-Fit
 
-**PPLU Basic-Fit** est une application mobile Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **100 % hors-ligne**, conçue pour suivre ses séances de musculation en salle de manière fluide, rapide et sans aucune distraction.
-
-Contrairement aux applications commerciales lourdes qui imposent création de compte, abonnement, connexion Internet permanente et clics superflus pour saisir une série, cette application a été pensée autour d'un seul principe : **zéro friction pendant l'entraînement**.
+Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **100 % hors-ligne** pour suivre ses séances de musculation en salle sans compte, sans abonnement et sans friction.
 
 ---
 
-## 🎯 Fonctionnalités principales
+## 🎯 Fonctionnalités
 
-### 1. Interface pensée pour la salle (Utilisation à une main)
-- **Navigation au pouce & ouverture intelligente** : Barre d'onglets fixe en bas de l'écran permettant de basculer instantanément entre les 4 séances (`PUSH`, `PULL`, `LEGS`, `UPPER`) et l'onglet `⚙️ SYSTÈME`, avec reprise automatique sur la séance en cours ou la suivante dans la rotation.
-- **Saisie directe fluide** : Champs `KG` et `REPS` optimisés pour le pavé numérique mobile sans perte de focus, avec écriture SQLite ciblée et *debounce*.
-- **Variantes intégrées (`Principal`, `V1`, `V2`)** : Bascule instantanée entre machines/exercices équivalents si un poste est occupé, avec mémoire indépendante de charges, notes et historique par variante.
-- **Ordre biomécanique sécurisé (`↑` / `↓` / `🔒`)** : Les exercices d'ancrage restent verrouillés en position optimale tandis que les exercices d'un même groupe biomécanique peuvent être réorganisés à la volée.
-- **Suivi de séance en direct** : Progression des séries validées, jauge d'avancement et durée écoulée depuis le début de la séance.
-- **Mode « Screen » (Vue condensée 1 écran)** : Condense toute la séance, les variantes et les performances du jour sur un seul écran sans défilement.
+### Entraînement en salle (une main)
+- **4 séances + reprise intelligente** : navigation en bas d'écran (`PUSH`, `PULL`, `LEGS`, `UPPER`, `⚙️ SYSTÈME`) avec ouverture sur la séance active ou suivante, plus **raccourcis directs** depuis l'icône Android.
+- **Saisie rapide sans friction** : champs `KG` / `REPS` avec boutons `−` / `+` (`±1 kg` partout, `±1` rep), validation tout-en-un `✓` (auto-complétion + lancement auto du repos) et annulation rapide (*Undo*).
+- **3 variantes par exercice (`Principal`, `V1`, `V2`)** : bascule instantanée avec charges, notes et historique indépendants.
+- **Ordre biomécanique sécurisé** : exercices d'ancrage verrouillés (`🔒`) et réorganisation à la volée (`↑` / `↓`) au sein d'un même groupe.
+- **Outils intégrés** : conversion poulie `1:1 | 2:1`, calculateur de disques à charger et mode condensé 1 écran (**Screen**).
 
-### 2. Surcharge progressive, échauffement & poulies Basic-Fit
-- **Calculateur d'échauffement intelligent (`🔥 Chauffe`)** : Adapte le protocole de chauffe selon la position de l'exercice et lance directement les temps de repos courts.
-- **Coach de Double Progression automatique (1 tap)** : Analyse les performances archivées par rapport à la fourchette cible, indique l'objectif du jour (`Monter la charge` ou `Garder la charge & viser +1 rep`) et permet de l'appliquer en 1 tap aux séries non validées.
-- **Validation tout-en-un `✓`** : Marque la série validée, auto-complète les champs vides si besoin (depuis la série précédente ou l'historique) et démarre automatiquement le chronomètre de repos calibré.
-- **Conversion poulie `1:1 | 2:1`** : Supporte les poulies démultipliées (tours Basic-Fit / Matrix) avec conversion automatique `×2` / `÷2` et arrondi à `0.5 kg`.
-- **Notes de réglages & Historique multi-dates** : Mémorisation par machine (cran de siège, hauteur poulie) et archivage daté consultable/copiable/supprimable.
+### Coaching & Suivi
+- **Double progression en 1 tap** : objectif du jour calculé depuis l'historique, détection de stagnation / conseil de décharge (*deload*) et suivi du ressenti d'effort (**RIR**).
+- **Échauffement & mémoire machine** : calculateur `🔥 Chauffe` adapté à la position de l'exercice, notes de réglages et historique multi-dates.
+- **Tableau de bord Activité & Régularité** : calendrier 28 jours, streak, tonnage, durée moyenne et volume hebdomadaire réel sur 7 jours vs cible.
 
-### 3. Chronomètre de repos natif & Samsung Now Bar
-- **Pilule chronomètre flottante** : Toujours accessible au-dessus de la barre de navigation.
-- **Service natif Android (`RestTimerService`)** : `ForegroundService` (`specialUse`) + `AlarmManager` avec **Live Updates / Samsung Now Bar (One UI 8+, Android 16)** et contrôles directs (`Pause / Reprendre`, `Arrêter`) synchronisés avec l'interface.
-- **Maintien de l'écran actif** : Option `FLAG_KEEP_SCREEN_ON` activable depuis la barre supérieure pour éviter la mise en veille entre les séries.
+### Chrono natif, Widgets & Santé Connect
+- **Chronomètre natif & Samsung Now Bar** : pilule flottante et service Android compatible **Live Updates / Now Bar** (One UI 8+, Android 16) avec contrôles épurés (`Pause / Reprendre`, `Arrêter`) et maintien de l'écran actif.
+- **Widgets d'écran d'accueil adaptatifs** : Express (`4×1`), Flamme (`2×2`), Standard (`4×2`) et QG (`4×3`).
+- **Health Connect** : synchronisation optionnelle des séances terminées vers Santé Connect.
 
-### 4. Partage Story 9:16 & Portabilité JSON
-- **Générateur de fiche PNG HD (`1080×1920`)** : Rendu natif Canvas Android (`StoryCardRenderer`) avec aperçu et partage vers les autres applications.
-- **Persistance locale Room v2 + DataStore & Auto-backup SAF** : Sauvegarde 100 % locale sans réseau ni compte, export/import `.json` rétrocompatible `v5`/`v6`/`v7` (`BackupMigrator`), auto-sauvegarde silencieuse configurable vers un dossier SAF après chaque séance, plus tableau de bord d'activité (calendrier 28j, streak, tonnage, durée moyenne et volume hebdomadaire réel sur 7 jours).
+### Bilan, Partage & Sauvegarde locale
+- **Récapitulatif & Story 9:16** : bilan de fin de séance et fiche **PNG HD (`1080×1920`)** prête à partager.
+- **100 % local & portable** : base Room v4 + DataStore, export/import `.json` rétrocompatible `v5`/`v6`/`v7` et auto-sauvegarde SAF configurable.
 
 ---
 
-## 🗂️ Architecture du Projet
+## 📲 Installation
 
-Architecture Gradle multi-modules **Clean Architecture** :
+1. Téléchargez **`pplu-native-v3.0.X.apk`** depuis les [**Releases GitHub**](https://github.com/pierre-mcd38/PPLU-Basicfit/releases/latest) (ou configurez **Obtainium** sur ce dépôt).
+2. Installez l'APK (`com.basicfit.pplu.kt`) : l'application fonctionne immédiatement hors-ligne.
+
+---
+
+## 🗂️ Architecture
 
 ```text
-/
-├── domain/                         # Module Kotlin JVM pur (zéro dépendance Android)
+├── domain/                          # Kotlin JVM pur (zéro dépendance Android)
 │   └── src/main/kotlin/com/basicfit/pplu/domain/
-│       ├── program/PpluProgram.kt  # Programme PPLU v7 (4 séances, variantes, volume, règles)
-│       ├── model/                  # Modèles programme, suivi et calculs
-│       └── logic/                  # ProgressionEngine, WarmupCalculator, PulleyCalculator,
-│                                   # SetValidationEngine, BackupMigrator (v5 -> v6 -> v7)
-├── app/                            # Application Android Jetpack Compose Material 3
-│   ├── pplu-debug.keystore         # Clé de signature constante pour MAJ sans perte de données
+│       ├── program/PpluProgram.kt   # Programme PPLU v7 (4 séances, variantes, volume, règles)
+│       ├── model/                   # Modèles programme, suivi et calculs
+│       └── logic/                   # ProgressionEngine, WarmupCalculator, PulleyCalculator,
+│                                    # PlateCalculator, SetValidationEngine,
+│                                    # WorkoutAnalyticsEngine, BackupMigrator (v5 -> v6 -> v7)
+├── app/                             # Application Android Jetpack Compose Material 3
+│   ├── pplu-debug.keystore          # Signature constante pour MAJ sans perte de données
 │   └── src/main/kotlin/com/basicfit/pplu/
-│       ├── MainActivity.kt         # Point d'entrée Edge-to-Edge & navigation
-│       ├── PpluApplication.kt      # Conteneur DI manuel (Room, DataStore, Timer)
-│       ├── data/                   # Room DB/DAO/Entities, Mapper, Preferences, Repository
-│       ├── platform/               # RestTimerService, RestTimerController, StoryCardRenderer, FileTransfer
-│       └── ui/                     # Écrans Compose (workout/, system/, story/, components/, theme/)
-├── gradle/libs.versions.toml       # Catalogue centralisé des versions (AGP, Kotlin, Compose, Room)
+│       ├── data/                    # Room v4 (DAO, entités, migrations), DataStore, Repository
+│       ├── platform/                # timer/ (RestTimerService + Now Bar), health/ (Health Connect),
+│       │                            # widget/ (Glance 4 formats), share/ (Story, JSON, auto-backup SAF)
+│       └── ui/                      # Écrans Compose (workout/, system/, story/, components/, theme/)
 └── .github/workflows/
-    └── build-android.yml           # CI/CD : tests unitaires + build APK Release + GitHub Release
+    └── build-android.yml            # CI/CD : tests unitaires + APK Release + GitHub Release
 ```
 
 ---
 
-## 🛠️ Compilation locale & Tests
+## 🛠️ Compilation & Tests
 
-Prérequis : **JDK 17+** (ex. JBR d'Android Studio) et **Android SDK** (`compileSdk 36`, `minSdk 26`, `targetSdk 36`).
+Prérequis : **JDK 17+** et **Android SDK** (`compileSdk 36`, `minSdk 26`, `targetSdk 36`).
 
 ```powershell
-# Exécuter tous les tests unitaires (:domain + Room/Robolectric :app)
+# Tests unitaires (:domain + Room/Robolectric :app)
 .\gradlew.bat :domain:test :app:testDebugUnitTest --no-daemon
 
-# Compiler l'APK Debug ou Release
-.\gradlew.bat :app:assembleDebug --no-daemon
+# Build APK Release signé
 .\gradlew.bat :app:assembleRelease --no-daemon
 ```
-
----
-
-## 📲 Téléchargement et Installation
-
-1. Rendez-vous dans la section [**Releases**](https://github.com/pierre-mcd38/PPLU-Basicfit/releases/latest) du dépôt GitHub (ou utilisez **Obtainium** pointé sur ce dépôt pour les mises à jour automatiques).
-2. Téléchargez le fichier **`pplu-native-v3.0.X.apk`** sur votre smartphone Android.
-3. Installez l'APK (`com.basicfit.pplu.kt`) : l'application fonctionne immédiatement et 100 % hors-ligne.
