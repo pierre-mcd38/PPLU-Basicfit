@@ -151,15 +151,18 @@ class SystemViewModelTest {
 
             viewModel.confirmPendingImport(ImportMode.REPLACE)
             awaitCondition {
-                viewModel.uiState.value.pendingImport == null &&
-                    viewModel.uiState.value.totalRecords == 1 &&
-                    viewModel.uiState.value.totalHistoryEntries == 1 &&
-                    viewModel.uiState.value.personalRecords.totalRecords == 1 &&
+                val state = viewModel.uiState.value
+                state.pendingImport == null &&
+                    state.totalRecords == 1 &&
+                    state.totalHistoryEntries == 1 &&
+                    state.personalRecords.totalRecords == 1 &&
+                    state.analytics.recentLogs.size == 1 &&
                     widgetRefreshCount.get() == 1
             }
-            val importedLog = viewModel.uiState.value.analytics.recentLogs.single()
+            val importedState = viewModel.uiState.value
+            val importedLog = importedState.analytics.recentLogs.single()
             val sessionDetail = WorkoutAnalyticsEngine.buildSessionDetail(
-                viewModel.uiState.value.snapshot,
+                importedState.snapshot,
                 importedLog
             )
             assertEquals(1, sessionDetail.exercises.size)
