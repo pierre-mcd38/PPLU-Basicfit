@@ -172,7 +172,10 @@ class SetValidationEngineTest {
 
     @Test
     fun stepWeightAndRepsHelpersHandlePlaceholdersDecimalsAndZeroClamp() {
-        // Weight step ±2.5 / ±5
+        // Weight step ±1.0 / ±2.5 / ±5
+        assertEquals("61", SetValidationEngine.stepWeightValue("60", "55", 1.0))
+        assertEquals("76.3", SetValidationEngine.stepWeightValue("75.3", "73", 1.0))
+        assertEquals("74.3", SetValidationEngine.stepWeightValue("75.3", "73", -1.0))
         assertEquals("62.5", SetValidationEngine.stepWeightValue("60", "55", 2.5))
         assertEquals("57.5", SetValidationEngine.stepWeightValue("60,0", "55", -2.5))
         assertEquals("65", SetValidationEngine.stepWeightValue("", "60", 5.0))

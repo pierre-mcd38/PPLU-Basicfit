@@ -119,9 +119,7 @@ fun ExerciseCard(
     val activeNumSets = remember(exercise, deloadConfig) {
         SetValidationEngine.effectiveNumSets(exercise, deloadConfig)
     }
-    val weightStepKg = remember(variant, normRecord) {
-        ProgressionEngine.resolveWeightStepKg(variant, normRecord)
-    }
+    val weightStepKg = 1.0
     val isConverted = isPulley && curRatio != lastRatio
 
     val lastSummary = remember(normRecord.lastSets) {

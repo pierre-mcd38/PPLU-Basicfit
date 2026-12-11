@@ -17,6 +17,7 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
 ## 2. Règles produit (PPLU Basic-Fit)
 
 - **Philosophie « Zéro friction » & Design minimaliste** : application Android 100 % native (Kotlin + Jetpack Compose Material 3), 100 % hors-ligne, sans compte ni abonnement. Privilégier des interfaces épurées sans boutons, réglages ni textes superflus (notamment sur les notifications et écrans rapides).
+- **Boutons `-` / `+` de saisie des séries** : incrément fixe de `±1 kg` sur le poids partout (poulies comprises) et `±1` sur les répétitions, pour une saisie simple et universelle malgré les paliers irréguliers des machines Basic-Fit (le conseil du coach et le calculateur de disques conservent leurs paliers standards).
 - **Notification chrono / Écran verrouillé / Samsung Now Bar** : garder un affichage minimaliste et épuré (uniquement `Pause/Reprendre` et `Arrêter`). Ne **pas** ajouter de bouton `+15s` ni de texte indiquant l'exercice suivant sur la notification (les réglages rapides restent dans l'app).
 - **Données & Mises à jour Obtainium** :
   - Conserver 100 % de rétrocompatibilité avec les sauvegardes JSON `v5`, `v6` et `v7`.
