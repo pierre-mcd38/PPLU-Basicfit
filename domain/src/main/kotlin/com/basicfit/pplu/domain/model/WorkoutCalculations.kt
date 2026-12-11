@@ -165,6 +165,7 @@ data class WidgetDashboardSummary(
     val nextWorkoutIdx: Int,
     val nextWorkoutShortTab: String,
     val nextWorkoutTitle: String,
+    val nextWorkoutSubTab: String = "",
     val isSessionInProgress: Boolean,
     val inProgressDoneSets: Int,
     val inProgressTotalSets: Int,
@@ -172,5 +173,8 @@ data class WidgetDashboardSummary(
     val streakStatus: StreakStatus,
     val sessionsThisWeek: Int,
     val completedWorkoutIndicesThisWeek: Set<Int>,
-    val lastSessionDateLabel: String?
+    val lastSessionDateLabel: String?,
+    val volume7DaysKg: Double = 0.0,
+    val trainedWeekdaysThisWeek: Set<Int> = emptySet(),
+    val todayDayOfWeekIso: Int = 1
 )

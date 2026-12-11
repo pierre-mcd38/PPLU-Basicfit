@@ -5,8 +5,12 @@ import androidx.glance.appwidget.updateAll
 
 object WidgetUpdater {
     suspend fun refreshAll(context: Context) {
+        val appCtx = context.applicationContext
         runCatching {
-            PpluStreakWidget().updateAll(context.applicationContext)
+            PpluStreakWidget().updateAll(appCtx)
+        }
+        runCatching {
+            PpluExpressWidget().updateAll(appCtx)
         }
     }
 }

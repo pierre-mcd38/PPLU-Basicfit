@@ -208,11 +208,12 @@ class WorkoutAnalyticsEngineTest {
         val thisWeekLog = WorkoutSessionLog(
             id = "1_this",
             workoutIdx = 1,
-            completedAtMs = millisAt("2026-12-08", 18),
+            completedAtMs = millisAt("2026-12-08", 18), // Tuesday (ISO 2)
             dateLabel = "08/12/26",
             completedSets = 18,
             totalSets = 18,
-            exercisesCount = 6
+            exercisesCount = 6,
+            totalVolumeKg = 5400.0
         )
         val securedInProgress = WorkoutAnalyticsEngine.computeWidgetSummary(
             snapshot = BackupMigrator.createEmptySnapshot().copy(
@@ -233,10 +234,14 @@ class WorkoutAnalyticsEngineTest {
         )
         assertEquals(2, securedInProgress.nextWorkoutIdx)
         assertEquals("LEGS", securedInProgress.nextWorkoutShortTab)
+        assertEquals("7 Exos • 21 S.", securedInProgress.nextWorkoutSubTab)
         assertEquals(true, securedInProgress.isSessionInProgress)
         assertEquals(2, securedInProgress.inProgressDoneSets)
         assertEquals(2, securedInProgress.streakWeeks)
         assertEquals(StreakStatus.SECURED_THIS_WEEK, securedInProgress.streakStatus)
         assertEquals(setOf(1), securedInProgress.completedWorkoutIndicesThisWeek)
+        assertEquals(5400.0, securedInProgress.volume7DaysKg, 0.01)
+        assertEquals(setOf(2), securedInProgress.trainedWeekdaysThisWeek)
+        assertEquals(4, securedInProgress.todayDayOfWeekIso)
     }
 }

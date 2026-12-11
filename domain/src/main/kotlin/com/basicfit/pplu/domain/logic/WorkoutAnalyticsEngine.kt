@@ -191,12 +191,22 @@ object WorkoutAnalyticsEngine {
 
         val workout = PpluProgram.workouts[nextWorkoutIdx]
 
-        val completedWorkoutIndicesThisWeek = dashboard.recentLogs
-            .filter { log ->
+        val logsThisWeek = dashboard.recentLogs
+            .mapNotNull { log ->
                 val date = Instant.ofEpochMilli(log.completedAtMs).atZone(zoneId).toLocalDate()
-                !date.isBefore(currentWeekMonday) && !date.isAfter(today)
+                if (!date.isBefore(currentWeekMonday) && !date.isAfter(today)) {
+                    log to date
+                } else {
+                    null
+                }
             }
-            .map { it.workoutIdx }
+
+        val completedWorkoutIndicesThisWeek = logsThisWeek
+            .map { it.first.workoutIdx }
+            .toSet()
+
+        val trainedWeekdaysThisWeek = logsThisWeek
+            .map { it.second.dayOfWeek.value }
             .toSet()
 
         val streakStatus = when {
@@ -209,6 +219,7 @@ object WorkoutAnalyticsEngine {
             nextWorkoutIdx = nextWorkoutIdx,
             nextWorkoutShortTab = workout.shortTab,
             nextWorkoutTitle = workout.title,
+            nextWorkoutSubTab = workout.subTab,
             isSessionInProgress = isSessionInProgress,
             inProgressDoneSets = inProgressDoneSets,
             inProgressTotalSets = inProgressTotalSets,
@@ -216,7 +227,10 @@ object WorkoutAnalyticsEngine {
             streakStatus = streakStatus,
             sessionsThisWeek = dashboard.sessionsThisWeek,
             completedWorkoutIndicesThisWeek = completedWorkoutIndicesThisWeek,
-            lastSessionDateLabel = dashboard.recentLogs.firstOrNull()?.dateLabel
+            lastSessionDateLabel = dashboard.recentLogs.firstOrNull()?.dateLabel,
+            volume7DaysKg = dashboard.volume7DaysKg,
+            trainedWeekdaysThisWeek = trainedWeekdaysThisWeek,
+            todayDayOfWeekIso = today.dayOfWeek.value
         )
     }
 

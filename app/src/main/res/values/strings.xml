@@ -9,5 +9,8 @@
     <string name="shortcut_legs_long">Séance 3 : LEGS</string>
     <string name="shortcut_upper_short">UPPER</string>
     <string name="shortcut_upper_long">Séance 4 : UPPER</string>
-    <string name="widget_streak_description">Prochaine séance et série hebdomadaire PPLU</string>
+    <string name="widget_qg_label">PPLU — QG &amp; Streak</string>
+    <string name="widget_qg_description">Prochaine séance, série hebdomadaire et suivi 7 jours (redimensionnable)</string>
+    <string name="widget_express_label">PPLU — Barre Express</string>
+    <string name="widget_express_description">Bandeau compact 4×1 avec flamme de série et accès rapide (redimensionnable)</string>
 </resources>
