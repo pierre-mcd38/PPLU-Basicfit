@@ -20,3 +20,6 @@ local.properties
 keystore.properties
 *.keystore
 *.jks
+
+# Local planning / task prompts
+a-faire/
