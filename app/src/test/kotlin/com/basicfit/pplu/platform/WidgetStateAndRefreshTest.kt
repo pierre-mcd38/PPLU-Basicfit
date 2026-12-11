@@ -1,0 +1,101 @@
+package com.basicfit.pplu.platform
+
+import com.basicfit.pplu.domain.model.StreakStatus
+import com.basicfit.pplu.domain.model.WidgetDashboardSummary
+import com.basicfit.pplu.platform.widget.WidgetStateCodec
+import com.basicfit.pplu.platform.widget.selectLatestSummary
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class WidgetStateAndRefreshTest {
+
+    private fun sampleSummary(
+        nextWorkoutIdx: Int = 1,
+        isSessionInProgress: Boolean = true,
+        doneSets: Int = 6,
+        streakStatus: StreakStatus = StreakStatus.SECURED_THIS_WEEK
+    ) = WidgetDashboardSummary(
+        nextWorkoutIdx = nextWorkoutIdx,
+        nextWorkoutShortTab = "PULL",
+        nextWorkoutTitle = "Dos / Épaules / Biceps",
+        nextWorkoutSubTab = "Épaisseur & Largeur",
+        isSessionInProgress = isSessionInProgress,
+        inProgressDoneSets = doneSets,
+        inProgressTotalSets = 18,
+        streakWeeks = 4,
+        streakStatus = streakStatus,
+        sessionsThisWeek = 2,
+        completedWorkoutIndicesThisWeek = setOf(0, 3),
+        lastSessionDateLabel = "10/12/26",
+        volume7DaysKg = 12450.5,
+        trainedWeekdaysThisWeek = setOf(1, 3),
+        todayDayOfWeekIso = 5
+    )
+
+    @Test
+    fun widgetStateCodecRoundTripsFullSummaryAndRejectsMalformedJson() {
+        val original = sampleSummary()
+        val encoded = WidgetStateCodec.encode(original)
+        val decoded = WidgetStateCodec.decode(encoded)
+        assertEquals(original, decoded)
+
+        val inactive = sampleSummary(
+            nextWorkoutIdx = 0,
+            isSessionInProgress = false,
+            doneSets = 0,
+            streakStatus = StreakStatus.INACTIVE
+        ).copy(lastSessionDateLabel = null, completedWorkoutIndicesThisWeek = emptySet(), trainedWeekdaysThisWeek = emptySet())
+        assertEquals(inactive, WidgetStateCodec.decode(WidgetStateCodec.encode(inactive)))
+
+        assertNull(WidgetStateCodec.decode("{invalid"))
+        assertNull(WidgetStateCodec.decode(""))
+    }
+
+    @Test
+    fun selectLatestSummaryUsesNewerStateDuringActiveSessionAndFallsBackOtherwise() {
+        val fallback = sampleSummary(nextWorkoutIdx = 0, isSessionInProgress = false, doneSets = 0)
+        val pushed = sampleSummary(nextWorkoutIdx = 2, isSessionInProgress = true, doneSets = 12)
+        val pushedJson = WidgetStateCodec.encode(pushed)
+
+        // Newer state pushed during an active Glance session must override the initial fallback
+        val selectedFromState = selectLatestSummary(
+            stateSummaryJson = pushedJson,
+            stateUpdatedAtMs = 2_000L,
+            fallbackSummary = fallback,
+            fallbackLoadedAtMs = 1_000L
+        )
+        assertEquals(pushed, selectedFromState)
+
+        // Fresh provideGlance loaded after or at same timestamp keeps the fresh fallback
+        val selectedFromFallback = selectLatestSummary(
+            stateSummaryJson = pushedJson,
+            stateUpdatedAtMs = 1_000L,
+            fallbackSummary = fallback,
+            fallbackLoadedAtMs = 1_000L
+        )
+        assertEquals(fallback, selectedFromFallback)
+
+        // Corrupted or blank JSON falls back safely
+        val selectedFromCorrupted = selectLatestSummary(
+            stateSummaryJson = "{not-valid-json",
+            stateUpdatedAtMs = 5_000L,
+            fallbackSummary = fallback,
+            fallbackLoadedAtMs = 1_000L
+        )
+        assertEquals(fallback, selectedFromCorrupted)
+
+        val selectedFromBlank = selectLatestSummary(
+            stateSummaryJson = " ",
+            stateUpdatedAtMs = 5_000L,
+            fallbackSummary = fallback,
+            fallbackLoadedAtMs = 1_000L
+        )
+        assertEquals(fallback, selectedFromBlank)
+    }
+}

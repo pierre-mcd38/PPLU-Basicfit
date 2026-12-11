@@ -106,5 +106,15 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/pplu_express_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".platform.widget.WidgetRefreshBroadcastReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

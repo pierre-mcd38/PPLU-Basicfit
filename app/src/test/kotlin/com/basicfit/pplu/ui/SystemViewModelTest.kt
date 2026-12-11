@@ -286,4 +286,13 @@ class SystemViewModelTest {
         assertTrue(preferencesStore.healthConnectSettings.first().autoExportEnabled)
         assertFalse(widgetRefreshCount <= refreshesBefore)
     }
+
+    @Test
+    fun setDeloadConfigTriggersWidgetRefresh() {
+        val before = widgetRefreshCount
+        viewModel.setDeloadConfig(true, DeloadMode.LOAD_MINUS_15)
+        awaitCondition {
+            viewModel.uiState.value.deloadConfig.enabled && widgetRefreshCount > before
+        }
+    }
 }

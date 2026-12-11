@@ -123,6 +123,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (::appContainer.isInitialized) {
             appContainer.restTimerController.syncClock()
+            appContainer.refreshWidgets()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (::appContainer.isInitialized) {
+            appContainer.refreshWidgets()
         }
     }
 

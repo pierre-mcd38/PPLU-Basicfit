@@ -56,6 +56,7 @@ class WorkoutViewModelTest {
     private lateinit var preferencesStore: UserPreferencesStore
     private lateinit var viewModelStore: ViewModelStore
     private lateinit var viewModel: WorkoutViewModel
+    private var widgetRefreshCount = 0
 
     @Before
     fun setUp() {
@@ -68,6 +69,7 @@ class WorkoutViewModelTest {
         repository = WorkoutRepository(db.ppluDao())
         preferencesStore = UserPreferencesStore(context)
         runBlocking { preferencesStore.resetWorkoutPreferences() }
+        widgetRefreshCount = 0
 
         viewModelStore = ViewModelStore()
         viewModel = ViewModelProvider(
@@ -75,7 +77,8 @@ class WorkoutViewModelTest {
             WorkoutViewModel.Factory(
                 repository = repository,
                 preferencesStore = preferencesStore,
-                timerController = RestTimerController(context)
+                timerController = RestTimerController(context),
+                onWidgetRefresh = { widgetRefreshCount++ }
             )
         )[WorkoutViewModel::class.java]
         collectScope.launch { viewModel.uiState.collect() }
@@ -218,6 +221,65 @@ class WorkoutViewModelTest {
             assertFalse(viewModel.resolveInitialTab() < 0)
         } finally {
             recapJob.cancel()
+        }
+    }
+
+    @Test
+    fun widgetRefreshTriggeredOnCheckUncheckEditVariantClearUndoDeloadAndArchive() {
+        val messages = mutableListOf<UiSnackbarMessage>()
+        val msgJob = collectScope.launch {
+            viewModel.messages.collect { messages.add(it) }
+        }
+        try {
+            var previousCount = widgetRefreshCount
+
+            // Edit metric
+            viewModel.updateSetMetric(0, 0, 0, 0, kg = "80", immediate = true)
+            awaitCondition { widgetRefreshCount > previousCount }
+            previousCount = widgetRefreshCount
+
+            // Check set
+            viewModel.toggleSetDone(0, 0, 0, 0)
+            awaitCondition { widgetRefreshCount > previousCount }
+            previousCount = widgetRefreshCount
+
+            // Uncheck set
+            viewModel.toggleSetDone(0, 0, 0, 0)
+            awaitCondition { widgetRefreshCount > previousCount }
+            previousCount = widgetRefreshCount
+
+            // Change variant
+            viewModel.setVariant(0, 0, 1)
+            awaitCondition { widgetRefreshCount > previousCount }
+            previousCount = widgetRefreshCount
+
+            // Switch back to variant 0, clear sets and undo
+            viewModel.setVariant(0, 0, 0)
+            awaitCondition { widgetRefreshCount > previousCount }
+            previousCount = widgetRefreshCount
+
+            viewModel.clearCurrentSets(0, 0, 0)
+            awaitCondition { widgetRefreshCount > previousCount && messages.any { it.actionLabel == "Annuler" } }
+            previousCount = widgetRefreshCount
+
+            messages.last { it.actionLabel == "Annuler" }.onAction?.invoke()
+            awaitCondition { widgetRefreshCount > previousCount }
+            previousCount = widgetRefreshCount
+
+            // Toggle deload
+            viewModel.setDeloadConfig(enabled = true, mode = DeloadMode.LOAD_MINUS_15)
+            awaitCondition { widgetRefreshCount > previousCount }
+            previousCount = widgetRefreshCount
+
+            // Archive session
+            viewModel.toggleSetDone(0, 0, 0, 0)
+            awaitCondition { widgetRefreshCount > previousCount }
+            previousCount = widgetRefreshCount
+
+            viewModel.archiveSession(0)
+            awaitCondition { widgetRefreshCount > previousCount }
+        } finally {
+            msgJob.cancel()
         }
     }
 }

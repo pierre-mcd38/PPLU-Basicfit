@@ -1,5 +1,7 @@
 package com.basicfit.pplu.domain.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Stratégie de semaine Deload temporaire.
  */
@@ -152,6 +154,7 @@ data class AnalyticsDashboard(
 /**
  * État de la série hebdomadaire (style Duolingo).
  */
+@Serializable
 enum class StreakStatus {
     SECURED_THIS_WEEK,
     AT_RISK,
@@ -161,6 +164,7 @@ enum class StreakStatus {
 /**
  * Synthèse prête à afficher dans le widget écran d'accueil (prochaine séance + streak).
  */
+@Serializable
 data class WidgetDashboardSummary(
     val nextWorkoutIdx: Int,
     val nextWorkoutShortTab: String,

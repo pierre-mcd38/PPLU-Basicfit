@@ -22,8 +22,8 @@ class AppContainer(private val application: Application) {
         HealthConnectManager(application, preferencesStore)
     }
 
-    suspend fun refreshWidgets() {
-        WidgetUpdater.refreshAll(application)
+    fun refreshWidgets() {
+        WidgetUpdater.requestRefresh(application)
     }
 }
 

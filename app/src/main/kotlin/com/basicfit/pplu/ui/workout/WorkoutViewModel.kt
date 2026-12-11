@@ -178,6 +178,7 @@ class WorkoutViewModel(
         viewModelScope.launch {
             flushPendingEdits()
             repository.setVariant(workoutIdx, origIdx, variantIdx)
+            onWidgetRefresh?.invoke()
         }
     }
 
@@ -219,10 +220,12 @@ class WorkoutViewModel(
             pendingEdits.remove(editKey)?.first?.cancel()
             viewModelScope.launch {
                 repository.updateSetMetric(workoutIdx, origIdx, variantIdx, setIdx, kg, reps)
+                onWidgetRefresh?.invoke()
             }
         } else {
             scheduleDebouncedEdit(editKey) {
                 repository.updateSetMetric(workoutIdx, origIdx, variantIdx, setIdx, kg, reps)
+                onWidgetRefresh?.invoke()
             }
         }
     }
@@ -243,6 +246,7 @@ class WorkoutViewModel(
             flushPendingEdits()
             val updatedCount = repository.applyWeightToOpenSets(workoutIdx, origIdx, variantIdx, weightKg)
             if (updatedCount > 0) {
+                onWidgetRefresh?.invoke()
                 emitMessage("Charge $weightKg kg appliquée aux séries")
             } else {
                 emitMessage("Toutes les séries sont déjà validées")
@@ -260,9 +264,7 @@ class WorkoutViewModel(
                 val ex = PpluProgram.exerciseAt(workoutIdx, origIdx)
                 emitMessage("Série S${setIdx + 1} validée • Repos ${ex?.rest.orEmpty()} lancé")
             }
-            if (res.shouldEnsureSessionTimer) {
-                onWidgetRefresh?.invoke()
-            }
+            onWidgetRefresh?.invoke()
         }
     }
 
@@ -295,6 +297,7 @@ class WorkoutViewModel(
     fun setDeloadConfig(enabled: Boolean, mode: DeloadMode) {
         viewModelScope.launch {
             preferencesStore.setDeloadConfig(enabled, mode)
+            onWidgetRefresh?.invoke()
             if (enabled) {
                 val modeLabel = if (mode == DeloadMode.LOAD_MINUS_15) "-15 % charge" else "-1 série"
                 emitMessage("Mode Semaine Deload activé ($modeLabel)")
@@ -331,6 +334,7 @@ class WorkoutViewModel(
             if (!applied) {
                 emitMessage("Toutes les séries sont déjà validées ou objectif indisponible")
             } else {
+                onWidgetRefresh?.invoke()
                 emitMessage(
                     if (converted) "Objectif du coach appliqué (poulie convertie)"
                     else "Objectif du coach appliqué"
@@ -343,6 +347,7 @@ class WorkoutViewModel(
         viewModelScope.launch {
             flushPendingEdits()
             val previousSets = repository.clearCurrentSets(workoutIdx, origIdx, variantIdx)
+            onWidgetRefresh?.invoke()
             if (SetValidationEngine.hasAnyCurrentSetData(previousSets)) {
                 _messages.tryEmit(
                     UiSnackbarMessage(
@@ -351,6 +356,7 @@ class WorkoutViewModel(
                         onAction = {
                             viewModelScope.launch {
                                 repository.restoreCurrentSets(workoutIdx, origIdx, variantIdx, previousSets)
+                                onWidgetRefresh?.invoke()
                                 emitMessage("Saisie restaurée")
                             }
                         }
@@ -423,8 +429,8 @@ class WorkoutViewModel(
                         healthConnectManager?.exportSession(createdLog, onlyIfAutoEnabled = true)
                     }
                 }
-                autoBackupManager?.backupNow(onlyIfEnabled = true)
                 onWidgetRefresh?.invoke()
+                autoBackupManager?.backupNow(onlyIfEnabled = true)
             }
         }
     }

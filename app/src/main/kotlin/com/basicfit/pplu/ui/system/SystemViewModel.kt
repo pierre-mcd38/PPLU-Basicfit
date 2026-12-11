@@ -220,6 +220,7 @@ class SystemViewModel(
     fun setDeloadConfig(enabled: Boolean, mode: DeloadMode) {
         viewModelScope.launch {
             preferencesStore.setDeloadConfig(enabled, mode)
+            onWidgetRefresh?.invoke()
             if (enabled) {
                 val modeLabel = if (mode == DeloadMode.LOAD_MINUS_15) "-15 % charge" else "-1 série"
                 emitMessage("Mode Semaine Deload activé ($modeLabel)")

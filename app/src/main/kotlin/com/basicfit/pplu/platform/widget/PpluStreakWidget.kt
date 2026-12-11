@@ -2,10 +2,12 @@ package com.basicfit.pplu.platform.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -17,6 +19,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -28,42 +31,44 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.state.GlanceStateDefinition
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.basicfit.pplu.MainActivity
-import com.basicfit.pplu.PpluApplication
 import com.basicfit.pplu.R
-import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
 import com.basicfit.pplu.domain.program.PpluProgram
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
 open class PpluStreakWidget : GlanceAppWidget() {
+
+    override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(SIZE_EXPRESS, SIZE_SQUARE, SIZE_STANDARD, SIZE_LARGE)
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val summary = withContext(Dispatchers.IO) {
-            val app = context.applicationContext as PpluApplication
-            val snapshot = app.container.repository.getSnapshot()
-            val deload = app.container.preferencesStore.deloadConfig.first()
-            WorkoutAnalyticsEngine.computeWidgetSummary(
-                snapshot = snapshot,
-                nowMs = System.currentTimeMillis(),
-                deload = deload
-            )
-        }
+        val fallbackLoadedAtMs = System.currentTimeMillis()
+        val fallbackSummary = WidgetSummaryLoader.load(context, fallbackLoadedAtMs)
 
         provideContent {
+            val prefs = currentState<Preferences>()
+            val stateUpdatedAtMs = prefs[WidgetStateKeys.UPDATED_AT_MS] ?: 0L
+            val stateJson = prefs[WidgetStateKeys.SUMMARY_JSON]
+            val summary = remember(stateUpdatedAtMs, stateJson) {
+                selectLatestSummary(
+                    stateSummaryJson = stateJson,
+                    stateUpdatedAtMs = stateUpdatedAtMs,
+                    fallbackSummary = fallbackSummary,
+                    fallbackLoadedAtMs = fallbackLoadedAtMs
+                )
+            }
             val size = LocalSize.current
             when {
                 size.height < 105.dp -> ExpressBarLayout(context = context, summary = summary)
