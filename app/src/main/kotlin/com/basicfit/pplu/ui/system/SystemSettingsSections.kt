@@ -250,7 +250,7 @@ internal fun SystemTimerAndCoachingSection(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Courte vibration 10 s avant la fin du repos.",
+                        text = "Court bip et/ou vibration 10 s avant la fin du repos.",
                         style = MaterialTheme.typography.bodySmall,
                         color = ObsidianColors.TextSecondary
                     )

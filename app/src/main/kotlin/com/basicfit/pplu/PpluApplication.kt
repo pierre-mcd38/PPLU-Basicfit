@@ -9,6 +9,10 @@ import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.platform.widget.WidgetUpdater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class AppContainer(private val application: Application) {
     val database: PpluDatabase by lazy { PpluDatabase.getInstance(application) }
@@ -31,9 +35,14 @@ class PpluApplication : Application() {
     lateinit var container: AppContainer
         private set
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         RestTimerService.ensureChannels(this)
         container = AppContainer(this)
+        appScope.launch {
+            runCatching { container.preferencesStore.syncTimerAlertMirror() }
+        }
     }
 }

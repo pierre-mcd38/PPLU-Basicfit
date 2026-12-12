@@ -20,7 +20,7 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 - **Onglet Système en 2 vues (`Suivi` / `Réglages`)** : calendrier 28 jours interactif, streak, tonnage, durée moyenne, graphique de **tendance sur 8 semaines** (séances / tonnage), volume hebdomadaire réel sur 7 jours vs cible, détail consultable des séances archivées et **Records Personnels (PR) cliquables** vers leur courbe d'évolution.
 
 ### Chrono natif, Widgets & Santé Connect
-- **Chronomètre natif & Samsung Now Bar** : pilule flottante et service Android compatible **Live Updates / Now Bar** (One UI 8+, Android 16) avec contrôles épurés (`Pause / Reprendre`, `Arrêter`), maintien de l'écran actif, réglages **Son** et **Vibration** indépendants en fin de repos et **pré-alerte -10 s**.
+- **Chronomètre natif & Samsung Now Bar** : pilule flottante et service Android compatible **Live Updates / Now Bar** (One UI 8+, Android 16) avec contrôles épurés (`Pause / Reprendre`, `Arrêter`), maintien de l'écran actif, réglages **Son** et **Vibration** indépendants des modes silencieux/notifications en fin de repos et **pré-alerte -10 s** (bip média + vibration prioritaire).
 - **Widgets d'écran d'accueil adaptatifs** : Express (`4×1`), Flamme (`2×2`), Standard (`4×2`) et QG (`4×3`).
 - **Health Connect** : synchronisation optionnelle des séances terminées vers Santé Connect.
 

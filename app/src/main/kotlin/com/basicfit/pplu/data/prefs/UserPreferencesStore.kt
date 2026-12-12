@@ -240,7 +240,7 @@ class UserPreferencesStore(private val context: Context) {
         syncTimerAlertMirror()
     }
 
-    private suspend fun syncTimerAlertMirror() {
+    suspend fun syncTimerAlertMirror() {
         val current = timerAlertSettings.first()
         RestTimerService.saveAlertSettings(context, current)
     }

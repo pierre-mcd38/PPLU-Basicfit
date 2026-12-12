@@ -1,5 +1,7 @@
 package com.basicfit.pplu.platform
 
+import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -7,6 +9,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.basicfit.pplu.data.prefs.TimerAlertSettings
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerService
+import com.basicfit.pplu.platform.timer.TimerAlertKind
+import com.basicfit.pplu.platform.timer.TimerAlertPlayer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,12 +36,16 @@ class RestTimerServiceTest {
         RestTimerService.elapsedClockMs = { android.os.SystemClock.elapsedRealtime() }
         RestTimerService.saveAlertSettings(context, TimerAlertSettings())
         RestTimerService.preAlertTriggerCountForTest = 0
+        TimerAlertPlayer.skipAudioHardwareForTest = true
+        TimerAlertPlayer.onAlertDispatchedForTest = null
         stopServiceCleanly()
     }
 
     @After
     fun tearDown() {
         stopServiceCleanly()
+        TimerAlertPlayer.onAlertDispatchedForTest = null
+        TimerAlertPlayer.skipAudioHardwareForTest = false
         RestTimerService.preAlertTriggerCountForTest = 0
         RestTimerService.saveAlertSettings(context, TimerAlertSettings())
         RestTimerService.elapsedClockMs = { android.os.SystemClock.elapsedRealtime() }
@@ -134,15 +142,14 @@ class RestTimerServiceTest {
         }
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val shadowNm = shadowOf(nm)
-        @Suppress("DEPRECATION")
-        val alarmIntent = shadowOf(
-            context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-        ).nextScheduledAlarm?.operation
-        assertNotNull(alarmIntent)
-        val broadcastIntent = shadowOf(alarmIntent).savedIntent
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val finishAlarm = shadowOf(alarmManager).scheduledAlarms
+            .map { shadowOf(it.operation).savedIntent }
+            .firstOrNull { it.action == RestTimerService.ACTION_FINISH }
+        assertNotNull(finishAlarm)
 
         val receiver = RestTimerService.AlarmReceiver()
-        receiver.onReceive(context, broadcastIntent)
+        receiver.onReceive(context, finishAlarm)
 
         val finishedState = RestTimerService.state.value
         assertFalse(finishedState.isRunning)
@@ -192,23 +199,31 @@ class RestTimerServiceTest {
     }
 
     @Test
-    fun finishUsesChannelMatchingSoundAndVibrationPreferencesWhileKeepingOngoingMinimal() {
-        assertEquals(RestTimerService.CHANNEL_DONE, RestTimerService.resolveDoneChannelId(true, true))
-        assertEquals(RestTimerService.CHANNEL_DONE_VIBRATE_ONLY, RestTimerService.resolveDoneChannelId(false, true))
-        assertEquals(RestTimerService.CHANNEL_DONE_SOUND_ONLY, RestTimerService.resolveDoneChannelId(true, false))
+    fun finishUsesVisualBannerChannelsAndDispatchesDirectAlertsIndependently() {
+        assertEquals(RestTimerService.CHANNEL_DONE_BANNER, RestTimerService.resolveDoneChannelId(true, true))
+        assertEquals(RestTimerService.CHANNEL_DONE_BANNER, RestTimerService.resolveDoneChannelId(false, true))
+        assertEquals(RestTimerService.CHANNEL_DONE_BANNER, RestTimerService.resolveDoneChannelId(true, false))
         assertEquals(RestTimerService.CHANNEL_DONE_SILENT, RestTimerService.resolveDoneChannelId(false, false))
 
         val cases = listOf(
-            TimerAlertSettings(soundEnabled = true, vibrationEnabled = true) to RestTimerService.CHANNEL_DONE,
-            TimerAlertSettings(soundEnabled = false, vibrationEnabled = true) to RestTimerService.CHANNEL_DONE_VIBRATE_ONLY,
-            TimerAlertSettings(soundEnabled = true, vibrationEnabled = false) to RestTimerService.CHANNEL_DONE_SOUND_ONLY,
+            TimerAlertSettings(soundEnabled = true, vibrationEnabled = true) to RestTimerService.CHANNEL_DONE_BANNER,
+            TimerAlertSettings(soundEnabled = false, vibrationEnabled = true) to RestTimerService.CHANNEL_DONE_BANNER,
+            TimerAlertSettings(soundEnabled = true, vibrationEnabled = false) to RestTimerService.CHANNEL_DONE_BANNER,
             TimerAlertSettings(soundEnabled = false, vibrationEnabled = false) to RestTimerService.CHANNEL_DONE_SILENT
         )
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val shadowNm = shadowOf(nm)
+        RestTimerService.ensureChannels(context)
+        val bannerChannel = nm.getNotificationChannel(RestTimerService.CHANNEL_DONE_BANNER)
+        assertNotNull(bannerChannel)
+        assertEquals(null, bannerChannel.sound)
+        assertFalse(bannerChannel.shouldVibrate())
 
         cases.forEach { (settings, expectedChannel) ->
+            val dispatched = mutableListOf<TimerAlertPlayer.DispatchedAlert>()
+            TimerAlertPlayer.onAlertDispatchedForTest = { dispatched += it }
+
             RestTimerService.saveAlertSettings(context, settings)
             var nowMs = 1_000L
             RestTimerService.elapsedClockMs = { nowMs }
@@ -229,6 +244,22 @@ class RestTimerServiceTest {
             val doneNotif = shadowNm.getNotification(RestTimerService.DONE_NOTIF_ID)
             assertNotNull(doneNotif)
             assertEquals(expectedChannel, doneNotif.channelId)
+            assertTrue((doneNotif.flags and Notification.FLAG_AUTO_CANCEL) != 0)
+
+            if (settings.soundEnabled || settings.vibrationEnabled) {
+                assertEquals(
+                    listOf(
+                        TimerAlertPlayer.DispatchedAlert(
+                            kind = TimerAlertKind.FINISHED,
+                            soundEnabled = settings.soundEnabled,
+                            vibrationEnabled = settings.vibrationEnabled
+                        )
+                    ),
+                    dispatched
+                )
+            } else {
+                assertTrue(dispatched.isEmpty())
+            }
         }
     }
 
@@ -281,5 +312,121 @@ class RestTimerServiceTest {
         nowMs = 222_000L // 8s left
         RestTimerService.refreshSnapshotFromClock(context)
         assertEquals(0, RestTimerService.preAlertTriggerCountForTest)
+    }
+
+    @Test
+    fun preAlertRespectsSoundAndVibrationSettings() {
+        var nowMs = 10_000L
+        RestTimerService.elapsedClockMs = { nowMs }
+
+        // 1. Both sound & vibration disabled -> pre-alert does not trigger
+        val dispatchedSilent = mutableListOf<TimerAlertPlayer.DispatchedAlert>()
+        TimerAlertPlayer.onAlertDispatchedForTest = { dispatchedSilent += it }
+        RestTimerService.saveAlertSettings(
+            context,
+            TimerAlertSettings(soundEnabled = false, vibrationEnabled = false, preAlertEnabled = true)
+        )
+        sendAction(RestTimerService.ACTION_START) {
+            putExtra(RestTimerService.EXTRA_DURATION_SEC, 30)
+            putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+        }
+        nowMs = 31_000L
+        RestTimerService.refreshSnapshotFromClock(context)
+        assertEquals(0, RestTimerService.preAlertTriggerCountForTest)
+        assertTrue(dispatchedSilent.isEmpty())
+        stopServiceCleanly()
+
+        // 2. Vibration-only pre-alert
+        RestTimerService.preAlertTriggerCountForTest = 0
+        val dispatchedVibrateOnly = mutableListOf<TimerAlertPlayer.DispatchedAlert>()
+        TimerAlertPlayer.onAlertDispatchedForTest = { dispatchedVibrateOnly += it }
+        RestTimerService.saveAlertSettings(
+            context,
+            TimerAlertSettings(soundEnabled = false, vibrationEnabled = true, preAlertEnabled = true)
+        )
+        nowMs = 300_000L
+        sendAction(RestTimerService.ACTION_START) {
+            putExtra(RestTimerService.EXTRA_DURATION_SEC, 30)
+            putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+        }
+        nowMs = 321_000L
+        RestTimerService.refreshSnapshotFromClock(context)
+        assertEquals(
+            listOf(
+                TimerAlertPlayer.DispatchedAlert(
+                    kind = TimerAlertKind.PRE_ALERT,
+                    soundEnabled = false,
+                    vibrationEnabled = true
+                )
+            ),
+            dispatchedVibrateOnly
+        )
+    }
+
+    @Test
+    fun preAlertSurvivesPauseAndAdjustAndFiresViaAlarm() {
+        var nowMs = 100_000L
+        RestTimerService.elapsedClockMs = { nowMs }
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val dispatchedSoundOnly = mutableListOf<TimerAlertPlayer.DispatchedAlert>()
+        TimerAlertPlayer.onAlertDispatchedForTest = { dispatchedSoundOnly += it }
+        RestTimerService.saveAlertSettings(
+            context,
+            TimerAlertSettings(soundEnabled = true, vibrationEnabled = false, preAlertEnabled = true)
+        )
+
+        sendAction(RestTimerService.ACTION_START) {
+            putExtra(RestTimerService.EXTRA_DURATION_SEC, 40)
+            putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+        }
+
+        // Pause after 5s, advance clock while paused, then resume and add +15s
+        nowMs = 105_000L
+        sendAction(RestTimerService.ACTION_TOGGLE_PAUSE)
+        nowMs = 120_000L
+        sendAction(RestTimerService.ACTION_TOGGLE_PAUSE)
+        sendAction(RestTimerService.ACTION_ADJUST) {
+            putExtra(RestTimerService.EXTRA_DELTA_SEC, 15)
+        }
+
+        val preAlertIntent = shadowOf(alarmManager).scheduledAlarms
+            .map { shadowOf(it.operation).savedIntent }
+            .firstOrNull { it.action == RestTimerService.ACTION_PRE_ALERT }
+        assertNotNull(preAlertIntent)
+
+        // Advance to 10s before end (remaining was 35s + 15s = 50s -> ends at 170_000L)
+        nowMs = 160_000L
+        RestTimerService.AlarmReceiver().onReceive(context, preAlertIntent)
+        assertEquals(1, RestTimerService.preAlertTriggerCountForTest)
+        assertEquals(
+            listOf(
+                TimerAlertPlayer.DispatchedAlert(
+                    kind = TimerAlertKind.PRE_ALERT,
+                    soundEnabled = true,
+                    vibrationEnabled = false
+                )
+            ),
+            dispatchedSoundOnly
+        )
+
+        // Subsequent clock refresh does not double-fire pre-alert
+        nowMs = 163_000L
+        RestTimerService.refreshSnapshotFromClock(context)
+        assertEquals(1, RestTimerService.preAlertTriggerCountForTest)
+    }
+
+    @Test
+    fun generatedTonePcmsAreNonEmptyDistinctAndSmoothlyEnveloped() {
+        val preAlertPcm = TimerAlertPlayer.generateTonePcm(TimerAlertKind.PRE_ALERT)
+        val finishedPcm = TimerAlertPlayer.generateTonePcm(TimerAlertKind.FINISHED)
+
+        assertTrue(preAlertPcm.isNotEmpty())
+        assertTrue(finishedPcm.isNotEmpty())
+        assertTrue(finishedPcm.size > preAlertPcm.size)
+        assertFalse(preAlertPcm.contentEquals(finishedPcm))
+        assertEquals(0, preAlertPcm.first().toInt())
+        assertEquals(0, finishedPcm.first().toInt())
+        assertTrue(preAlertPcm.any { it > 1000 || it < -1000 })
+        assertTrue(finishedPcm.any { it > 1000 || it < -1000 })
     }
 }
