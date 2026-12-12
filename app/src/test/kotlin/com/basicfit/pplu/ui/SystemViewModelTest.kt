@@ -72,7 +72,7 @@ class SystemViewModelTest {
             .build()
         repository = WorkoutRepository(db.ppluDao())
         preferencesStore = UserPreferencesStore(context)
-        runBlocking { preferencesStore.resetWorkoutPreferences() }
+        runBlocking { preferencesStore.clearAllForTest() }
         widgetRefreshCount.set(0)
 
         viewModelStore = ViewModelStore()

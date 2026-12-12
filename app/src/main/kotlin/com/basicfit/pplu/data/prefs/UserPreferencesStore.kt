@@ -117,12 +117,14 @@ class UserPreferencesStore(private val context: Context) {
     }
 
     val timerAlertSettings: Flow<TimerAlertSettings> = context.ppluDataStore.data.map { prefs ->
-        TimerAlertSettings(
-            soundEnabled = prefs[Keys.TIMER_SOUND_ENABLED] ?: true,
-            vibrationEnabled = prefs[Keys.TIMER_VIBRATION_ENABLED] ?: true,
-            preAlertEnabled = prefs[Keys.TIMER_PRE_ALERT_ENABLED] ?: false
-        )
+        extractTimerAlertSettings(prefs)
     }
+
+    private fun extractTimerAlertSettings(prefs: Preferences): TimerAlertSettings = TimerAlertSettings(
+        soundEnabled = prefs[Keys.TIMER_SOUND_ENABLED] ?: true,
+        vibrationEnabled = prefs[Keys.TIMER_VIBRATION_ENABLED] ?: true,
+        preAlertEnabled = prefs[Keys.TIMER_PRE_ALERT_ENABLED] ?: false
+    )
 
     suspend fun setKeepScreenOn(enabled: Boolean) {
         context.ppluDataStore.edit { prefs ->
@@ -222,22 +224,22 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun setTimerSoundEnabled(enabled: Boolean) {
         context.ppluDataStore.edit { prefs ->
             prefs[Keys.TIMER_SOUND_ENABLED] = enabled
+            RestTimerService.saveAlertSettings(context, extractTimerAlertSettings(prefs))
         }
-        syncTimerAlertMirror()
     }
 
     suspend fun setTimerVibrationEnabled(enabled: Boolean) {
         context.ppluDataStore.edit { prefs ->
             prefs[Keys.TIMER_VIBRATION_ENABLED] = enabled
+            RestTimerService.saveAlertSettings(context, extractTimerAlertSettings(prefs))
         }
-        syncTimerAlertMirror()
     }
 
     suspend fun setTimerPreAlertEnabled(enabled: Boolean) {
         context.ppluDataStore.edit { prefs ->
             prefs[Keys.TIMER_PRE_ALERT_ENABLED] = enabled
+            RestTimerService.saveAlertSettings(context, extractTimerAlertSettings(prefs))
         }
-        syncTimerAlertMirror()
     }
 
     suspend fun syncTimerAlertMirror() {
