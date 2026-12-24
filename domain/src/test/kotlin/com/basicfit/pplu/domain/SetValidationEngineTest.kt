@@ -374,4 +374,33 @@ class SetValidationEngineTest {
         assertEquals("11", applied.currentSets[1].reps)
         assertEquals("11", applied.currentSets[2].reps)
     }
+
+    @Test
+    fun toggleSetDoneUsesVariantRestOverrideWhenPresent() {
+        val pushIncline = PpluProgram.exerciseAt(0, 2)!!
+        val resCable = SetValidationEngine.toggleSetDone(
+            pushIncline,
+            pushIncline.variants[0],
+            ExerciseRecord(),
+            0
+        )
+        assertEquals(120, resCable.restSec)
+
+        val resDb = SetValidationEngine.toggleSetDone(
+            pushIncline,
+            pushIncline.variants[1],
+            ExerciseRecord(),
+            0
+        )
+        assertEquals(150, resDb.restSec)
+
+        val legsRf = PpluProgram.exerciseAt(2, 3)!!
+        val resBulgarian = SetValidationEngine.toggleSetDone(
+            legsRf,
+            legsRf.variants[2],
+            ExerciseRecord(),
+            0
+        )
+        assertEquals(180, resBulgarian.restSec)
+    }
 }

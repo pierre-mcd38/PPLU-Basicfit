@@ -96,9 +96,10 @@ object SetValidationEngine {
         record: ExerciseRecord,
         setIdx: Int
     ): ToggleSetResult {
+        val restSec = exercise.effectiveRestSec(variant)
         val norm = normalizeRecord(record, exercise.numSets)
         val curSet = norm.currentSets.getOrNull(setIdx)
-            ?: return ToggleSetResult(norm, nowDone = false, shouldStartRestTimer = false, restSec = exercise.restSec, shouldEnsureSessionTimer = false)
+            ?: return ToggleSetResult(norm, nowDone = false, shouldStartRestTimer = false, restSec = restSec, shouldEnsureSessionTimer = false)
 
         if (!curSet.done) {
             val isPulley = PulleyCalculator.isPulleyVariant(variant)
@@ -133,7 +134,7 @@ object SetValidationEngine {
                 updatedRecord = norm.copy(currentSets = updatedSets),
                 nowDone = true,
                 shouldStartRestTimer = true,
-                restSec = exercise.restSec,
+                restSec = restSec,
                 shouldEnsureSessionTimer = true
             )
         }
@@ -144,7 +145,7 @@ object SetValidationEngine {
             updatedRecord = norm.copy(currentSets = updatedSets),
             nowDone = false,
             shouldStartRestTimer = false,
-            restSec = exercise.restSec,
+            restSec = restSec,
             shouldEnsureSessionTimer = false
         )
     }

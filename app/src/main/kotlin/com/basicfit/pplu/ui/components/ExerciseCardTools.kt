@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ExerciseDefinition
+import com.basicfit.pplu.domain.model.ExerciseVariant
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 
@@ -47,6 +48,7 @@ import com.basicfit.pplu.ui.theme.TabularNumericStyle
 @Composable
 internal fun ExerciseSpecChipsRow(
     exercise: ExerciseDefinition,
+    variant: ExerciseVariant,
     activeNumSets: Int,
     deloadConfig: DeloadConfig,
     isPlateCompatible: Boolean,
@@ -78,7 +80,7 @@ internal fun ExerciseSpecChipsRow(
             border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.45f)),
             modifier = Modifier.clickable {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onStartRestTimer(exercise.restSec)
+                onStartRestTimer(exercise.effectiveRestSec(variant))
             }
         ) {
             Row(
@@ -93,7 +95,7 @@ internal fun ExerciseSpecChipsRow(
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = "Repos ${exercise.rest}",
+                    text = "Repos ${exercise.effectiveRest(variant)}",
                     style = TabularNumericStyle.copy(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,

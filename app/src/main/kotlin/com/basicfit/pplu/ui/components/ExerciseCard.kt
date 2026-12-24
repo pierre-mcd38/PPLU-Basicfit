@@ -187,6 +187,7 @@ fun ExerciseCard(
 
                 ExerciseSpecChipsRow(
                     exercise = exercise,
+                    variant = variant,
                     activeNumSets = activeNumSets,
                     deloadConfig = deloadConfig,
                     isPlateCompatible = isPlateCompatible,

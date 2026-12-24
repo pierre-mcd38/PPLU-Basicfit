@@ -270,7 +270,8 @@ class WorkoutViewModel(
                 _requestNotificationPermission.tryEmit(Unit)
                 timerController.start(res.restSec)
                 val ex = PpluProgram.exerciseAt(workoutIdx, origIdx)
-                emitMessage("Série S${setIdx + 1} validée • Repos ${ex?.rest.orEmpty()} lancé")
+                val variant = ex?.variants?.getOrNull(variantIdx)
+                emitMessage("Série S${setIdx + 1} validée • Repos ${ex?.effectiveRest(variant).orEmpty()} lancé")
             }
             onWidgetRefresh?.invoke()
         }

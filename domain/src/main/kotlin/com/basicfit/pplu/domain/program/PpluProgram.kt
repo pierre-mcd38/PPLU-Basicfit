@@ -60,7 +60,7 @@ object PpluProgram {
                     repMin = 8,
                     repMax = 10,
                     rir = "RIR 1-2",
-                    rest = "2.5 min",
+                    rest = "2m30",
                     restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
@@ -105,13 +105,17 @@ object PpluProgram {
                             name = "Développé incliné haltères (30°)",
                             grip = "Prise semi-pronation à 30-45°",
                             bio = "Banc incliné à 30° : descends profondément de chaque côté du haut des pectoraux (2s) pour maximiser l'étirement du faisceau claviculaire.",
-                            shortLabel = "Haltères"
+                            shortLabel = "Haltères",
+                            rest = "2m30",
+                            restSec = 150
                         ),
                         ExerciseVariant(
                             name = "Cadre guidé incliné (30°)",
                             grip = "Prise pronation 1,5x largeur d'épaules, poignets alignés",
                             bio = "Banc à 30°, descends la barre sous contrôle jusqu'à effleurer le haut des pectoraux (sous les clavicules) avant de pousser.",
-                            shortLabel = "Guidé"
+                            shortLabel = "Guidé",
+                            rest = "2m30",
+                            restSec = 150
                         )
                     ),
                     bio = "Trajectoire diagonale de bas en haut alignée sur les fibres claviculaires : laisse les bras s'étirer pleinement en bas/arrière (2s) puis rassemble les mains devant le haut du sternum.",
@@ -230,7 +234,7 @@ object PpluProgram {
                     repMin = 8,
                     repMax = 10,
                     rir = "RIR 1-2",
-                    rest = "2.5 min",
+                    rest = "2m30",
                     restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
@@ -243,7 +247,9 @@ object PpluProgram {
                             name = "Tractions lestées / poids de corps",
                             grip = "Barre fixe prise pronation large ou neutre (avec sangles si besoin)",
                             bio = "Descends jusqu'à l'extension complète bras tendus pour étirer pleinement le grand dorsal, puis tire la poitrine vers la barre sans à-coup.",
-                            shortLabel = "Tractions"
+                            shortLabel = "Tractions",
+                            rest = "3 min",
+                            restSec = 180
                         ),
                         ExerciseVariant(
                             name = "Tirage vertical poulie unilatéral",
@@ -262,7 +268,7 @@ object PpluProgram {
                     repMin = 8,
                     repMax = 10,
                     rir = "RIR 1-2",
-                    rest = "2.5 min",
+                    rest = "2m30",
                     restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
@@ -294,8 +300,8 @@ object PpluProgram {
                     repMin = 8,
                     repMax = 10,
                     rir = "RIR 1",
-                    rest = "2 min",
-                    restSec = 120,
+                    rest = "2m30",
+                    restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
                             name = "Rowing T-Bar appui poitrine",
@@ -464,8 +470,8 @@ object PpluProgram {
                     repMin = 8,
                     repMax = 10,
                     rir = "RIR 1-2",
-                    rest = "2.5 min",
-                    restSec = 150,
+                    rest = "3 min",
+                    restSec = 180,
                     variants = listOf(
                         ExerciseVariant(
                             name = "Soulevé de terre Roumain (RDL cadre guidé)",
@@ -496,7 +502,7 @@ object PpluProgram {
                     repMin = 8,
                     repMax = 10,
                     rir = "RIR 0-1",
-                    rest = "2.5 min",
+                    rest = "2m30",
                     restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
@@ -547,7 +553,9 @@ object PpluProgram {
                             name = "Fentes bulgares cadre guidé (ou haltères)",
                             grip = "Pied arrière sur banc, buste droit ou légèrement incliné",
                             bio = "Descends le genou arrière vers le sol en amplitude complète pour un étirement puissant des quadriceps et fessiers.",
-                            shortLabel = "Bulgares"
+                            shortLabel = "Bulgares",
+                            rest = "3 min",
+                            restSec = 180
                         )
                     ),
                     bio = "Reculer le dossier ouvre l'angle de la hanche et cible spécifiquement le droit fémoral (seul chef du quadriceps peu recruté par le Hack Squat).",
@@ -579,7 +587,9 @@ object PpluProgram {
                             name = "Presse à cuisses 45° pieds larges (sumo)",
                             grip = "Pieds placés très larges et pointes ouvertes à 45° sur le plateau",
                             bio = "Descends profondément en ouvrant les genoux dans l'axe des pointes de pieds pour recruter fortement le grand adducteur et les fessiers.",
-                            shortLabel = "Presse"
+                            shortLabel = "Presse",
+                            rest = "2m30",
+                            restSec = 150
                         )
                     ),
                     bio = "Laisse les boudins s'ouvrir lentement (2s) jusqu'à un étirement profond de l'intérieur des cuisses, marque une micro-pause puis resserre avec contrôle.",
@@ -666,7 +676,7 @@ object PpluProgram {
                     repMin = 8,
                     repMax = 10,
                     rir = "RIR 1-2",
-                    rest = "2.5 min",
+                    rest = "2m30",
                     restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
@@ -698,7 +708,7 @@ object PpluProgram {
                     repMin = 8,
                     repMax = 10,
                     rir = "RIR 1-2",
-                    rest = "2.5 min",
+                    rest = "2m30",
                     restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
@@ -711,7 +721,9 @@ object PpluProgram {
                             name = "Tractions lestées / assistées",
                             grip = "Poignées parallèles prise neutre ou pronation",
                             bio = "Amplitude complète bras tendus en bas pour un étirement maximal du grand dorsal, puis monte le torse vers la barre sous contrôle.",
-                            shortLabel = "Tractions"
+                            shortLabel = "Tractions",
+                            rest = "3 min",
+                            restSec = 180
                         ),
                         ExerciseVariant(
                             name = "Tirage poulie haute unilatéral",
@@ -749,7 +761,9 @@ object PpluProgram {
                             name = "Dips lestés (buste penché)",
                             grip = "Barres parallèles largeur moyenne, buste incliné à 30° en avant",
                             bio = "Descends profondément en ouvrant légèrement les coudes pour un étirement massif des pectoraux, puis repousse sans verrouiller brusquement.",
-                            shortLabel = "Dips"
+                            shortLabel = "Dips",
+                            rest = "2m30",
+                            restSec = 150
                         )
                     ),
                     bio = "Règle les bras en arrière pour aller chercher un étirement profond et contrôlé des pectoraux (2s), puis rassemble les coudes devant la poitrine.",
@@ -762,8 +776,8 @@ object PpluProgram {
                     repMin = 8,
                     repMax = 10,
                     rir = "RIR 1",
-                    rest = "2 min",
-                    restSec = 120,
+                    rest = "2m30",
+                    restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
                             name = "Rowing poulie basse barre large / MAG",

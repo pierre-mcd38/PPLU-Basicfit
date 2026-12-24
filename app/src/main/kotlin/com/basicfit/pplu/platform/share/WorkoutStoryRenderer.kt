@@ -181,7 +181,7 @@ internal object WorkoutStoryRenderer {
         canvas.drawText(vTag, 1020f - tagWidth, yTitle - 2f, paints.tag)
 
         drawEllipsizedText(canvas, "${spec.posIdx + 1}. ${variant.name}", 62f, yTitle, 1020f - tagWidth - 78f, paints.title)
-        drawEllipsizedText(canvas, "${exercise.sets}  •  ${exercise.rir}  •  Repos ${exercise.rest}  •  ${exercise.muscle}", 62f, yMeta, 956f, paints.meta)
+        drawEllipsizedText(canvas, "${exercise.sets}  •  ${exercise.rir}  •  Repos ${exercise.effectiveRest(variant)}  •  ${exercise.muscle}", 62f, yMeta, 956f, paints.meta)
         drawEllipsizedText(canvas, "Prise : ${variant.grip}", 62f, yGrip, 956f, paints.grip)
 
         val (perfLine, perfColor) = resolvePerfLine(record, isPulley, curRatio)

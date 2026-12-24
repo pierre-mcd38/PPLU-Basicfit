@@ -7,7 +7,9 @@ data class ExerciseVariant(
     val name: String,
     val grip: String,
     val bio: String,
-    val shortLabel: String = ""
+    val shortLabel: String = "",
+    val rest: String? = null,
+    val restSec: Int? = null
 ) {
     fun displayTabLabel(index: Int): String =
         shortLabel.ifBlank { if (index == 0) "Principal" else "Variante V$index" }
@@ -28,7 +30,13 @@ data class ExerciseDefinition(
     val variants: List<ExerciseVariant>,
     val bio: String,
     val orderGroup: String? = null
-)
+) {
+    fun effectiveRest(variant: ExerciseVariant? = null): String =
+        variant?.rest?.takeIf { it.isNotBlank() } ?: rest
+
+    fun effectiveRestSec(variant: ExerciseVariant? = null): Int =
+        variant?.restSec?.takeIf { it > 0 } ?: restSec
+}
 
 /**
  * Définit une séance complète (PUSH, PULL, LEGS, UPPER).

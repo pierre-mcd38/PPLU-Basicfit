@@ -150,4 +150,101 @@ class PpluProgramTest {
             }
         }
     }
+
+    @Test
+    fun allRestLabelsMatchDurationsAndVariantOverridesAreValid() {
+        val expectedLabels = mapOf(
+            120 to "2 min",
+            150 to "2m30",
+            180 to "3 min"
+        )
+        PpluProgram.workouts.forEach { workout ->
+            workout.exercises.forEach { ex ->
+                assertEquals(
+                    "Exercise ${ex.muscle} rest label must match ${ex.restSec}s",
+                    expectedLabels[ex.restSec],
+                    ex.rest
+                )
+                ex.variants.forEach { v ->
+                    assertEquals(
+                        "Variant ${v.name} must define both rest and restSec or neither",
+                        v.rest == null,
+                        v.restSec == null
+                    )
+                    if (v.restSec != null) {
+                        assertTrue("Variant ${v.name} restSec must be in 120..180", v.restSec!! in 120..180)
+                        assertEquals(
+                            "Variant ${v.name} rest label must match ${v.restSec}s",
+                            expectedLabels[v.restSec],
+                            v.rest
+                        )
+                        assertTrue(
+                            "Variant ${v.name} override (${v.restSec}s) must be >= base (${ex.restSec}s)",
+                            v.restSec!! >= ex.restSec
+                        )
+                    }
+                    assertEquals(
+                        expectedLabels[v.restSec ?: ex.restSec],
+                        ex.effectiveRest(v)
+                    )
+                    assertEquals(
+                        v.restSec ?: ex.restSec,
+                        ex.effectiveRestSec(v)
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun upgradedRestTimesAndVariantOverridesMatchProgram() {
+        // Upgraded base exercises (Leg Curl kept at 2m30)
+        assertEquals(150, PpluProgram.exerciseAt(1, 2)!!.restSec)
+        assertEquals("2m30", PpluProgram.exerciseAt(1, 2)!!.rest)
+        assertEquals(180, PpluProgram.exerciseAt(2, 1)!!.restSec)
+        assertEquals("3 min", PpluProgram.exerciseAt(2, 1)!!.rest)
+        assertEquals(150, PpluProgram.exerciseAt(2, 2)!!.restSec)
+        assertEquals("2m30", PpluProgram.exerciseAt(2, 2)!!.rest)
+        assertEquals(150, PpluProgram.exerciseAt(3, 3)!!.restSec)
+        assertEquals("2m30", PpluProgram.exerciseAt(3, 3)!!.rest)
+
+        // PUSH upper chest: cable fly 2 min, incline DB & Smith 2m30
+        val pushIncline = PpluProgram.exerciseAt(0, 2)!!
+        assertEquals(120, pushIncline.effectiveRestSec(pushIncline.variants[0]))
+        assertEquals("2 min", pushIncline.effectiveRest(pushIncline.variants[0]))
+        assertEquals(150, pushIncline.effectiveRestSec(pushIncline.variants[1]))
+        assertEquals("2m30", pushIncline.effectiveRest(pushIncline.variants[1]))
+        assertEquals(150, pushIncline.effectiveRestSec(pushIncline.variants[2]))
+        assertEquals("2m30", pushIncline.effectiveRest(pushIncline.variants[2]))
+
+        // PULL vertical pull: machine 2m30, weighted pull-ups 3 min
+        val pullVertical = PpluProgram.exerciseAt(1, 0)!!
+        assertEquals(150, pullVertical.effectiveRestSec(pullVertical.variants[0]))
+        assertEquals(180, pullVertical.effectiveRestSec(pullVertical.variants[1]))
+        assertEquals("3 min", pullVertical.effectiveRest(pullVertical.variants[1]))
+
+        // LEGS rectus femoris: leg ext 2 min, Bulgarian split squats 3 min
+        val legsRf = PpluProgram.exerciseAt(2, 3)!!
+        assertEquals(120, legsRf.effectiveRestSec(legsRf.variants[0]))
+        assertEquals(180, legsRf.effectiveRestSec(legsRf.variants[2]))
+        assertEquals("3 min", legsRf.effectiveRest(legsRf.variants[2]))
+
+        // LEGS adductors: machine 2 min, sumo leg press 2m30
+        val legsAdd = PpluProgram.exerciseAt(2, 4)!!
+        assertEquals(120, legsAdd.effectiveRestSec(legsAdd.variants[0]))
+        assertEquals(150, legsAdd.effectiveRestSec(legsAdd.variants[2]))
+        assertEquals("2m30", legsAdd.effectiveRest(legsAdd.variants[2]))
+
+        // UPPER vertical pull: pulldown 2m30, weighted pull-ups 3 min
+        val upperLat = PpluProgram.exerciseAt(3, 1)!!
+        assertEquals(150, upperLat.effectiveRestSec(upperLat.variants[0]))
+        assertEquals(180, upperLat.effectiveRestSec(upperLat.variants[1]))
+        assertEquals("3 min", upperLat.effectiveRest(upperLat.variants[1]))
+
+        // UPPER pec isolation: pec deck 2 min, weighted dips 2m30
+        val upperPecIso = PpluProgram.exerciseAt(3, 2)!!
+        assertEquals(120, upperPecIso.effectiveRestSec(upperPecIso.variants[0]))
+        assertEquals(150, upperPecIso.effectiveRestSec(upperPecIso.variants[2]))
+        assertEquals("2m30", upperPecIso.effectiveRest(upperPecIso.variants[2]))
+    }
 }

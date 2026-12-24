@@ -165,7 +165,7 @@ fun CondensedScreenMode(
                             ex.sets
                         }
                         Text(
-                            text = "$setsTxt • ${ex.rest}",
+                            text = "$setsTxt • ${ex.effectiveRest(variant)}",
                             style = TabularNumericStyle.copy(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,

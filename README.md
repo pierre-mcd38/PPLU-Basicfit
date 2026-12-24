@@ -10,7 +10,7 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 - **4 séances + reprise intelligente** : navigation en bas d'écran (`PUSH`, `PULL`, `LEGS`, `UPPER`, `⚙️ SYSTÈME`) avec ouverture sur la séance active ou suivante, plus **raccourcis directs** depuis l'icône Android.
 - **Barre d'accès rapide & repli intelligent** : pastilles numérotées (`1` à `7`) pour voir l'avancement et sauter à un exercice, avec repli automatique en bandeau compact dès que toutes ses séries sont validées.
 - **Saisie rapide sans friction** : champs `KG` / `REPS` avec boutons `−` / `+` (`±1 kg` partout, `±1` rep), validation tout-en-un `✓` (auto-complétion + lancement auto du repos) et annulation rapide (*Undo*).
-- **3 variantes par exercice nommées par équipement** : bascule instantanée (*Machine*, *Haltères*, *Poulie*, *Guidé*…) avec repère d'historique, charges et notes indépendants.
+- **3 variantes par exercice nommées par équipement** : bascule instantanée (*Machine*, *Haltères*, *Poulie*, *Guidé*…) avec repère d'historique, charges, notes et temps de repos adaptés.
 - **Ordre biomécanique sécurisé** : exercices d'ancrage verrouillés (`🔒`) et réorganisation à la volée (`↑` / `↓`) au sein d'un même groupe.
 - **Outils intégrés** : conversion poulie `1:1 | 2:1`, calculateur de disques à charger et mode condensé 1 écran (**Screen**).
 
