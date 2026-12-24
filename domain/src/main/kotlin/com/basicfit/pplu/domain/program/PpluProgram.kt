@@ -234,10 +234,10 @@ object PpluProgram {
                     restSec = 150,
                     variants = listOf(
                         ExerciseVariant(
-                            name = "Tirage vertical prise large pronation (ou MAG)",
-                            grip = "Barre large pronation (1,3-1,5x épaules) ou barre MAG large (avec sangles)",
-                            bio = "Laisse les épaules monter en haut pour un étirement complet du grand dorsal, puis tire les coudes vers le bas et les hanches jusqu'au haut du torse.",
-                            shortLabel = "Poulie"
+                            name = "Tirage vertical machine (convergente / guidée)",
+                            grip = "Poignées ergonomiques pronation ou semi-pronation, cuisses bien calées sous le boudin",
+                            bio = "Laisse les épaules monter en haut pour un étirement complet du grand dorsal, puis tire les coudes vers le bas et les hanches le long de la trajectoire convergente.",
+                            shortLabel = "Machine"
                         ),
                         ExerciseVariant(
                             name = "Tractions lestées / poids de corps",
@@ -252,7 +252,7 @@ object PpluProgram {
                             shortLabel = "Unilatéral"
                         )
                     ),
-                    bio = "Laisse les épaules monter en haut pour un étirement complet du grand dorsal, puis tire les coudes vers le bas et les hanches jusqu'au haut du torse.",
+                    bio = "Laisse les épaules monter en haut pour un étirement complet du grand dorsal, puis tire les coudes vers le bas et les hanches le long de la trajectoire convergente.",
                     orderGroup = null
                 ),
                 ExerciseDefinition(

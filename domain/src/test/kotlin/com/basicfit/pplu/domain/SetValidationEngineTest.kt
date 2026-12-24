@@ -56,9 +56,10 @@ class SetValidationEngineTest {
     fun archiveWorkoutSessionMovesCurrentToLastAndHistory() {
         val empty = BackupMigrator.createEmptySnapshot()
         val withData = empty.copy(
+            selectedVariants = mapOf("1_0" to 2),
             sessionStartTimes = mapOf("1" to 1000L),
             records = mapOf(
-                "1_0_0" to ExerciseRecord(
+                "1_0_2" to ExerciseRecord(
                     currentSets = listOf(
                         CurrentSetEntry("60", "10", true),
                         CurrentSetEntry("60", "9", true),
@@ -77,7 +78,7 @@ class SetValidationEngineTest {
         )
         assertEquals(1, result.archivedExercisesCount)
         assertNull(result.updatedSnapshot.sessionStartTimes["1"])
-        val rec = requireNotNull(result.updatedSnapshot.records["1_0_0"])
+        val rec = requireNotNull(result.updatedSnapshot.records["1_0_2"])
         assertEquals("09/12/26", rec.lastDate)
         assertEquals(2, rec.lastPulleyRatio)
         assertEquals(1, rec.history.size)
@@ -128,7 +129,7 @@ class SetValidationEngineTest {
 
         // Case 2: UpReps with pulley conversion (1:1 -> 2:1)
         val pulleyEx = PpluProgram.exerciseAt(1, 0)!! // 3 x 8-10
-        val pulleyV = pulleyEx.variants[0]
+        val pulleyV = pulleyEx.variants[2]
         val recUpReps = ExerciseRecord(
             pulleyRatio = 2,
             lastPulleyRatio = 1,
@@ -151,7 +152,7 @@ class SetValidationEngineTest {
 
     @Test
     fun computesPrAndChronologicalHistoryPoints() {
-        val v = PpluProgram.variantAt(1, 0, 0) // pulley
+        val v = PpluProgram.variantAt(1, 0, 2) // pulley
         val rec = ExerciseRecord(
             pulleyRatio = 2,
             history = listOf(

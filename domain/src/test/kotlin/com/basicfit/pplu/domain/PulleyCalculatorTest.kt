@@ -16,12 +16,16 @@ class PulleyCalculatorTest {
     fun detectsPulleyVariantsAccurately() {
         val chestPress = PpluProgram.variantAt(0, 0, 0)
         val cableFly = PpluProgram.variantAt(0, 2, 0)
-        val latPulldown = PpluProgram.variantAt(1, 0, 0)
+        val latPulldownMachine = PpluProgram.variantAt(1, 0, 0)
+        val latPulldownUnilateral = PpluProgram.variantAt(1, 0, 2)
+        val upperLatPulldown = PpluProgram.variantAt(3, 1, 0)
         val cableFacepull = PpluProgram.variantAt(1, 3, 2)
 
         assertFalse(PulleyCalculator.isPulleyVariant(chestPress))
         assertTrue(PulleyCalculator.isPulleyVariant(cableFly))
-        assertTrue(PulleyCalculator.isPulleyVariant(latPulldown))
+        assertFalse(PulleyCalculator.isPulleyVariant(latPulldownMachine))
+        assertTrue(PulleyCalculator.isPulleyVariant(latPulldownUnilateral))
+        assertTrue(PulleyCalculator.isPulleyVariant(upperLatPulldown))
         assertTrue(PulleyCalculator.isPulleyVariant(cableFacepull))
     }
 

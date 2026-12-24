@@ -11,11 +11,14 @@ import kotlin.math.floor
  */
 object PulleyCalculator {
 
+    private val machineRegex = Regex("\\bmachine\\b", RegexOption.IGNORE_CASE)
     private val pulleyRegex = Regex("poulie|tirage vertical|câble", RegexOption.IGNORE_CASE)
 
     fun isPulleyVariant(variant: ExerciseVariant?): Boolean {
         if (variant == null) return false
-        return pulleyRegex.containsMatchIn("${variant.name} ${variant.grip}")
+        val text = "${variant.name} ${variant.grip}"
+        if (machineRegex.containsMatchIn(text)) return false
+        return pulleyRegex.containsMatchIn(text)
     }
 
     fun normalizeRatio(ratio: Int?): Int = if (ratio == 2) 2 else 1

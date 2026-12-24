@@ -38,8 +38,8 @@ class ProgressionEngineTest {
 
     @Test
     fun suggestsPlus5KgOnDoublePulleyRatio() {
-        val ex = PpluProgram.exerciseAt(1, 0)!! // 3 x 8-10, Tirage vertical (poulie)
-        val v = ex.variants[0]
+        val ex = PpluProgram.exerciseAt(1, 0)!! // 3 x 8-10, Tirage vertical poulie unilatéral
+        val v = ex.variants[2]
         val rec = ExerciseRecord(
             lastSets = listOf(
                 ArchivedSetEntry("25", "10"),

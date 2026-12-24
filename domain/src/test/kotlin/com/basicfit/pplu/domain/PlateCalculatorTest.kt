@@ -96,6 +96,11 @@ class PlateCalculatorTest {
         val pulleyFly = PpluProgram.variantAt(0, 2, 0)!!
         assertFalse(PlateCalculator.isPlateCompatibleVariant(pulleyFly))
 
+        // Pull 0 V0: Tirage vertical machine (convergente / guidée) -> compatible, PRESS_MACHINE
+        val latPulldownMachine = PpluProgram.variantAt(1, 0, 0)!!
+        assertTrue(PlateCalculator.isPlateCompatibleVariant(latPulldownMachine))
+        assertEquals(EquipmentBarCategory.PRESS_MACHINE, PlateCalculator.barCategoryFor(latPulldownMachine))
+
         // Pull 0 V1: Tractions lestées / barre fixe -> excluded
         val pullUps = PpluProgram.variantAt(1, 0, 1)!!
         assertFalse(PlateCalculator.isPlateCompatibleVariant(pullUps))

@@ -54,7 +54,7 @@ class WarmupCalculatorTest {
 
     @Test
     fun convertsLastSessionWeightForPulleyWarmup() {
-        val pulleyVariant = PpluProgram.variantAt(1, 0, 0) // Tirage vertical (poulie)
+        val pulleyVariant = PpluProgram.variantAt(1, 0, 2) // Tirage vertical poulie unilatéral
         val rec = ExerciseRecord(
             lastSets = listOf(ArchivedSetEntry("50", "10")),
             pulleyRatio = 2,
@@ -124,7 +124,7 @@ class WarmupCalculatorTest {
         assertEquals("50 kg × 6-8 reps", setsMinusOnePlan.steps[0].load)
 
         // Double pulley 2:1 deload rounds to 5 kg above 20 kg
-        val pulleyVariant = PpluProgram.variantAt(1, 0, 0)
+        val pulleyVariant = PpluProgram.variantAt(1, 0, 2)
         val pulleyRec = ExerciseRecord(
             lastSets = listOf(ArchivedSetEntry("90", "10")),
             pulleyRatio = 2,

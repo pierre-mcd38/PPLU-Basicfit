@@ -119,6 +119,14 @@ class PpluProgramTest {
     }
 
     @Test
+    fun pullVerticalPullUsesMachineAsPrincipalVariant() {
+        val pullVertical = requireNotNull(PpluProgram.exerciseAt(1, 0))
+        assertEquals(3, pullVertical.variants.size)
+        assertEquals("Tirage vertical machine (convergente / guidée)", pullVertical.variants[0].name)
+        assertEquals(listOf("Machine", "Tractions", "Unilatéral"), pullVertical.variants.map { it.shortLabel })
+    }
+
+    @Test
     fun everyVariantHasDistinctShortLabelWithinMaxLength() {
         PpluProgram.workouts.forEach { workout ->
             workout.exercises.forEach { ex ->
