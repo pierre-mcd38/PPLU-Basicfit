@@ -40,16 +40,119 @@ class SetValidationEngineTest {
         assertTrue(res.nowDone)
         assertTrue(res.shouldStartRestTimer)
         assertEquals(180, res.restSec)
-        // S2 takes S1's kg ("80") and lastSets[1].reps ("7")
+        // S2 takes S1's kg ("80") and reps ("8") to match the grey placeholders
         assertEquals("80", res.updatedRecord.currentSets[1].kg)
-        assertEquals("7", res.updatedRecord.currentSets[1].reps)
+        assertEquals("8", res.updatedRecord.currentSets[1].reps)
         assertTrue(res.updatedRecord.currentSets[1].done)
+
+        // When no previous current set is filled, S2 falls back to lastSets[1]
+        val recNoPrev = rec.copy(
+            currentSets = listOf(
+                CurrentSetEntry("", "", false),
+                CurrentSetEntry("", "", false),
+                CurrentSetEntry("", "", false)
+            )
+        )
+        val fallbackRes = SetValidationEngine.toggleSetDone(ex, v, recNoPrev, 1)
+        assertEquals("77.5", fallbackRes.updatedRecord.currentSets[1].kg)
+        assertEquals("7", fallbackRes.updatedRecord.currentSets[1].reps)
 
         // Toggling again unchecks without timer
         val unchecked = SetValidationEngine.toggleSetDone(ex, v, res.updatedRecord, 1)
         assertFalse(unchecked.nowDone)
         assertFalse(unchecked.shouldStartRestTimer)
         assertFalse(unchecked.updatedRecord.currentSets[1].done)
+    }
+
+    @Test
+    fun resolveSetPlaceholdersPropagatesKgAndRepsFromNearestPreviousSet() {
+        val ex = PpluProgram.exerciseAt(0, 0)!! // 3 x 6-8
+        val v = ex.variants[0]
+
+        // 1. S1 filled -> S2 and S3 both inherit S1 kg & reps even if lastSets differs
+        val recS1 = ExerciseRecord(
+            currentSets = listOf(
+                CurrentSetEntry("66", "10", false),
+                CurrentSetEntry("", "", false),
+                CurrentSetEntry("", "", false)
+            ),
+            lastSets = listOf(
+                ArchivedSetEntry("60", "8"),
+                ArchivedSetEntry("60", "7"),
+                ArchivedSetEntry("60", "6")
+            )
+        )
+        assertEquals("66", SetValidationEngine.resolveSetPlaceholders(v, recS1, 1).kg)
+        assertEquals("10", SetValidationEngine.resolveSetPlaceholders(v, recS1, 1).reps)
+        assertEquals("66", SetValidationEngine.resolveSetPlaceholders(v, recS1, 2).kg)
+        assertEquals("10", SetValidationEngine.resolveSetPlaceholders(v, recS1, 2).reps)
+
+        // Checking S3 directly while S2 is empty fills S3 from S1 ("66", "10")
+        val doneS3 = SetValidationEngine.toggleSetDone(ex, v, recS1, 2)
+        assertEquals("66", doneS3.updatedRecord.currentSets[2].kg)
+        assertEquals("10", doneS3.updatedRecord.currentSets[2].reps)
+
+        // 2. S2 overrides S1 -> S3 inherits nearest previous (S2)
+        val recS2 = recS1.copy(
+            currentSets = listOf(
+                CurrentSetEntry("66", "10", true),
+                CurrentSetEntry("68", "9", false),
+                CurrentSetEntry("", "", false)
+            )
+        )
+        val s3FromS2 = SetValidationEngine.resolveSetPlaceholders(v, recS2, 2)
+        assertEquals("68", s3FromS2.kg)
+        assertEquals("9", s3FromS2.reps)
+
+        // 3. Only kg filled in S1 -> S2 inherits kg from S1 and reps from lastSets[1]
+        val recKgOnly = ExerciseRecord(
+            currentSets = listOf(
+                CurrentSetEntry("66", "", false),
+                CurrentSetEntry("", "", false),
+                CurrentSetEntry("", "", false)
+            ),
+            lastSets = listOf(
+                ArchivedSetEntry("60", "10"),
+                ArchivedSetEntry("60", "9"),
+                ArchivedSetEntry("60", "8")
+            )
+        )
+        val s2Mixed = SetValidationEngine.resolveSetPlaceholders(v, recKgOnly, 1)
+        assertEquals("66", s2Mixed.kg)
+        assertEquals("9", s2Mixed.reps)
+
+        // 4. Empty current sets on pulley 1:1 -> 2:1 -> converted lastSets kg & lastSets[sIdx] reps
+        val pulleyV = PpluProgram.variantAt(1, 0, 2)
+        val recPulley = ExerciseRecord(
+            pulleyRatio = 2,
+            lastPulleyRatio = 1,
+            currentSets = List(3) { CurrentSetEntry() },
+            lastSets = listOf(
+                ArchivedSetEntry("25", "10"),
+                ArchivedSetEntry("27.5", "9"),
+                ArchivedSetEntry("25", "8")
+            )
+        )
+        assertEquals("50", SetValidationEngine.resolveSetPlaceholders(pulleyV, recPulley, 0).kg)
+        assertEquals("10", SetValidationEngine.resolveSetPlaceholders(pulleyV, recPulley, 0).reps)
+        assertEquals("55", SetValidationEngine.resolveSetPlaceholders(pulleyV, recPulley, 1).kg)
+        assertEquals("9", SetValidationEngine.resolveSetPlaceholders(pulleyV, recPulley, 1).reps)
+        assertEquals("50", SetValidationEngine.resolveSetPlaceholders(pulleyV, recPulley, 2).kg)
+        assertEquals("8", SetValidationEngine.resolveSetPlaceholders(pulleyV, recPulley, 2).reps)
+
+        // 5. Bodyweight exercise (kg empty, reps filled on S1) -> S2/S3 inherit ("", "12")
+        val pullupV = PpluProgram.variantAt(1, 0, 1)
+        val recBw = ExerciseRecord(
+            currentSets = listOf(
+                CurrentSetEntry("", "12", false),
+                CurrentSetEntry("", "", false),
+                CurrentSetEntry("", "", false)
+            )
+        )
+        assertEquals("", SetValidationEngine.resolveSetPlaceholders(pullupV, recBw, 1).kg)
+        assertEquals("12", SetValidationEngine.resolveSetPlaceholders(pullupV, recBw, 1).reps)
+        assertEquals("", SetValidationEngine.resolveSetPlaceholders(pullupV, recBw, 2).kg)
+        assertEquals("12", SetValidationEngine.resolveSetPlaceholders(pullupV, recBw, 2).reps)
     }
 
     @Test

@@ -44,6 +44,24 @@ data class ArchiveSessionResult(
 )
 
 /**
+ * Valeurs suggérées (placeholder gris et auto-complétion sur ✓) pour une série donnée.
+ */
+data class SetPlaceholders(
+    val kg: String,
+    val reps: String
+)
+
+private fun nearestPreviousNonEmpty(
+    sets: List<CurrentSetEntry>,
+    setIdx: Int,
+    selector: (CurrentSetEntry) -> String
+): String = ((setIdx - 1) downTo 0)
+    .asSequence()
+    .map { sets.getOrNull(it)?.let(selector)?.trim().orEmpty() }
+    .firstOrNull { it.isNotEmpty() }
+    .orEmpty()
+
+/**
  * Moteur pur de validation des séries, pré-remplissage, archivage, stats séance et records PR.
  */
 object SetValidationEngine {
@@ -90,6 +108,23 @@ object SetValidationEngine {
         return next.toString()
     }
 
+    fun resolveSetPlaceholders(
+        variant: ExerciseVariant?,
+        record: ExerciseRecord,
+        setIdx: Int
+    ): SetPlaceholders {
+        val isPulley = PulleyCalculator.isPulleyVariant(variant)
+        val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(record.pulleyRatio) else 1
+        val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(record.lastPulleyRatio) else 1
+        val kg = nearestPreviousNonEmpty(record.currentSets, setIdx) { it.kg }.ifEmpty {
+            val rawLastKg = record.lastSets.getOrNull(setIdx)?.kg?.trim().orEmpty()
+            if (isPulley) PulleyCalculator.convertPulleyWeight(rawLastKg, lastRatio, curRatio) else rawLastKg
+        }
+        val reps = nearestPreviousNonEmpty(record.currentSets, setIdx) { it.reps }
+            .ifEmpty { record.lastSets.getOrNull(setIdx)?.reps?.trim().orEmpty() }
+        return SetPlaceholders(kg = kg, reps = reps)
+    }
+
     fun toggleSetDone(
         exercise: ExerciseDefinition,
         variant: ExerciseVariant?,
@@ -105,31 +140,21 @@ object SetValidationEngine {
             val isPulley = PulleyCalculator.isPulleyVariant(variant)
             val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(norm.pulleyRatio) else 1
             val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(norm.lastPulleyRatio) else 1
+            val placeholders = resolveSetPlaceholders(variant, norm, setIdx)
 
-            var nextKg = curSet.kg
-            if (nextKg.trim().isEmpty()) {
-                val prevSetKg = if (setIdx > 0) norm.currentSets.getOrNull(setIdx - 1)?.kg?.trim().orEmpty() else ""
-                val rawLastKg = norm.lastSets.getOrNull(setIdx)?.kg?.trim()
-                    ?.ifEmpty { norm.lastSets.firstOrNull()?.kg?.trim().orEmpty() }
-                    .orEmpty()
-                val lastSetKg = if (isPulley) {
-                    PulleyCalculator.convertPulleyWeight(rawLastKg, lastRatio, curRatio)
+            val nextKg = curSet.kg.ifBlank {
+                val rawFirstLastKg = norm.lastSets.firstOrNull()?.kg?.trim().orEmpty()
+                val firstLastKg = if (isPulley) {
+                    PulleyCalculator.convertPulleyWeight(rawFirstLastKg, lastRatio, curRatio)
                 } else {
-                    rawLastKg
+                    rawFirstLastKg
                 }
-                nextKg = prevSetKg.ifEmpty { lastSetKg }
+                placeholders.kg.ifEmpty { firstLastKg }
             }
-
-            var nextReps = curSet.reps
-            if (nextReps.trim().isEmpty()) {
-                val lastSetReps = norm.lastSets.getOrNull(setIdx)?.reps?.trim().orEmpty()
-                val prevSetReps = if (setIdx > 0) norm.currentSets.getOrNull(setIdx - 1)?.reps?.trim().orEmpty() else ""
-                nextReps = lastSetReps.ifEmpty { prevSetReps }.ifEmpty { exercise.repMin.toString() }
-            }
+            val nextReps = curSet.reps.ifBlank { placeholders.reps.ifEmpty { exercise.repMin.toString() } }
 
             val updatedSets = norm.currentSets.toMutableList()
             updatedSets[setIdx] = curSet.copy(kg = nextKg, reps = nextReps, done = true)
-
             return ToggleSetResult(
                 updatedRecord = norm.copy(currentSets = updatedSets),
                 nowDone = true,

@@ -231,7 +231,6 @@ fun ExerciseCard(
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val s1Kg = normRecord.currentSets.firstOrNull()?.kg?.trim().orEmpty()
                     for (sIdx in 0 until activeNumSets) {
                         val curSet = normRecord.currentSets.getOrNull(sIdx) ?: CurrentSetEntry()
                         val lastSet = normRecord.lastSets.getOrNull(sIdx) ?: ArchivedSetEntry()
@@ -240,12 +239,9 @@ fun ExerciseCard(
                         } else {
                             lastSet.kg
                         }
-                        val kgPlaceholder = when {
-                            sIdx > 0 && s1Kg.isNotEmpty() -> s1Kg
-                            dispLastKg.isNotEmpty() -> dispLastKg
-                            else -> "kg"
-                        }
-                        val repsPlaceholder = lastSet.reps.ifEmpty { "reps" }
+                        val placeholders = SetValidationEngine.resolveSetPlaceholders(variant, normRecord, sIdx)
+                        val kgPlaceholder = placeholders.kg.ifEmpty { "kg" }
+                        val repsPlaceholder = placeholders.reps.ifEmpty { "reps" }
                         val lastHint = when {
                             PulleyCalculator.isBodyweightSet(dispLastKg, lastSet.reps) -> "PDC×${lastSet.reps.trim()}"
                             dispLastKg.isNotEmpty() || lastSet.reps.isNotEmpty() -> {
