@@ -119,6 +119,11 @@ class PlateCalculatorTest {
         val legPress = PpluProgram.variantAt(2, 0, 1)!!
         assertTrue(PlateCalculator.isPlateCompatibleVariant(legPress))
         assertEquals(EquipmentBarCategory.PRESS_MACHINE, PlateCalculator.barCategoryFor(legPress))
+
+        // Legs 1 V2: Good Morning au Squat à levier -> compatible, PRESS_MACHINE
+        val leverGoodMorning = PpluProgram.variantAt(2, 1, 2)!!
+        assertTrue(PlateCalculator.isPlateCompatibleVariant(leverGoodMorning))
+        assertEquals(EquipmentBarCategory.PRESS_MACHINE, PlateCalculator.barCategoryFor(leverGoodMorning))
     }
 
     @Test

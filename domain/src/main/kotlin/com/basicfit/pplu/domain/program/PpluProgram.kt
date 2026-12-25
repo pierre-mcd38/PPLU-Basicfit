@@ -486,10 +486,10 @@ object PpluProgram {
                             shortLabel = "Hip Thrust"
                         ),
                         ExerciseVariant(
-                            name = "Presse à cuisses 45° pieds hauts (ischios/fessiers)",
-                            grip = "Mains poignées du siège • Pieds tout en haut du plateau, largeur épaules",
-                            bio = "Alternative 100 % guidée (sans RDL) : pieds placés en haut du plateau et poussée par les talons pour maximiser l'extension de hanche (fessiers et haut des ischios).",
-                            shortLabel = "Presse"
+                            name = "Good Morning au Squat à levier (ischios/fessiers)",
+                            grip = "Coussins calés sur les épaules • Pieds milieu/bas du plateau, genoux à peine fléchis",
+                            bio = "Alternative 100 % guidée (sans RDL ni Hip Thrust) : démarre léger, garde le dos plat et gainé avec les genoux quasi tendus et fixes, pousse les fesses loin en arrière jusqu'à l'étirement maximal des ischios (arrête dès que les hanches ne reculent plus), puis pousse les hanches vers l'avant pour remonter.",
+                            shortLabel = "Good Morning"
                         )
                     ),
                     bio = "Genoux très légèrement déverrouillés et dos plat : pousse les hanches loin en arrière en descendant lentement (2-3s) jusqu'à l'étirement maximal des ischios (mi-tibia), puis contracte les fessiers pour remonter.",
@@ -932,6 +932,9 @@ object PpluProgram {
 
     fun defaultOrder(workoutIdx: Int): List<Int> {
         val count = workouts.getOrNull(workoutIdx)?.exercises?.size ?: return emptyList()
+        if (workoutIdx == 2 && count == 7) {
+            return listOf(0, 1, 3, 2, 4, 5, 6)
+        }
         return (0 until count).toList()
     }
 

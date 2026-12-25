@@ -210,7 +210,7 @@ class BackupMigratorTest {
         val snap = prepared.snapshot
         assertEquals(8, snap.version)
 
-        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), snap.exerciseOrder["2"])
+        assertEquals(listOf(0, 1, 3, 2, 4, 5, 6), snap.exerciseOrder["2"])
 
         assertEquals(0, snap.selectedVariants["0_5"])
         assertEquals(0, snap.selectedVariants["0_4"])

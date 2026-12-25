@@ -64,6 +64,18 @@ class PpluProgramTest {
         assertFalse(PpluProgram.canSwapPositions(1, pullDef, 4, 1))
         assertFalse(PpluProgram.canSwapPositions(1, pullDef, 5, -1))
 
+        val legsDef = PpluProgram.defaultOrder(2)
+        assertEquals(listOf(0, 1, 3, 2, 4, 5, 6), legsDef)
+        assertTrue(PpluProgram.isValidWorkoutOrder(2, legsDef))
+        assertFalse(PpluProgram.canSwapPositions(2, legsDef, 0, 1))
+        assertFalse(PpluProgram.canSwapPositions(2, legsDef, 1, 1))
+        assertFalse(PpluProgram.canSwapPositions(2, legsDef, 2, -1))
+        assertTrue(PpluProgram.canSwapPositions(2, legsDef, 2, 1))
+        assertTrue(PpluProgram.canSwapPositions(2, legsDef, 3, 1))
+        assertFalse(PpluProgram.canSwapPositions(2, legsDef, 4, 1))
+        assertTrue(PpluProgram.canSwapPositions(2, legsDef, 5, 1))
+        assertFalse(PpluProgram.canSwapPositions(2, legsDef, 5, -1))
+
         assertTrue(PpluProgram.isValidWorkoutOrder(0, listOf(0, 2, 1, 5, 3, 4)))
         assertFalse(PpluProgram.isValidWorkoutOrder(0, listOf(0, 1, 3, 2, 4, 5)))
         assertFalse(PpluProgram.isValidWorkoutOrder(1, listOf(1, 0, 2, 3, 4, 5)))
@@ -116,6 +128,15 @@ class PpluProgramTest {
         assertEquals("Extensions poulie haute (barre V ou corde)", tricepsEx.variants[0].name)
         assertEquals("Extensions triceps Overhead poulie unilatéral", tricepsEx.variants[1].name)
         assertEquals("Extensions triceps Overhead poulie (corde)", tricepsEx.variants[2].name)
+    }
+
+    @Test
+    fun legsPosteriorChainVariantUsesLeverSquatGoodMorningWithThreeMinRest() {
+        val posteriorEx = requireNotNull(PpluProgram.exerciseAt(2, 1))
+        val goodMorning = requireNotNull(PpluProgram.variantAt(2, 1, 2))
+        assertEquals("Good Morning au Squat à levier (ischios/fessiers)", goodMorning.name)
+        assertEquals("Good Morning", goodMorning.shortLabel)
+        assertEquals(180, posteriorEx.effectiveRestSec(goodMorning))
     }
 
     @Test

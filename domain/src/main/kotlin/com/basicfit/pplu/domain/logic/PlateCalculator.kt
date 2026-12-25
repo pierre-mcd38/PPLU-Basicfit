@@ -52,12 +52,12 @@ object PlateCalculator {
 
     private val excludedVariantRegex = Regex("barre\\s+fixe|barres\\s+parall", RegexOption.IGNORE_CASE)
     private val compatibleVariantRegex = Regex(
-        "cadre guidé|smith|barre\\s*ez|barre|presse|hack squat|t-bar|convergente|hip thrust",
+        "cadre guidé|smith|barre\\s*ez|barre|presse|hack squat|squat à levier|t-bar|convergente|hip thrust",
         RegexOption.IGNORE_CASE
     )
     private val smithRegex = Regex("cadre guidé|smith", RegexOption.IGNORE_CASE)
     private val ezBarRegex = Regex("barre\\s*ez", RegexOption.IGNORE_CASE)
-    private val pressMachineRegex = Regex("presse|hack squat|t-bar|convergente", RegexOption.IGNORE_CASE)
+    private val pressMachineRegex = Regex("presse|hack squat|squat à levier|t-bar|convergente", RegexOption.IGNORE_CASE)
 
     fun isPlateCompatibleVariant(variant: ExerciseVariant?): Boolean {
         if (variant == null || PulleyCalculator.isPulleyVariant(variant)) return false
