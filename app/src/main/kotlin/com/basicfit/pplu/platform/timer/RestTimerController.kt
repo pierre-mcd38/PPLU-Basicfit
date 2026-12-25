@@ -9,8 +9,15 @@ class RestTimerController(private val appContext: Context) {
 
     val state: StateFlow<RestTimerState> = RestTimerService.state
 
+    private fun isLiveNotificationEnabled(): Boolean =
+        RestTimerService.readAlertSettings(appContext).liveNotificationEnabled
+
     fun start(durationSec: Int) {
         val safeDuration = if (durationSec <= 0) 120 else durationSec
+        if (!isLiveNotificationEnabled()) {
+            RestTimerService.startInApp(appContext, safeDuration)
+            return
+        }
         val intent = Intent(appContext, RestTimerService::class.java).apply {
             action = RestTimerService.ACTION_START
             putExtra(RestTimerService.EXTRA_DURATION_SEC, safeDuration)
@@ -25,39 +32,74 @@ class RestTimerController(private val appContext: Context) {
             start(120)
             return
         }
-        val intent = Intent(appContext, RestTimerService::class.java).apply {
-            action = RestTimerService.ACTION_TOGGLE_PAUSE
+        if (isLiveNotificationEnabled() || RestTimerService.hasActiveServiceInstance()) {
+            val intent = Intent(appContext, RestTimerService::class.java).apply {
+                action = RestTimerService.ACTION_TOGGLE_PAUSE
+            }
+            appContext.startService(intent)
+        } else {
+            RestTimerService.togglePauseInApp(appContext)
         }
-        appContext.startService(intent)
     }
 
     fun adjust(deltaSec: Int) {
         val cur = state.value
         if (!cur.isRunning && !cur.isPaused) {
             if (deltaSec > 0) {
-                val intent = Intent(appContext, RestTimerService::class.java).apply {
-                    action = RestTimerService.ACTION_ADJUST
-                    putExtra(RestTimerService.EXTRA_DELTA_SEC, deltaSec)
-                    putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+                if (isLiveNotificationEnabled()) {
+                    val intent = Intent(appContext, RestTimerService::class.java).apply {
+                        action = RestTimerService.ACTION_ADJUST
+                        putExtra(RestTimerService.EXTRA_DELTA_SEC, deltaSec)
+                        putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+                    }
+                    ContextCompat.startForegroundService(appContext, intent)
+                } else {
+                    RestTimerService.adjustInApp(appContext, deltaSec)
                 }
-                ContextCompat.startForegroundService(appContext, intent)
             }
             return
         }
-        val intent = Intent(appContext, RestTimerService::class.java).apply {
-            action = RestTimerService.ACTION_ADJUST
-            putExtra(RestTimerService.EXTRA_DELTA_SEC, deltaSec)
+        if (isLiveNotificationEnabled() || RestTimerService.hasActiveServiceInstance()) {
+            val intent = Intent(appContext, RestTimerService::class.java).apply {
+                action = RestTimerService.ACTION_ADJUST
+                putExtra(RestTimerService.EXTRA_DELTA_SEC, deltaSec)
+            }
+            appContext.startService(intent)
+        } else {
+            RestTimerService.adjustInApp(appContext, deltaSec)
         }
-        appContext.startService(intent)
     }
 
     fun stop() {
         val cur = state.value
         if (cur.isRunning || cur.isPaused) {
-            val intent = Intent(appContext, RestTimerService::class.java).apply {
-                action = RestTimerService.ACTION_STOP
+            if (isLiveNotificationEnabled() || RestTimerService.hasActiveServiceInstance()) {
+                val intent = Intent(appContext, RestTimerService::class.java).apply {
+                    action = RestTimerService.ACTION_STOP
+                }
+                appContext.startService(intent)
+            } else {
+                RestTimerService.stopInApp(appContext)
             }
-            appContext.startService(intent)
+        }
+    }
+
+    fun clearDoneNotification() {
+        RestTimerService.cancelDoneNotification(appContext)
+    }
+
+    fun syncLiveNotificationVisibility() {
+        if (!isLiveNotificationEnabled()) {
+            RestTimerService.hideLiveNotification(appContext)
+            return
+        }
+        val cur = state.value
+        if (cur.isRunning || cur.isPaused) {
+            val intent = Intent(appContext, RestTimerService::class.java).apply {
+                action = RestTimerService.ACTION_SYNC_LIVE_NOTIFICATION
+                putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+            }
+            ContextCompat.startForegroundService(appContext, intent)
         }
     }
 

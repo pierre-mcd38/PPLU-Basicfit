@@ -3,6 +3,7 @@ package com.basicfit.pplu.ui.workout
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.basicfit.pplu.data.prefs.TimerAlertSettings
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
@@ -50,7 +51,8 @@ data class WorkoutUiState(
     val isCustomOrder: Boolean = false,
     val plateBarWeights: Map<EquipmentBarCategory, Double> = EquipmentBarCategory.entries.associateWith { it.defaultBarKg },
     val deloadConfig: DeloadConfig = DeloadConfig(),
-    val deloadCompletion: DeloadCompletionStatus = DeloadCompletionStatus()
+    val deloadCompletion: DeloadCompletionStatus = DeloadCompletionStatus(),
+    val timerAlerts: TimerAlertSettings = TimerAlertSettings()
 )
 
 class WorkoutViewModel(
@@ -89,6 +91,13 @@ class WorkoutViewModel(
         _messages.tryEmit(UiSnackbarMessage(text))
     }
 
+    private data class LeftUiInputs(
+        val snapshot: BackupSnapshot,
+        val tabIdx: Int,
+        val screenMode: Boolean,
+        val timerAlerts: TimerAlertSettings
+    )
+
     private data class RightUiInputs(
         val keepScreenOn: Boolean,
         val timerState: RestTimerState,
@@ -101,9 +110,10 @@ class WorkoutViewModel(
         combine(
             repository.snapshotFlow,
             selectedTabState,
-            screenModeState
-        ) { snapshot, tabIdx, screenMode ->
-            Triple(snapshot, tabIdx, screenMode)
+            screenModeState,
+            preferencesStore.timerAlertSettings
+        ) { snapshot, tabIdx, screenMode, timerAlerts ->
+            LeftUiInputs(snapshot, tabIdx, screenMode, timerAlerts)
         },
         combine(
             preferencesStore.keepScreenOn,
@@ -115,7 +125,9 @@ class WorkoutViewModel(
             RightUiInputs(keepScreenOn, timerState, nowMs, plateBarWeights, deloadConfig)
         }
     ) { left, right ->
-        val (snapshot, tabIdx, screenMode) = left
+        val snapshot = left.snapshot
+        val tabIdx = left.tabIdx
+        val screenMode = left.screenMode
 
         val safeWorkoutIdx = tabIdx.coerceIn(0, PpluProgram.workouts.lastIndex)
         val order = snapshot.exerciseOrder[safeWorkoutIdx.toString()] ?: PpluProgram.defaultOrder(safeWorkoutIdx)
@@ -137,7 +149,8 @@ class WorkoutViewModel(
             isCustomOrder = isCustomOrd,
             plateBarWeights = right.plateBarWeights,
             deloadConfig = right.deloadConfig,
-            deloadCompletion = deloadCompletion
+            deloadCompletion = deloadCompletion,
+            timerAlerts = left.timerAlerts
         )
     }.stateIn(
         scope = viewModelScope,
@@ -267,7 +280,7 @@ class WorkoutViewModel(
             flushPendingEdits()
             val res = repository.toggleSetDone(workoutIdx, origIdx, variantIdx, setIdx) ?: return@launch
             if (res.shouldStartRestTimer) {
-                _requestNotificationPermission.tryEmit(Unit)
+                maybeRequestNotificationPermission()
                 timerController.start(res.restSec)
                 val ex = PpluProgram.exerciseAt(workoutIdx, origIdx)
                 val variant = ex?.variants?.getOrNull(variantIdx)
@@ -479,18 +492,25 @@ class WorkoutViewModel(
         super.onCleared()
     }
 
+    private fun maybeRequestNotificationPermission() {
+        val alerts = uiState.value.timerAlerts
+        if (alerts.doneNotificationEnabled || alerts.liveNotificationEnabled) {
+            _requestNotificationPermission.tryEmit(Unit)
+        }
+    }
+
     fun startRestTimer(seconds: Int) {
-        _requestNotificationPermission.tryEmit(Unit)
+        maybeRequestNotificationPermission()
         timerController.start(seconds)
     }
 
     fun toggleTimerPlayPause() {
-        _requestNotificationPermission.tryEmit(Unit)
+        maybeRequestNotificationPermission()
         timerController.togglePlayPause()
     }
 
     fun adjustRestTimer(deltaSec: Int) {
-        _requestNotificationPermission.tryEmit(Unit)
+        maybeRequestNotificationPermission()
         timerController.adjust(deltaSec)
     }
 

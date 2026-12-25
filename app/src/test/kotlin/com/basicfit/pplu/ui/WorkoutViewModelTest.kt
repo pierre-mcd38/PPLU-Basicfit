@@ -74,7 +74,7 @@ class WorkoutViewModelTest {
             .build()
         repository = WorkoutRepository(db.ppluDao())
         preferencesStore = UserPreferencesStore(context)
-        runBlocking { preferencesStore.resetWorkoutPreferences() }
+        runBlocking { preferencesStore.clearAllForTest() }
         widgetRefreshCount.set(0)
 
         viewModelStore = ViewModelStore()
@@ -94,7 +94,7 @@ class WorkoutViewModelTest {
     fun tearDown() {
         collectScope.cancel()
         viewModelStore.clear()
-        runBlocking { preferencesStore.resetWorkoutPreferences() }
+        runBlocking { preferencesStore.clearAllForTest() }
         db.close()
         Dispatchers.resetMain()
     }
@@ -350,6 +350,48 @@ class WorkoutViewModelTest {
             !viewModel.uiState.value.deloadConfig.enabled &&
                 viewModel.uiState.value.deloadConfig.activatedAtMs == null &&
                 !viewModel.uiState.value.deloadCompletion.shouldSuggestExit
+        }
+    }
+
+    @Test
+    fun notificationPermissionRequestedOnlyWhenAtLeastOneNotificationTypeIsEnabled() = runBlocking {
+        val requests = AtomicInteger(0)
+        val reqJob = collectScope.launch {
+            viewModel.requestNotificationPermission.collect { requests.incrementAndGet() }
+        }
+        try {
+            // Default: both enabled -> emits permission request
+            awaitCondition {
+                viewModel.uiState.value.timerAlerts.doneNotificationEnabled &&
+                    viewModel.uiState.value.timerAlerts.liveNotificationEnabled
+            }
+            viewModel.startRestTimer(60)
+            awaitCondition { requests.get() == 1 }
+            viewModel.stopRestTimer()
+
+            // Only done notification disabled (live still enabled) -> still emits
+            preferencesStore.setTimerDoneNotificationEnabled(false)
+            awaitCondition { !viewModel.uiState.value.timerAlerts.doneNotificationEnabled }
+            viewModel.startRestTimer(60)
+            awaitCondition { requests.get() == 2 }
+            viewModel.stopRestTimer()
+
+            // Both disabled -> does NOT emit
+            preferencesStore.setTimerLiveNotificationEnabled(false)
+            awaitCondition {
+                !viewModel.uiState.value.timerAlerts.doneNotificationEnabled &&
+                    !viewModel.uiState.value.timerAlerts.liveNotificationEnabled
+            }
+            val before = requests.get()
+            viewModel.startRestTimer(60)
+            viewModel.toggleTimerPlayPause()
+            viewModel.adjustRestTimer(15)
+            mainDispatcher.scheduler.runCurrent()
+            assertEquals(before, requests.get())
+            viewModel.stopRestTimer()
+        } finally {
+            reqJob.cancel()
+            RestTimerService.resetStateForTest()
         }
     }
 }

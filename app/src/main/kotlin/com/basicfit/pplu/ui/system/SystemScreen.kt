@@ -186,6 +186,8 @@ fun SystemScreen(
                         onSetDeloadConfig = { enabled, mode -> viewModel.setDeloadConfig(enabled, mode) },
                         onSetTimerSoundEnabled = { viewModel.setTimerSoundEnabled(it) },
                         onSetTimerVibrationEnabled = { viewModel.setTimerVibrationEnabled(it) },
+                        onSetTimerDoneNotificationEnabled = { viewModel.setTimerDoneNotificationEnabled(it) },
+                        onSetTimerLiveNotificationEnabled = { viewModel.setTimerLiveNotificationEnabled(it) },
                         onSetTimerPreAlertEnabled = { viewModel.setTimerPreAlertEnabled(it) },
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         onOpenNowBarSettings = { NotificationPermissions.openPromotedOrNotificationSettings(context) }

@@ -1,6 +1,8 @@
 package com.basicfit.pplu.ui
 
+import android.app.NotificationManager
 import android.content.Context
+import androidx.core.app.NotificationCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
@@ -319,6 +321,8 @@ class SystemViewModelTest {
         assertTrue(initial.soundEnabled)
         assertTrue(initial.vibrationEnabled)
         assertFalse(initial.preAlertEnabled)
+        assertTrue(initial.doneNotificationEnabled)
+        assertTrue(initial.liveNotificationEnabled)
 
         viewModel.setTimerSoundEnabled(false)
         awaitCondition { !viewModel.uiState.value.timerAlerts.soundEnabled }
@@ -339,5 +343,31 @@ class SystemViewModelTest {
         awaitCondition { viewModel.uiState.value.timerAlerts.soundEnabled }
         assertTrue(RestTimerService.readAlertSettings(context).soundEnabled)
         assertFalse(RestTimerService.readAlertSettings(context).vibrationEnabled)
+
+        // Seed lingering done & ongoing notifications and verify disabling each clears immediately
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val dummyNotif = NotificationCompat.Builder(context, RestTimerService.CHANNEL_DONE_SILENT)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("Test")
+            .build()
+        nm.notify(RestTimerService.DONE_NOTIF_ID, dummyNotif)
+        nm.notify(RestTimerService.ONGOING_NOTIF_ID, dummyNotif)
+
+        viewModel.setTimerDoneNotificationEnabled(false)
+        awaitCondition { !viewModel.uiState.value.timerAlerts.doneNotificationEnabled }
+        assertFalse(RestTimerService.readAlertSettings(context).doneNotificationEnabled)
+        assertTrue(RestTimerService.readAlertSettings(context).liveNotificationEnabled)
+        assertNull(org.robolectric.Shadows.shadowOf(nm).getNotification(RestTimerService.DONE_NOTIF_ID))
+
+        viewModel.setTimerLiveNotificationEnabled(false)
+        awaitCondition { !viewModel.uiState.value.timerAlerts.liveNotificationEnabled }
+        assertFalse(RestTimerService.readAlertSettings(context).doneNotificationEnabled)
+        assertFalse(RestTimerService.readAlertSettings(context).liveNotificationEnabled)
+        assertNull(org.robolectric.Shadows.shadowOf(nm).getNotification(RestTimerService.ONGOING_NOTIF_ID))
+
+        viewModel.setTimerDoneNotificationEnabled(true)
+        awaitCondition { viewModel.uiState.value.timerAlerts.doneNotificationEnabled }
+        assertTrue(RestTimerService.readAlertSettings(context).doneNotificationEnabled)
+        assertFalse(RestTimerService.readAlertSettings(context).liveNotificationEnabled)
     }
 }

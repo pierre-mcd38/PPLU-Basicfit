@@ -259,6 +259,30 @@ class SystemViewModel(
         }
     }
 
+    fun setTimerDoneNotificationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesStore.setTimerDoneNotificationEnabled(enabled)
+            if (!enabled) {
+                timerController?.clearDoneNotification()
+            }
+            emitMessage(
+                if (enabled) "Notification de fin de repos activée"
+                else "Notification de fin de repos coupée"
+            )
+        }
+    }
+
+    fun setTimerLiveNotificationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesStore.setTimerLiveNotificationEnabled(enabled)
+            timerController?.syncLiveNotificationVisibility()
+            emitMessage(
+                if (enabled) "Chrono en direct / Now Bar activé"
+                else "Chrono en direct / Now Bar coupé"
+            )
+        }
+    }
+
     fun setDeloadConfig(enabled: Boolean, mode: DeloadMode) {
         viewModelScope.launch {
             preferencesStore.setDeloadConfig(enabled, mode)

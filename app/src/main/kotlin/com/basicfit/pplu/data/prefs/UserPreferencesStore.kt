@@ -38,7 +38,9 @@ data class HealthConnectSettings(
 data class TimerAlertSettings(
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
-    val preAlertEnabled: Boolean = false
+    val preAlertEnabled: Boolean = false,
+    val doneNotificationEnabled: Boolean = true,
+    val liveNotificationEnabled: Boolean = true
 )
 
 class UserPreferencesStore(private val context: Context) {
@@ -65,6 +67,8 @@ class UserPreferencesStore(private val context: Context) {
         val TIMER_SOUND_ENABLED = booleanPreferencesKey("timer_sound_enabled")
         val TIMER_VIBRATION_ENABLED = booleanPreferencesKey("timer_vibration_enabled")
         val TIMER_PRE_ALERT_ENABLED = booleanPreferencesKey("timer_pre_alert_enabled")
+        val TIMER_DONE_NOTIF_ENABLED = booleanPreferencesKey("timer_done_notif_enabled")
+        val TIMER_LIVE_NOTIF_ENABLED = booleanPreferencesKey("timer_live_notif_enabled")
     }
 
     val keepScreenOn: Flow<Boolean> = context.ppluDataStore.data.map { prefs ->
@@ -123,7 +127,9 @@ class UserPreferencesStore(private val context: Context) {
     private fun extractTimerAlertSettings(prefs: Preferences): TimerAlertSettings = TimerAlertSettings(
         soundEnabled = prefs[Keys.TIMER_SOUND_ENABLED] ?: true,
         vibrationEnabled = prefs[Keys.TIMER_VIBRATION_ENABLED] ?: true,
-        preAlertEnabled = prefs[Keys.TIMER_PRE_ALERT_ENABLED] ?: false
+        preAlertEnabled = prefs[Keys.TIMER_PRE_ALERT_ENABLED] ?: false,
+        doneNotificationEnabled = prefs[Keys.TIMER_DONE_NOTIF_ENABLED] ?: true,
+        liveNotificationEnabled = prefs[Keys.TIMER_LIVE_NOTIF_ENABLED] ?: true
     )
 
     suspend fun setKeepScreenOn(enabled: Boolean) {
@@ -238,6 +244,20 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun setTimerPreAlertEnabled(enabled: Boolean) {
         context.ppluDataStore.edit { prefs ->
             prefs[Keys.TIMER_PRE_ALERT_ENABLED] = enabled
+            RestTimerService.saveAlertSettings(context, extractTimerAlertSettings(prefs))
+        }
+    }
+
+    suspend fun setTimerDoneNotificationEnabled(enabled: Boolean) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.TIMER_DONE_NOTIF_ENABLED] = enabled
+            RestTimerService.saveAlertSettings(context, extractTimerAlertSettings(prefs))
+        }
+    }
+
+    suspend fun setTimerLiveNotificationEnabled(enabled: Boolean) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.TIMER_LIVE_NOTIF_ENABLED] = enabled
             RestTimerService.saveAlertSettings(context, extractTimerAlertSettings(prefs))
         }
     }

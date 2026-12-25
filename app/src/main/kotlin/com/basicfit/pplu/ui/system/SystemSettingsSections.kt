@@ -19,8 +19,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TimerOff
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.model.DeloadMode
@@ -55,6 +59,8 @@ internal fun SystemTimerAndCoachingSection(
     onSetDeloadConfig: (Boolean, DeloadMode) -> Unit,
     onSetTimerSoundEnabled: (Boolean) -> Unit,
     onSetTimerVibrationEnabled: (Boolean) -> Unit,
+    onSetTimerDoneNotificationEnabled: (Boolean) -> Unit,
+    onSetTimerLiveNotificationEnabled: (Boolean) -> Unit,
     onSetTimerPreAlertEnabled: (Boolean) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenNowBarSettings: () -> Unit
@@ -171,7 +177,7 @@ internal fun SystemTimerAndCoachingSection(
             }
         }
 
-        // Alertes de fin de repos (Son / Vibration indépendants + Pré-alerte -10 s)
+        // Alertes & notifications du chrono (Son / Vibration / Notif. fin / Chrono direct + Pré-alerte -10 s)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -181,7 +187,7 @@ internal fun SystemTimerAndCoachingSection(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Alertes de fin de repos",
+                text = "Alertes & notifications du chrono",
                 style = MaterialTheme.typography.titleSmall,
                 color = ObsidianColors.TextPrimary
             )
@@ -225,9 +231,66 @@ internal fun SystemTimerAndCoachingSection(
                 )
             }
 
-            if (!state.timerAlerts.soundEnabled && !state.timerAlerts.vibrationEnabled) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TimerAlertToggleButton(
+                    icon = if (state.timerAlerts.doneNotificationEnabled) {
+                        Icons.Rounded.NotificationsActive
+                    } else {
+                        Icons.Rounded.NotificationsOff
+                    },
+                    title = "Notif. fin",
+                    statusLabel = if (state.timerAlerts.doneNotificationEnabled) "Activée" else "Coupée",
+                    active = state.timerAlerts.doneNotificationEnabled,
+                    activeAccent = ObsidianColors.InfoLight,
+                    activeContainer = ObsidianColors.InfoContainer,
+                    activeBorder = ObsidianColors.Info,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSetTimerDoneNotificationEnabled(!state.timerAlerts.doneNotificationEnabled)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                TimerAlertToggleButton(
+                    icon = if (state.timerAlerts.liveNotificationEnabled) {
+                        Icons.Rounded.Timer
+                    } else {
+                        Icons.Rounded.TimerOff
+                    },
+                    title = "Chrono direct",
+                    statusLabel = if (state.timerAlerts.liveNotificationEnabled) "Activé" else "Coupé",
+                    active = state.timerAlerts.liveNotificationEnabled,
+                    activeAccent = ObsidianColors.WarningLight,
+                    activeContainer = ObsidianColors.WarningContainer,
+                    activeBorder = ObsidianColors.Warning,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSetTimerLiveNotificationEnabled(!state.timerAlerts.liveNotificationEnabled)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            val alerts = state.timerAlerts
+            val alertSummaryHint = when {
+                !alerts.soundEnabled && !alerts.vibrationEnabled && !alerts.doneNotificationEnabled ->
+                    "Aucune alerte en fin de repos (chrono dans l'app uniquement)"
+                !alerts.soundEnabled && !alerts.vibrationEnabled && alerts.doneNotificationEnabled ->
+                    "Mode silencieux (notification visuelle seule)"
+                !alerts.doneNotificationEnabled && !alerts.liveNotificationEnabled ->
+                    "Notifications coupées (son et/ou vibration conservés)"
+                !alerts.liveNotificationEnabled ->
+                    "Chrono en direct masqué (écran verrouillé / Now Bar)"
+                !alerts.doneNotificationEnabled ->
+                    "Notification « Temps de repos terminé » masquée"
+                else -> null
+            }
+            if (alertSummaryHint != null) {
                 Text(
-                    text = "Mode silencieux (notification visuelle seule)",
+                    text = alertSummaryHint,
                     style = MaterialTheme.typography.labelSmall,
                     color = ObsidianColors.TextMuted
                 )
@@ -276,7 +339,12 @@ internal fun SystemTimerAndCoachingSection(
                 ok = notifOk
             )
 
-            if (state.notifStatus.sdkInt >= 36) {
+            if (!state.timerAlerts.liveNotificationEnabled) {
+                StatusBadge(
+                    text = "Chrono en direct coupé dans l'app",
+                    ok = false
+                )
+            } else if (state.notifStatus.sdkInt >= 36) {
                 val promotedOk = state.notifStatus.canPostPromoted
                 StatusBadge(
                     text = if (promotedOk) "Now Bar / Live Updates actif" else "Now Bar à activer (Samsung)",
@@ -351,13 +419,17 @@ private fun TimerAlertToggleButton(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
                     color = if (active) ObsidianColors.TextPrimary else ObsidianColors.TextMuted,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = statusLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = if (active) activeAccent else ObsidianColors.TextMuted,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

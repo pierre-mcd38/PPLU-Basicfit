@@ -1,6 +1,7 @@
 package com.basicfit.pplu.platform
 
 import android.app.AlarmManager
+import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
@@ -15,6 +16,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -428,5 +430,183 @@ class RestTimerServiceTest {
         assertEquals(0, finishedPcm.first().toInt())
         assertTrue(preAlertPcm.any { it > 1000 || it < -1000 })
         assertTrue(finishedPcm.any { it > 1000 || it < -1000 })
+    }
+
+    @Test
+    fun doneNotificationDisabledSuppressesEndBannerButKeepsSoundVibrationAndEvent() {
+        var nowMs = 1_000L
+        RestTimerService.elapsedClockMs = { nowMs }
+        val dispatched = mutableListOf<TimerAlertPlayer.DispatchedAlert>()
+        TimerAlertPlayer.onAlertDispatchedForTest = { dispatched += it }
+
+        RestTimerService.saveAlertSettings(
+            context,
+            TimerAlertSettings(
+                soundEnabled = true,
+                vibrationEnabled = true,
+                doneNotificationEnabled = false,
+                liveNotificationEnabled = true
+            )
+        )
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val shadowNm = shadowOf(nm)
+        nm.cancelAll()
+        val beforeFinishedId = RestTimerService.state.value.finishedEventId
+
+        sendAction(RestTimerService.ACTION_START) {
+            putExtra(RestTimerService.EXTRA_DURATION_SEC, 60)
+            putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+        }
+        assertNotNull(shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID))
+
+        nowMs = 65_000L
+        RestTimerService.refreshSnapshotFromClock(context)
+
+        assertEquals(beforeFinishedId + 1, RestTimerService.state.value.finishedEventId)
+        assertNull(shadowNm.getNotification(RestTimerService.DONE_NOTIF_ID))
+        assertEquals(
+            listOf(
+                TimerAlertPlayer.DispatchedAlert(
+                    kind = TimerAlertKind.FINISHED,
+                    soundEnabled = true,
+                    vibrationEnabled = true
+                )
+            ),
+            dispatched
+        )
+    }
+
+    @Test
+    fun liveNotificationDisabledRunsTimerInAppWithoutForegroundServiceOrOngoingNotif() {
+        var nowMs = 10_000L
+        RestTimerService.elapsedClockMs = { nowMs }
+        val shadowApp = shadowOf(context as Application)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val shadowNm = shadowOf(nm)
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val dispatched = mutableListOf<TimerAlertPlayer.DispatchedAlert>()
+        TimerAlertPlayer.onAlertDispatchedForTest = { dispatched += it }
+
+        RestTimerService.saveAlertSettings(
+            context,
+            TimerAlertSettings(
+                soundEnabled = true,
+                vibrationEnabled = false,
+                preAlertEnabled = true,
+                doneNotificationEnabled = true,
+                liveNotificationEnabled = false
+            )
+        )
+
+        nm.cancelAll()
+        shadowApp.clearStartedServices()
+        val controller = RestTimerController(context)
+
+        // Start in-app
+        controller.start(40)
+        assertTrue(RestTimerService.state.value.isRunning)
+        assertEquals(40, RestTimerService.state.value.remainingSec)
+        assertNull(shadowApp.nextStartedService)
+        assertNull(shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID))
+
+        val scheduledActions = shadowOf(alarmManager).scheduledAlarms
+            .map { shadowOf(it.operation).savedIntent.action }
+        assertTrue(RestTimerService.ACTION_FINISH in scheduledActions)
+        assertTrue(RestTimerService.ACTION_PRE_ALERT in scheduledActions)
+
+        // Pause in-app
+        nowMs = 15_000L
+        controller.togglePlayPause()
+        assertTrue(RestTimerService.state.value.isPaused)
+        assertEquals(35, RestTimerService.state.value.remainingSec)
+        assertNull(shadowApp.nextStartedService)
+        assertNull(shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID))
+
+        // Adjust while paused
+        controller.adjust(15)
+        assertTrue(RestTimerService.state.value.isPaused)
+        assertEquals(50, RestTimerService.state.value.remainingSec)
+        assertNull(shadowApp.nextStartedService)
+        assertNull(shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID))
+
+        // Resume in-app and expire -> fires alert and done notification
+        nowMs = 20_000L
+        controller.togglePlayPause()
+        assertTrue(RestTimerService.state.value.isRunning)
+        assertNull(shadowApp.nextStartedService)
+        assertNull(shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID))
+
+        nowMs = 75_000L
+        controller.syncClock()
+        assertFalse(RestTimerService.state.value.isRunning)
+        assertNotNull(shadowNm.getNotification(RestTimerService.DONE_NOTIF_ID))
+        assertEquals(
+            listOf(
+                TimerAlertPlayer.DispatchedAlert(
+                    kind = TimerAlertKind.FINISHED,
+                    soundEnabled = true,
+                    vibrationEnabled = false
+                )
+            ),
+            dispatched
+        )
+
+        // clearDoneNotification removes existing finished notification
+        controller.clearDoneNotification()
+        assertNull(shadowNm.getNotification(RestTimerService.DONE_NOTIF_ID))
+
+        // Stop in-app resets state without launching service
+        controller.start(30)
+        controller.stop()
+        assertFalse(RestTimerService.state.value.isRunning)
+        assertFalse(RestTimerService.state.value.isPaused)
+        assertNull(shadowApp.nextStartedService)
+        assertNull(shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID))
+    }
+
+    @Test
+    fun syncLiveNotificationVisibilityHidesAndRestoresOngoingNotificationMidTimer() {
+        var nowMs = 5_000L
+        RestTimerService.elapsedClockMs = { nowMs }
+        val shadowApp = shadowOf(context as Application)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val shadowNm = shadowOf(nm)
+        val controller = RestTimerController(context)
+
+        // Start with live notification enabled
+        sendAction(RestTimerService.ACTION_START) {
+            putExtra(RestTimerService.EXTRA_DURATION_SEC, 90)
+            putExtra(RestTimerService.EXTRA_STARTED_AS_FOREGROUND, true)
+        }
+        assertNotNull(shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID))
+
+        // Disable live notification mid-timer -> hides notification while timer keeps running
+        nowMs = 20_000L
+        RestTimerService.saveAlertSettings(
+            context,
+            TimerAlertSettings(liveNotificationEnabled = false)
+        )
+        controller.syncLiveNotificationVisibility()
+        assertNull(shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID))
+        assertTrue(RestTimerService.state.value.isRunning)
+
+        // Re-enable live notification mid-timer -> requests ACTION_SYNC_LIVE_NOTIFICATION and restores it
+        shadowApp.clearStartedServices()
+        RestTimerService.saveAlertSettings(
+            context,
+            TimerAlertSettings(liveNotificationEnabled = true)
+        )
+        controller.syncLiveNotificationVisibility()
+        val syncIntent = shadowApp.nextStartedService
+        assertNotNull(syncIntent)
+        assertEquals(RestTimerService.ACTION_SYNC_LIVE_NOTIFICATION, syncIntent.action)
+
+        val syncController = Robolectric.buildService(RestTimerService::class.java, syncIntent).create()
+        syncController.startCommand(0, 1)
+
+        val restoredNotif = shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID)
+        assertNotNull(restoredNotif)
+        assertEquals("01:15", restoredNotif.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
     }
 }
