@@ -28,6 +28,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.basicfit.pplu.MainActivity
 import com.basicfit.pplu.R
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
 import com.basicfit.pplu.domain.program.PpluProgram
@@ -145,7 +146,7 @@ internal fun LargeDashboardLayout(
 ) {
     val tokens = resolveVisualTokens(summary)
     val ctaIntent = MainActivity.createOpenWorkoutIntent(context, summary.nextWorkoutIdx)
-    val tonnageLabel = formatWidgetTonnage(summary.volume7DaysKg)
+    val tonnageLabel = MetricFormatters.formatTonnage(summary.volume7DaysKg)
     val ctaEyebrow = if (summary.isSessionInProgress) "Séance en cours" else "Prochaine séance"
     val ctaDetail = if (summary.isSessionInProgress) {
         "${summary.nextWorkoutShortTab} • ${summary.inProgressDoneSets}/${summary.inProgressTotalSets} séries"

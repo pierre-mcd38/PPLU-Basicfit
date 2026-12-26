@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.model.ArchivedSessionDetail
 import com.basicfit.pplu.domain.model.ArchivedSessionExerciseDetail
@@ -135,7 +136,7 @@ internal fun SessionDetailBottomSheet(
                     )
                     DetailKpiCard(
                         label = "Tonnage",
-                        value = formatTonnageLabel(log.totalVolumeKg),
+                        value = MetricFormatters.formatTonnage(log.totalVolumeKg),
                         accent = ObsidianColors.WarningLight,
                         modifier = Modifier.weight(1f)
                     )

@@ -8,13 +8,12 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.ZoneId
-import java.util.Locale
-import kotlin.math.roundToInt
 
 enum class HealthConnectAvailability {
     AVAILABLE,
@@ -129,11 +128,7 @@ class HealthConnectManager(
             val startZoneOffset = zoneId.rules.getOffset(startInstant)
             val endZoneOffset = zoneId.rules.getOffset(endInstant)
 
-            val tonnageText = if (log.totalVolumeKg >= 1000.0) {
-                String.format(Locale.FRANCE, "%.1f t", log.totalVolumeKg / 1000.0)
-            } else {
-                "${log.totalVolumeKg.roundToInt()} kg"
-            }
+            val tonnageText = MetricFormatters.formatTonnage(log.totalVolumeKg)
             val notesParts = buildList {
                 add("${log.exercisesCount} exercice(s)")
                 add("${log.completedSets}/${log.totalSets} séries")

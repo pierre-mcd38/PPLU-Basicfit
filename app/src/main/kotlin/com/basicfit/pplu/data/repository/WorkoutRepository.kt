@@ -15,6 +15,7 @@ import com.basicfit.pplu.data.mapper.BackupRoomMapper
 import com.basicfit.pplu.domain.logic.ArchiveSessionResult
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.ExercisePerformanceMerger
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.logic.ProgressionEngine
 import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
@@ -36,9 +37,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class WorkoutRepository(private val dao: PpluDao) {
 
@@ -129,8 +127,8 @@ class WorkoutRepository(private val dao: PpluDao) {
         val rawOrder = dao.getWorkoutOrder(workoutIdx)?.orderCsv
             ?.split(",")
             ?.mapNotNull { it.trim().toIntOrNull() }
-        val order = (if (PpluProgram.isValidWorkoutOrder(workoutIdx, rawOrder)) {
-            rawOrder!!
+        val order = (if (rawOrder != null && PpluProgram.isValidWorkoutOrder(workoutIdx, rawOrder)) {
+            rawOrder
         } else {
             PpluProgram.defaultOrder(workoutIdx)
         }).toMutableList()
@@ -449,7 +447,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         ensureSchemaUpToDateLocked()
         val current = getSnapshot()
         val nowMs = System.currentTimeMillis()
-        val todayStr = SimpleDateFormat("dd/MM/yy", Locale.FRANCE).format(Date(nowMs))
+        val todayStr = MetricFormatters.formatShortDate(nowMs)
         val res = SetValidationEngine.archiveWorkoutSession(current, workoutIdx, todayStr, nowMs, deload)
         val createdLog = res.createdLog
         if (res.archivedExercisesCount > 0 && createdLog != null) {

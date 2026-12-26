@@ -30,8 +30,8 @@ object PulleyCalculator {
         val normalizedTo = normalizeRatio(toRatio)
         if (normalizedFrom == normalizedTo) return raw
 
-        val parsed = raw.replace(',', '.').toDoubleOrNull()
-        if (parsed == null || parsed <= 0.0 || parsed.isNaN()) return raw
+        val parsed = MetricFormatters.parseDecimalInput(raw)
+        if (parsed == null || parsed <= 0.0) return raw
 
         val converted = (parsed * normalizedTo) / normalizedFrom
         val rounded = floor(converted * 2.0 + 0.5) / 2.0
@@ -49,7 +49,7 @@ object PulleyCalculator {
 
     fun isBodyweightSet(kg: String, reps: String): Boolean {
         val trimmedKg = kg.trim()
-        val kgNum = trimmedKg.replace(',', '.').toDoubleOrNull()
+        val kgNum = MetricFormatters.parseDecimalInput(trimmedKg)
         val repsNum = reps.trim().toIntOrNull() ?: 0
         return (trimmedKg.isEmpty() || (kgNum != null && kgNum == 0.0)) && repsNum > 0
     }

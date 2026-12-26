@@ -89,22 +89,25 @@ class SystemViewModel(
         _messages.tryEmit(UiSnackbarMessage(text))
     }
 
-    private data class RightSysInputs(
-        val notifStatus: NotificationPermissionStatus,
-        val pendingImport: PreparedImport?,
-        val isAutoBackupRunning: Boolean,
-        val deloadConfig: DeloadConfig,
-        val healthConnectStatus: HealthConnectStatus,
-        val healthConnectSettings: HealthConnectSettings,
-        val isHealthConnectExporting: Boolean,
-        val timerAlerts: TimerAlertSettings
-    )
-
     private data class LeftSysInputs(
         val snapshot: BackupSnapshot,
         val keepScreenOn: Boolean,
         val autoBackup: AutoBackupSettings,
         val activeProgram: TrainingProgram
+    )
+
+    private data class StatusAndDeloadInputs(
+        val notifStatus: NotificationPermissionStatus,
+        val pendingImport: PreparedImport?,
+        val isAutoBackupRunning: Boolean,
+        val deloadConfig: DeloadConfig
+    )
+
+    private data class HealthAndTimerInputs(
+        val healthConnectStatus: HealthConnectStatus,
+        val healthConnectSettings: HealthConnectSettings,
+        val isHealthConnectExporting: Boolean,
+        val timerAlerts: TimerAlertSettings
     )
 
     val uiState: StateFlow<SystemUiState> = combine(
@@ -117,42 +120,29 @@ class SystemViewModel(
             LeftSysInputs(snapshot, keepScreenOn, autoBackup, activeProgram)
         },
         combine(
-            combine(
-                notifStatusState,
-                pendingImportState,
-                autoBackupRunningState,
-                preferencesStore.deloadConfig
-            ) { notifStatus, pendingImport, isAutoBackupRunning, deloadConfig ->
-                listOf(notifStatus, pendingImport, isAutoBackupRunning, deloadConfig)
-            },
-            combine(
-                healthConnectStatusState,
-                preferencesStore.healthConnectSettings,
-                healthConnectExportingState,
-                preferencesStore.timerAlertSettings
-            ) { hcStatus, hcSettings, hcExporting, timerAlerts ->
-                listOf(hcStatus, hcSettings, hcExporting, timerAlerts)
-            }
-        ) { a, hc ->
-            RightSysInputs(
-                notifStatus = a[0] as NotificationPermissionStatus,
-                pendingImport = a[1] as PreparedImport?,
-                isAutoBackupRunning = a[2] as Boolean,
-                deloadConfig = a[3] as DeloadConfig,
-                healthConnectStatus = hc[0] as HealthConnectStatus,
-                healthConnectSettings = hc[1] as HealthConnectSettings,
-                isHealthConnectExporting = hc[2] as Boolean,
-                timerAlerts = hc[3] as TimerAlertSettings
-            )
+            notifStatusState,
+            pendingImportState,
+            autoBackupRunningState,
+            preferencesStore.deloadConfig
+        ) { notifStatus, pendingImport, isAutoBackupRunning, deloadConfig ->
+            StatusAndDeloadInputs(notifStatus, pendingImport, isAutoBackupRunning, deloadConfig)
+        },
+        combine(
+            healthConnectStatusState,
+            preferencesStore.healthConnectSettings,
+            healthConnectExportingState,
+            preferencesStore.timerAlertSettings
+        ) { hcStatus, hcSettings, hcExporting, timerAlerts ->
+            HealthAndTimerInputs(hcStatus, hcSettings, hcExporting, timerAlerts)
         }
-    ) { left, right ->
+    ) { left, statusAndDeload, healthAndTimer ->
         val snapshot = left.snapshot
         val activeProgram = left.activeProgram
         SystemUiState(
             activeProgram = activeProgram,
             keepScreenOn = left.keepScreenOn,
-            notifStatus = right.notifStatus,
-            pendingImport = right.pendingImport,
+            notifStatus = statusAndDeload.notifStatus,
+            pendingImport = statusAndDeload.pendingImport,
             totalRecords = snapshot.exercisePerformances.size,
             totalHistoryEntries = snapshot.exercisePerformances.values.sumOf { it.history.size },
             lastUpdatedAt = snapshot.updatedAt,
@@ -167,12 +157,12 @@ class SystemViewModel(
                 activeProgram = activeProgram
             ),
             autoBackup = left.autoBackup,
-            isAutoBackupRunning = right.isAutoBackupRunning,
-            deloadConfig = right.deloadConfig,
-            healthConnectStatus = right.healthConnectStatus,
-            healthConnectSettings = right.healthConnectSettings,
-            isHealthConnectExporting = right.isHealthConnectExporting,
-            timerAlerts = right.timerAlerts
+            isAutoBackupRunning = statusAndDeload.isAutoBackupRunning,
+            deloadConfig = statusAndDeload.deloadConfig,
+            healthConnectStatus = healthAndTimer.healthConnectStatus,
+            healthConnectSettings = healthAndTimer.healthConnectSettings,
+            isHealthConnectExporting = healthAndTimer.isHealthConnectExporting,
+            timerAlerts = healthAndTimer.timerAlerts
         )
     }.stateIn(
         scope = viewModelScope,

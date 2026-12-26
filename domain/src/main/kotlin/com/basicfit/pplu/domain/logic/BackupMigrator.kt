@@ -388,8 +388,8 @@ object BackupMigrator {
         PpluProgram.allWorkouts.forEachIndexed { wIdx, _ ->
             val key = wIdx.toString()
             val cur = migrated.exerciseOrder[key]
-            normalizedOrder[key] = if (PpluProgram.isValidWorkoutOrder(wIdx, cur)) {
-                cur!!
+            normalizedOrder[key] = if (cur != null && PpluProgram.isValidWorkoutOrder(wIdx, cur)) {
+                cur
             } else {
                 PpluProgram.defaultOrder(wIdx)
             }

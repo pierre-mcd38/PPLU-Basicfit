@@ -5,8 +5,6 @@ import com.basicfit.pplu.R
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
 import com.basicfit.pplu.domain.program.PpluProgram
-import java.util.Locale
-import kotlin.math.roundToInt
 
 internal data class WidgetVisualTokens(
     val flameRes: Int,
@@ -84,13 +82,4 @@ private fun resolveStatusLabels(summary: WidgetDashboardSummary): Pair<String, S
         "Flamme en jeu !" to "1 séance pour garder ta flamme"
     else ->
         "Lance ta série !" to "Démarre ta 1re séance"
-}
-
-internal fun formatWidgetTonnage(volumeKg: Double): String {
-    if (volumeKg <= 0.0) return "0 kg"
-    return if (volumeKg >= 1000.0) {
-        String.format(Locale.FRANCE, "%.1f t", volumeKg / 1000.0)
-    } else {
-        "${volumeKg.roundToInt()} kg"
-    }
 }

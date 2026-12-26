@@ -2,9 +2,9 @@ package com.basicfit.pplu.platform
 
 import androidx.compose.ui.graphics.Color
 import com.basicfit.pplu.R
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
-import com.basicfit.pplu.platform.widget.formatWidgetTonnage
 import com.basicfit.pplu.platform.widget.resolveVisualTokens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -113,11 +113,11 @@ class WidgetPresentationTest {
     }
 
     @Test
-    fun formatWidgetTonnageFormatsZeroNegativeKgAndTons() {
-        assertEquals("0 kg", formatWidgetTonnage(0.0))
-        assertEquals("0 kg", formatWidgetTonnage(-150.0))
-        assertEquals("845 kg", formatWidgetTonnage(845.4))
-        val tons = formatWidgetTonnage(12450.0)
+    fun formatTonnageFormatsZeroNegativeKgAndTons() {
+        assertEquals("0 kg", MetricFormatters.formatTonnage(0.0))
+        assertEquals("0 kg", MetricFormatters.formatTonnage(-150.0))
+        assertEquals("845 kg", MetricFormatters.formatTonnage(845.4))
+        val tons = MetricFormatters.formatTonnage(12450.0)
         assertTrue("Expected 12,5 t or 12,4 t, got $tons", tons == "12,5 t" || tons == "12,4 t")
     }
 }

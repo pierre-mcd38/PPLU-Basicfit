@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
@@ -302,7 +303,7 @@ private fun StepperNumericInput(
         BasicTextField(
             value = value,
             onValueChange = { raw ->
-                val sanitized = raw.replace(',', '.')
+                val sanitized = MetricFormatters.normalizeDecimalSeparator(raw)
                 if (sanitized.length <= maxLength) {
                     onValueChange(sanitized)
                 }

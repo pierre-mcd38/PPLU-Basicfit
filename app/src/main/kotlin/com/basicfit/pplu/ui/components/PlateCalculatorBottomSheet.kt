@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.logic.EquipmentBarCategory
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.logic.PlateCalculator
 import com.basicfit.pplu.domain.model.ExerciseVariant
 import com.basicfit.pplu.ui.theme.ObsidianColors
@@ -82,7 +83,7 @@ fun PlateCalculatorBottomSheet(
         mutableDoubleStateOf(initialBarWeightKg)
     }
 
-    val targetTotalKg = targetWeightText.replace(',', '.').trim().toDoubleOrNull() ?: 0.0
+    val targetTotalKg = MetricFormatters.parseDecimalInput(targetWeightText) ?: 0.0
     val result = remember(targetTotalKg, barWeightKg) {
         PlateCalculator.calculatePlatesPerSide(targetTotalKg, barWeightKg)
     }
@@ -167,7 +168,7 @@ fun PlateCalculatorBottomSheet(
                         BasicTextField(
                             value = targetWeightText,
                             onValueChange = { raw ->
-                                val sanitized = raw.replace(',', '.')
+                                val sanitized = MetricFormatters.normalizeDecimalSeparator(raw)
                                 if (sanitized.length <= 6) {
                                     targetWeightText = sanitized
                                 }

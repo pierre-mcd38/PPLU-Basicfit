@@ -71,7 +71,7 @@ object ProgressionEngine {
         } else {
             activeLastSets.firstOrNull()?.kg.orEmpty()
         }
-        return firstKgRaw.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+        return MetricFormatters.parsePositiveDecimalInput(firstKgRaw)
     }
 
     private fun buildDeloadAdvice(
@@ -278,7 +278,7 @@ object ProgressionEngine {
             val reps = s.reps.trim().toIntOrNull() ?: 0
             if (reps <= 0) return@forEach
             val kgRaw = if (isPulley) PulleyCalculator.convertPulleyWeight(s.kg, entryRatio, 1) else s.kg
-            val kg = kgRaw.replace(',', '.').trim().toDoubleOrNull() ?: 0.0
+            val kg = MetricFormatters.parseDecimalInput(kgRaw) ?: 0.0
             validCount++
             totalReps += reps
             if (reps > maxReps) maxReps = reps

@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
@@ -44,9 +45,6 @@ import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.theme.ObsidianColors
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 internal fun PasteJsonDialog(
@@ -318,7 +316,7 @@ internal fun ImportConfirmationDialog(
     val preview = prepared.preview
     val dateStr = remember(preview.updatedAt) {
         if (preview.updatedAt > 0L) {
-            SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE).format(Date(preview.updatedAt))
+            MetricFormatters.formatDateTime(preview.updatedAt)
         } else {
             "Non horodatée"
         }

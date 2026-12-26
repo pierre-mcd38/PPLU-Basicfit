@@ -54,22 +54,21 @@ object WarmupCalculator {
         val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(record.lastPulleyRatio) else 1
         val isDoublePulley = isPulley && curRatio == 2
 
-        val curKgStr = record.currentSets.firstOrNull()?.kg?.replace(',', '.')?.trim().orEmpty()
         val rawLastKg = record.lastSets.firstOrNull()?.kg?.trim().orEmpty()
         val convertedLastKg = if (isPulley) {
             PulleyCalculator.convertPulleyWeight(rawLastKg, lastRatio, curRatio)
         } else {
             rawLastKg
         }
-        val curKg = curKgStr.toDoubleOrNull()?.takeIf { it > 0.0 }
-        val lastKg = convertedLastKg.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+        val curKg = MetricFormatters.parsePositiveDecimalInput(record.currentSets.firstOrNull()?.kg)
+        val lastKg = MetricFormatters.parsePositiveDecimalInput(convertedLastKg)
         val isDeloadFromLast = curKg == null &&
             lastKg != null &&
             deloadConfig.enabled &&
             deloadConfig.mode == DeloadMode.LOAD_MINUS_15
         val refKg = when {
             curKg != null -> curKg
-            isDeloadFromLast -> roundGymWeight(lastKg!! * 0.85, isDoublePulley)
+            lastKg != null && isDeloadFromLast -> roundGymWeight(lastKg * 0.85, isDoublePulley)
             lastKg != null -> lastKg
             else -> 0.0
         }

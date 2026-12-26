@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.text.TextPaint
 import androidx.annotation.ColorInt
 import androidx.core.graphics.createBitmap
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.WorkoutPlan
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
@@ -146,7 +147,7 @@ internal object PostSessionRecapRenderer {
 
         val specs = listOf(
             RecapKpiCardSpec(64f, gridTop, cardW, cardH, "DURÉE", log.durationMin?.takeIf { it > 0 }?.let { "$it min" } ?: "—", StoryCanvasColors.INFO_LIGHT),
-            RecapKpiCardSpec(col2X, gridTop, cardW, cardH, "TONNAGE", formatStoryTonnage(log.totalVolumeKg), StoryCanvasColors.WARNING),
+            RecapKpiCardSpec(col2X, gridTop, cardW, cardH, "TONNAGE", MetricFormatters.formatTonnage(log.totalVolumeKg), StoryCanvasColors.WARNING),
             RecapKpiCardSpec(64f, row2Y, cardW, cardH, "SÉRIES", "${log.completedSets} / ${log.totalSets}", StoryCanvasColors.PRIMARY),
             RecapKpiCardSpec(col2X, row2Y, cardW, cardH, "PR DU JOUR", "${log.prCount}", if (log.prCount > 0) StoryCanvasColors.EMERALD else StoryCanvasColors.TEXT_SECONDARY)
         )

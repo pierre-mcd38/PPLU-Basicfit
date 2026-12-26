@@ -10,8 +10,6 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
 import androidx.annotation.ColorInt
-import java.util.Locale
-import kotlin.math.roundToInt
 
 internal object StoryCanvasColors {
     const val WIDTH = 1080
@@ -189,14 +187,5 @@ internal fun drawWrappedText(
     }
     if (line.isNotEmpty() && curY <= box.maxBottomY) {
         canvas.drawText(line, box.startX, curY, paint)
-    }
-}
-
-internal fun formatStoryTonnage(volumeKg: Double): String {
-    if (volumeKg <= 0.0) return "0 kg"
-    return if (volumeKg >= 1000.0) {
-        String.format(Locale.FRANCE, "%.1f t", volumeKg / 1000.0)
-    } else {
-        "${volumeKg.roundToInt()} kg"
     }
 }

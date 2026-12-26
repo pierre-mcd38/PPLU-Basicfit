@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.platform.share.StoryCardRenderer
@@ -50,8 +51,6 @@ import com.basicfit.pplu.ui.theme.ObsidianColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,12 +78,7 @@ fun RecapStoryBottomSheet(
             add(logProgram.shortBadge)
             log.durationMin?.takeIf { it > 0 }?.let { add("$it min") }
             if (log.totalVolumeKg > 0.0) {
-                val vol = if (log.totalVolumeKg >= 1000.0) {
-                    String.format(Locale.FRANCE, "%.1f t", log.totalVolumeKg / 1000.0)
-                } else {
-                    "${log.totalVolumeKg.roundToInt()} kg"
-                }
-                add(vol)
+                add(MetricFormatters.formatTonnage(log.totalVolumeKg))
             }
             add("${log.completedSets}/${log.totalSets} séries")
             if (log.prCount > 0) add("${log.prCount} PR")

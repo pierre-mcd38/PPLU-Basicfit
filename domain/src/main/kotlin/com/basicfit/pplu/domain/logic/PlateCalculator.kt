@@ -78,12 +78,12 @@ object PlateCalculator {
 
     fun resolveWorkingWeightKg(record: ExerciseRecord, fallbackKg: Double = 60.0): Double {
         val fromCurrent = record.currentSets.asSequence()
-            .mapNotNull { it.kg.replace(',', '.').trim().toDoubleOrNull()?.takeIf { kg -> kg > 0.0 } }
+            .mapNotNull { MetricFormatters.parsePositiveDecimalInput(it.kg) }
             .firstOrNull()
         if (fromCurrent != null) return fromCurrent
 
         val fromLast = record.lastSets.asSequence()
-            .mapNotNull { it.kg.replace(',', '.').trim().toDoubleOrNull()?.takeIf { kg -> kg > 0.0 } }
+            .mapNotNull { MetricFormatters.parsePositiveDecimalInput(it.kg) }
             .firstOrNull()
         return fromLast ?: fallbackKg
     }

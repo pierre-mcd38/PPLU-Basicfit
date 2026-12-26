@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.AnalyticsDashboard
 import com.basicfit.pplu.domain.model.CalendarDayStatus
 import com.basicfit.pplu.domain.model.WeeklyTrendBucket
@@ -99,7 +100,7 @@ internal fun SystemActivitySection(
                 )
                 AnalyticsKpiTile(
                     label = "Tonnage (7j)",
-                    value = formatTonnageLabel(analytics.volume7DaysKg),
+                    value = MetricFormatters.formatTonnage(analytics.volume7DaysKg),
                     accent = ObsidianColors.WarningLight,
                     modifier = Modifier.weight(1f)
                 )
@@ -395,7 +396,7 @@ private fun SelectedCalendarDayCard(
                 val metaParts = buildList {
                     add("${log.completedSets}/${log.totalSets} séries")
                     log.durationMin?.takeIf { it > 0 }?.let { add("$it min") }
-                    if (log.totalVolumeKg > 0.0) add(formatTonnageLabel(log.totalVolumeKg))
+                    if (log.totalVolumeKg > 0.0) add(MetricFormatters.formatTonnage(log.totalVolumeKg))
                 }.joinToString(" • ")
 
                 Surface(
@@ -514,7 +515,7 @@ private fun SessionLogRow(
 ) {
     val workoutLabel = PpluProgram.workoutAt(log.workoutIdx)?.shortTab ?: "SÉANCE"
     val durationTxt = log.durationMin?.let { "$it min" }
-    val volumeTxt = if (log.totalVolumeKg > 0.0) formatTonnageLabel(log.totalVolumeKg) else null
+    val volumeTxt = if (log.totalVolumeKg > 0.0) MetricFormatters.formatTonnage(log.totalVolumeKg) else null
     val metaParts = buildList {
         add("${log.completedSets}/${log.totalSets} séries")
         if (durationTxt != null) add(durationTxt)
@@ -642,15 +643,6 @@ private fun SessionLogRow(
     }
 }
 
-internal fun formatTonnageLabel(volumeKg: Double): String {
-    if (volumeKg <= 0.0) return "0 kg"
-    return if (volumeKg >= 1000.0) {
-        String.format(Locale.FRANCE, "%.1f t", volumeKg / 1000.0)
-    } else {
-        "${volumeKg.roundToInt()} kg"
-    }
-}
-
 private enum class WeeklyTrendMetric {
     SESSIONS,
     VOLUME
@@ -726,12 +718,12 @@ internal fun SystemWeeklyTrendSection(
             val avgLabel = if (selectedMetric == WeeklyTrendMetric.SESSIONS) {
                 String.format(Locale.FRANCE, "Moy. %.1f séances/sem.", avg)
             } else {
-                "Moy. ${formatTonnageLabel(avg)}/sem."
+                "Moy. ${MetricFormatters.formatTonnage(avg)}/sem."
             }
             val totalLabel = if (selectedMetric == WeeklyTrendMetric.SESSIONS) {
                 "${weeklyTrend.sumOf { it.sessionsCount }} séances sur 8 sem."
             } else {
-                formatTonnageLabel(weeklyTrend.sumOf { it.totalVolumeKg }) + " total"
+                MetricFormatters.formatTonnage(weeklyTrend.sumOf { it.totalVolumeKg }) + " total"
             }
 
             Row(

@@ -94,8 +94,8 @@ object SetValidationEngine {
         sets.any { it.kg.trim().isNotEmpty() || it.reps.trim().isNotEmpty() || it.done }
 
     fun stepWeightValue(currentRaw: String, placeholderRaw: String, deltaKg: Double): String {
-        val base = currentRaw.replace(',', '.').trim().toDoubleOrNull()
-            ?: placeholderRaw.replace(',', '.').trim().toDoubleOrNull()
+        val base = MetricFormatters.parseDecimalInput(currentRaw)
+            ?: MetricFormatters.parseDecimalInput(placeholderRaw)
             ?: 0.0
         val next = (base + deltaKg).coerceAtLeast(0.0)
         return PlateCalculator.formatPreciseWeight(next)
@@ -576,7 +576,7 @@ object SetValidationEngine {
         var volumeKg = 0.0
         activeCurrent.forEach { s ->
             if (s.kg.trim().isNotEmpty() || s.reps.trim().isNotEmpty() || s.done) filledSets++
-            val kgVal = s.kg.replace(',', '.').trim().toDoubleOrNull()
+            val kgVal = MetricFormatters.parseDecimalInput(s.kg)
             val repsVal = s.reps.trim().toIntOrNull()
             if (kgVal != null && kgVal > 0.0 && repsVal != null && repsVal > 0) {
                 val effectiveKg = if (isPulley && curRatio == 2) kgVal / 2.0 else kgVal
@@ -596,7 +596,7 @@ object SetValidationEngine {
     ): SessionPrHighlight? {
         val bestSet = activeCurrent
             .mapNotNull { s ->
-                val kg = s.kg.replace(',', '.').trim().toDoubleOrNull() ?: return@mapNotNull null
+                val kg = MetricFormatters.parseDecimalInput(s.kg) ?: return@mapNotNull null
                 val reps = s.reps.trim().toIntOrNull() ?: return@mapNotNull null
                 if (kg <= 0.0 || reps <= 0) return@mapNotNull null
                 Triple(kg, reps, kg * (1.0 + reps / 30.0))
@@ -719,7 +719,7 @@ object SetValidationEngine {
         targetRatio: Int
     ): Pair<Double, Double>? {
         val kgNormStr = if (isPulley) PulleyCalculator.convertPulleyWeight(kgStr, sourceRatio, targetRatio) else kgStr
-        val kg = kgNormStr.replace(',', '.').trim().toDoubleOrNull() ?: return null
+        val kg = MetricFormatters.parseDecimalInput(kgNormStr) ?: return null
         val reps = repsStr.trim().toIntOrNull() ?: 0
         if (kg <= 0.0 || reps <= 0) return null
         return kg to (kg * (1.0 + reps / 30.0))

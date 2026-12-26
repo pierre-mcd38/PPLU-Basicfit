@@ -34,12 +34,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.platform.health.HealthConnectAvailability
 import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.ui.theme.ObsidianColors
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 internal fun SystemBackupSection(
@@ -61,7 +59,7 @@ internal fun SystemBackupSection(
     ) {
         val updatedLabel = remember(state.lastUpdatedAt) {
             if (state.lastUpdatedAt > 0L) {
-                SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE).format(Date(state.lastUpdatedAt))
+                MetricFormatters.formatDateTime(state.lastUpdatedAt)
             } else {
                 "Aucune modification enregistrée"
             }
@@ -167,8 +165,7 @@ internal fun SystemBackupSection(
             if (!folderLabel.isNullOrBlank()) {
                 val lastAutoLabel = remember(state.autoBackup.lastSuccessAtMs) {
                     if (state.autoBackup.lastSuccessAtMs > 0L) {
-                        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE)
-                            .format(Date(state.autoBackup.lastSuccessAtMs))
+                        MetricFormatters.formatDateTime(state.autoBackup.lastSuccessAtMs)
                     } else {
                         "En attente d'archivage"
                     }
@@ -305,8 +302,7 @@ internal fun SystemHealthConnectSection(
 
         if (hcSettings.lastExportAtMs > 0L) {
             val lastExportLabel = remember(hcSettings.lastExportAtMs) {
-                SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE)
-                    .format(Date(hcSettings.lastExportAtMs))
+                MetricFormatters.formatDateTime(hcSettings.lastExportAtMs)
             }
             Text(
                 text = "Dernier export Health Connect : $lastExportLabel",

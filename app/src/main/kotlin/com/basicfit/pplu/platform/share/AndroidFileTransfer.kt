@@ -7,9 +7,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 object AndroidFileTransfer {
 
@@ -38,7 +37,7 @@ object AndroidFileTransfer {
     }
 
     fun defaultJsonFilename(): String {
-        val dateTag = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val dateTag = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
         return "pplu-performances-$dateTag.json"
     }
 
