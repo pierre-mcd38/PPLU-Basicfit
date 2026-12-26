@@ -152,7 +152,7 @@ fun RecapStoryBottomSheet(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(0.75f).height(46.dp),
+                    modifier = Modifier.weight(0.75f).height(48.dp),
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
                 ) {
@@ -180,11 +180,11 @@ fun RecapStoryBottomSheet(
                         }
                     },
                     enabled = !isSharing,
-                    modifier = Modifier.weight(1.25f).height(46.dp),
+                    modifier = Modifier.weight(1.25f).height(48.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ObsidianColors.Success,
-                        contentColor = ObsidianColors.Background
+                        containerColor = ObsidianColors.Primary,
+                        contentColor = ObsidianColors.OnAccent
                     )
                 ) {
                     Icon(

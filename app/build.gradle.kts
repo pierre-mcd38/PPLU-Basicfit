@@ -160,6 +160,10 @@ kotlin {
     }
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+}
+
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }

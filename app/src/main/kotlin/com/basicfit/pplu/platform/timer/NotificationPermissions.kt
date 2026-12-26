@@ -7,9 +7,11 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.runtime.Immutable
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
+@Immutable
 data class NotificationPermissionStatus(
     val notificationsEnabled: Boolean = false,
     val runtimePermissionGranted: Boolean = false,

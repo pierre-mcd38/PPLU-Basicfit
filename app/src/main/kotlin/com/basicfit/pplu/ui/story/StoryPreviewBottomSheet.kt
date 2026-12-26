@@ -47,7 +47,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.TrainingProgram
@@ -140,17 +145,24 @@ fun StoryPreviewBottomSheet(
                     Box(
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(if (active) ObsidianColors.Success else Color.Transparent)
+                            .background(if (active) ObsidianColors.Primary else Color.Transparent)
+                            .semantics {
+                                role = Role.Tab
+                                selected = active
+                            }
                             .clickable { isRecapMode = recap }
-                            .padding(vertical = 7.dp),
+                            .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (active) ObsidianColors.Background else ObsidianColors.TextSecondary
+                            color = if (active) ObsidianColors.OnAccent else ObsidianColors.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -176,8 +188,13 @@ fun StoryPreviewBottomSheet(
                     Box(
                         modifier = Modifier
                             .then(if (programIndices.size <= 4) Modifier.weight(1f) else Modifier)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(9.dp))
                             .background(if (active) ObsidianColors.Primary else Color.Transparent)
+                            .semantics {
+                                role = Role.Tab
+                                selected = active
+                            }
                             .clickable { selectedWorkoutIdx = globalIdx }
                             .then(if (programIndices.size > 4) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier.padding(vertical = 8.dp)),
                         contentAlignment = Alignment.Center
@@ -186,9 +203,10 @@ fun StoryPreviewBottomSheet(
                             text = w.shortTab,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (active) Color.White else ObsidianColors.TextSecondary,
+                            color = if (active) ObsidianColors.OnAccent else ObsidianColors.TextSecondary,
                             maxLines = 1,
-                            softWrap = false
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -269,11 +287,11 @@ fun StoryPreviewBottomSheet(
                         }
                     },
                     enabled = !isSharing && (!isRecapMode || latestLogForWorkout != null),
-                    modifier = Modifier.weight(1f).height(46.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isRecapMode) ObsidianColors.Success else ObsidianColors.Primary,
-                        contentColor = if (isRecapMode) ObsidianColors.Background else Color.White
+                        containerColor = ObsidianColors.Primary,
+                        contentColor = ObsidianColors.OnAccent
                     )
                 ) {
                     Icon(
@@ -282,7 +300,12 @@ fun StoryPreviewBottomSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.size(6.dp))
-                    Text(if (isRecapMode) "Partager Recap" else "Partager PNG", fontWeight = FontWeight.Bold)
+                    Text(
+                        if (isRecapMode) "Partager Recap" else "Partager PNG",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 OutlinedButton(
@@ -306,18 +329,24 @@ fun StoryPreviewBottomSheet(
                         }
                     },
                     enabled = !isSharing,
-                    modifier = Modifier.weight(1f).height(46.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Collections,
                         contentDescription = null,
-                        tint = ObsidianColors.InfoLight,
+                        tint = ObsidianColors.TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.size(6.dp))
-                    Text("Pack ${programIndices.size} PNG", color = ObsidianColors.InfoLight, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Pack ${programIndices.size} PNG",
+                        color = ObsidianColors.TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

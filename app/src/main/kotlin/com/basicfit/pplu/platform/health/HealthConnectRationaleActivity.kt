@@ -94,11 +94,11 @@ class HealthConnectRationaleActivity : ComponentActivity() {
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Button(
                                     onClick = { finish() },
-                                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
                                     shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = ObsidianColors.Primary,
-                                        contentColor = androidx.compose.ui.graphics.Color.White
+                                        contentColor = ObsidianColors.OnAccent
                                     )
                                 ) {
                                     Text("Fermer", fontWeight = FontWeight.Bold)

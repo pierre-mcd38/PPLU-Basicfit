@@ -1,11 +1,11 @@
 package com.basicfit.pplu.platform
 
-import androidx.compose.ui.graphics.Color
 import com.basicfit.pplu.R
 import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
 import com.basicfit.pplu.platform.widget.resolveVisualTokens
+import com.basicfit.pplu.ui.theme.ObsidianColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,26 +44,26 @@ class WidgetPresentationTest {
     fun resolveVisualTokensCoversSecuredAtRiskInactiveAndInProgressStates() {
         val secured = resolveVisualTokens(summary(StreakStatus.SECURED_THIS_WEEK))
         assertEquals(R.drawable.ic_widget_flame_active, secured.flameRes)
-        assertEquals(Color(0xFFFFB703), secured.streakAccent)
-        assertEquals(Color(0xFF6EE7B7), secured.statusColor)
+        assertEquals(ObsidianColors.StreakAccent, secured.streakAccent)
+        assertEquals(ObsidianColors.SuccessLight, secured.statusColor)
         assertEquals("Série en feu !", secured.statusShort)
         assertEquals("Série sécurisée cette semaine", secured.statusLong)
         assertEquals(R.drawable.widget_cta_primary, secured.ctaBg)
-        assertEquals(Color.White, secured.ctaTextColor)
+        assertEquals(ObsidianColors.OnAccent, secured.ctaTextColor)
         assertEquals("PULL →", secured.ctaCompact)
         assertEquals("Prochaine : PULL →", secured.ctaStandard)
 
         val atRisk = resolveVisualTokens(summary(StreakStatus.AT_RISK))
         assertEquals(R.drawable.ic_widget_flame_risk, atRisk.flameRes)
-        assertEquals(Color(0xFFFCD34D), atRisk.streakAccent)
-        assertEquals(Color(0xFFFBBF24), atRisk.statusColor)
+        assertEquals(ObsidianColors.WarningLight, atRisk.streakAccent)
+        assertEquals(ObsidianColors.Warning, atRisk.statusColor)
         assertEquals("Flamme en jeu !", atRisk.statusShort)
         assertEquals("1 séance pour garder ta flamme", atRisk.statusLong)
 
         val inactive = resolveVisualTokens(summary(StreakStatus.INACTIVE))
         assertEquals(R.drawable.ic_widget_flame_off, inactive.flameRes)
-        assertEquals(Color(0xFF94A3B8), inactive.streakAccent)
-        assertEquals(Color(0xFF94A3B8), inactive.statusColor)
+        assertEquals(ObsidianColors.TextSecondary, inactive.streakAccent)
+        assertEquals(ObsidianColors.TextSecondary, inactive.statusColor)
         assertEquals("Lance ta série !", inactive.statusShort)
         assertEquals("Démarre ta 1re séance", inactive.statusLong)
 
@@ -73,7 +73,7 @@ class WidgetPresentationTest {
         assertEquals("Séance active", active.statusShort)
         assertEquals("PULL en cours • 7/18", active.statusLong)
         assertEquals(R.drawable.widget_cta_active, active.ctaBg)
-        assertEquals(Color(0xFF6EE7B7), active.ctaTextColor)
+        assertEquals(ObsidianColors.SuccessLight, active.ctaTextColor)
         assertEquals("PULL 7/18", active.ctaCompact)
         assertEquals("Reprendre PULL • 7/18", active.ctaStandard)
     }

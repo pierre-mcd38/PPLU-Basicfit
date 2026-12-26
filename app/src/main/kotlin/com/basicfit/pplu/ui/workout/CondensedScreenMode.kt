@@ -108,7 +108,7 @@ fun CondensedScreenMode(
                         val ratioTag = if (isPulley) " • $lastRatio:1" else ""
                         perfText = "Dernière (${rec.lastDate ?: "Arch."}$ratioTag) : $lastStr"
                     }
-                    ObsidianColors.WarningLight
+                    ObsidianColors.TextSecondary
                 }
                 else -> {
                     perfText = "Aucune série enregistrée"
@@ -175,7 +175,7 @@ fun CondensedScreenMode(
                     Text(
                         text = "Prise : ${variant.grip}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = ObsidianColors.InfoLight,
+                        color = ObsidianColors.TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

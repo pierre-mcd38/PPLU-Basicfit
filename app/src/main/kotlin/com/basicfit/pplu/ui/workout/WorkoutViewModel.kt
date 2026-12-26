@@ -1,5 +1,6 @@
 package com.basicfit.pplu.ui.workout
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -37,13 +38,13 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class WorkoutUiState(
     val snapshot: BackupSnapshot = BackupMigrator.createEmptySnapshot(),
     val activeProgram: TrainingProgram = TrainingProgram.PPL_U,
     val activeWorkoutIdx: Int = 0,
     val isScreenMode: Boolean = false,
     val keepScreenOn: Boolean = false,
-    val timerState: RestTimerState = RestTimerState(),
     val sessionStats: SessionStats = SessionStats(0, 18, 0, null),
     val isCustomOrder: Boolean = false,
     val plateBarWeights: Map<EquipmentBarCategory, Double> = EquipmentBarCategory.entries.associateWith { it.defaultBarKg },
@@ -60,6 +61,8 @@ class WorkoutViewModel(
     private val healthConnectManager: HealthConnectManager? = null,
     private val onWidgetRefresh: (suspend () -> Unit)? = null
 ) : ViewModel() {
+
+    val timerState: StateFlow<RestTimerState> = timerController.state
 
     private val selectedTabState = MutableStateFlow(0)
     private val screenModeState = MutableStateFlow(false)
@@ -110,7 +113,6 @@ class WorkoutViewModel(
 
     private data class RightUiInputs(
         val keepScreenOn: Boolean,
-        val timerState: RestTimerState,
         val nowMs: Long,
         val plateBarWeights: Map<EquipmentBarCategory, Double>,
         val deloadConfig: DeloadConfig
@@ -128,12 +130,11 @@ class WorkoutViewModel(
         },
         combine(
             preferencesStore.keepScreenOn,
-            timerController.state,
             minuteTickerFlow,
             preferencesStore.plateBarWeights,
             preferencesStore.deloadConfig
-        ) { keepScreenOn, timerState, nowMs, plateBarWeights, deloadConfig ->
-            RightUiInputs(keepScreenOn, timerState, nowMs, plateBarWeights, deloadConfig)
+        ) { keepScreenOn, nowMs, plateBarWeights, deloadConfig ->
+            RightUiInputs(keepScreenOn, nowMs, plateBarWeights, deloadConfig)
         }
     ) { left, right ->
         val snapshot = left.snapshot
@@ -155,7 +156,6 @@ class WorkoutViewModel(
             activeWorkoutIdx = safeWorkoutIdx,
             isScreenMode = left.screenMode,
             keepScreenOn = right.keepScreenOn,
-            timerState = right.timerState,
             sessionStats = stats,
             isCustomOrder = order != PpluProgram.defaultOrder(safeWorkoutIdx),
             plateBarWeights = right.plateBarWeights,

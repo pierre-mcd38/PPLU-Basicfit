@@ -9,9 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +37,10 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,51 +71,57 @@ internal fun ExerciseCardHeader(
         ObsidianColors.Primary.copy(alpha = 0.45f)
     }
 
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(10.dp))
-                .clickable {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onToggleCollapse()
-                },
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(32.dp)
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(badgeBg)
-                    .border(1.dp, badgeBorder, RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center
+                    .semantics { role = Role.Button }
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleCollapse()
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (isCompleted) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = "Exercice terminé",
-                        tint = ObsidianColors.SuccessLight,
-                        modifier = Modifier.size(18.dp)
-                    )
-                } else {
-                    Text(
-                        text = "${posIdx + 1}",
-                        style = TabularNumericStyle.copy(
-                            color = ObsidianColors.PrimaryLight,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 14.sp
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(badgeBg)
+                        .border(1.dp, badgeBorder, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isCompleted) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Exercice terminé",
+                            tint = ObsidianColors.SuccessLight,
+                            modifier = Modifier.size(18.dp)
                         )
-                    )
+                    } else {
+                        Text(
+                            text = "${posIdx + 1}",
+                            style = TabularNumericStyle.copy(
+                                color = ObsidianColors.PrimaryLight,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp
+                            )
+                        )
+                    }
                 }
-            }
 
-            Column(modifier = Modifier.weight(1f)) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -137,7 +146,7 @@ internal fun ExerciseCardHeader(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.EmojiEvents,
-                                    contentDescription = "PR",
+                                    contentDescription = "Record personnel",
                                     tint = ObsidianColors.SuccessLight,
                                     modifier = Modifier.size(12.dp)
                                 )
@@ -151,70 +160,6 @@ internal fun ExerciseCardHeader(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = muscle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ObsidianColors.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            if (!isCollapsed) {
-                if (isOrderLocked) {
-                    Surface(
-                        modifier = Modifier.size(32.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = "Ordre verrouillé",
-                                tint = ObsidianColors.TextMuted.copy(alpha = 0.75f),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                } else {
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onMoveOrder(-1)
-                        },
-                        enabled = canMoveUp,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowUpward,
-                            contentDescription = "Monter",
-                            tint = if (canMoveUp) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onMoveOrder(1)
-                        },
-                        enabled = canMoveDown,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowDownward,
-                            contentDescription = "Descendre",
-                            tint = if (canMoveDown) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
             }
 
             IconButton(
@@ -222,13 +167,103 @@ internal fun ExerciseCardHeader(
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onToggleCollapse()
                 },
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = if (isCollapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
                     contentDescription = if (isCollapsed) "Déplier l'exercice" else "Replier l'exercice",
                     tint = if (isCompleted) ObsidianColors.SuccessLight else ObsidianColors.TextSecondary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = muscle,
+                style = MaterialTheme.typography.labelMedium,
+                color = ObsidianColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 42.dp, end = 8.dp)
+            )
+
+            if (!isCollapsed) {
+                ExerciseOrderControls(
+                    isOrderLocked = isOrderLocked,
+                    canMoveUp = canMoveUp,
+                    canMoveDown = canMoveDown,
+                    haptics = haptics,
+                    onMoveOrder = onMoveOrder
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExerciseOrderControls(
+    isOrderLocked: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    haptics: HapticFeedback,
+    onMoveOrder: (Int) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        if (isOrderLocked) {
+            Surface(
+                modifier = Modifier.size(34.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = "Ordre verrouillé",
+                        tint = ObsidianColors.TextMuted.copy(alpha = 0.75f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        } else {
+            IconButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onMoveOrder(-1)
+                },
+                enabled = canMoveUp,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowUpward,
+                    contentDescription = "Monter l'exercice",
+                    tint = if (canMoveUp) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            IconButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onMoveOrder(1)
+                },
+                enabled = canMoveDown,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowDownward,
+                    contentDescription = "Descendre l'exercice",
+                    tint = if (canMoveDown) ObsidianColors.TextSecondary else ObsidianColors.TextMuted.copy(alpha = 0.35f),
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -262,14 +297,19 @@ internal fun ExerciseVariantSelector(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(9.dp))
                     .background(bg)
+                    .semantics {
+                        role = Role.Tab
+                        this.selected = selected
+                    }
                     .clickable {
                         focusManager.clearFocus()
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSelectVariant(vIdx)
                     }
-                    .padding(horizontal = 4.dp, vertical = 7.dp),
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -280,7 +320,7 @@ internal fun ExerciseVariantSelector(
                         text = variant.displayTabLabel(vIdx),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) Color.White else ObsidianColors.TextSecondary,
+                        color = if (selected) ObsidianColors.OnAccent else ObsidianColors.TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -290,8 +330,8 @@ internal fun ExerciseVariantSelector(
                                 .size(5.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (selected) Color.White.copy(alpha = 0.9f)
-                                    else ObsidianColors.SuccessLight
+                                    if (selected) ObsidianColors.OnAccent.copy(alpha = 0.9f)
+                                    else ObsidianColors.PrimaryLight
                                 )
                         )
                     }

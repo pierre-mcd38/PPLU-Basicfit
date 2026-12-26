@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,59 +37,35 @@ import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.CurrentSetEntry
-import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.EffortFeeling
-import com.basicfit.pplu.domain.model.ExerciseDefinition
-import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 
 @Composable
 fun ExerciseCard(
-    workoutIdx: Int,
-    origIdx: Int,
-    posIdx: Int,
-    isOrderLocked: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    exercise: ExerciseDefinition,
-    selectedVariantIdx: Int,
-    record: ExerciseRecord,
-    onSelectVariant: (Int) -> Unit,
-    onMoveOrder: (Int) -> Unit,
-    onStartRestTimer: (Int) -> Unit,
-    onOpenWarmup: () -> Unit,
-    onOpenPlateCalculator: () -> Unit,
-    onSetPulleyRatio: (Int) -> Unit,
-    onPrefillSets: () -> Unit,
-    onApplyProgressionTarget: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onRequestClearSets: () -> Unit,
-    onUpdateSetMetric: (setIdx: Int, kg: String?, reps: String?) -> Unit,
-    onStepSetMetric: (setIdx: Int, kg: String?, reps: String?) -> Unit,
-    onToggleSetDone: (setIdx: Int) -> Unit,
-    onSelectFeeling: (EffortFeeling?) -> Unit,
-    onEnableDeload: () -> Unit,
-    onUpdateNote: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    deloadConfig: DeloadConfig = DeloadConfig(),
-    variantHasHistory: List<Boolean> = emptyList()
+    state: ExerciseCardState,
+    actions: ExerciseCardActions,
+    modifier: Modifier = Modifier
 ) {
     val haptics = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
+    val pos = state.position
+    val exercise = state.exercise
+    val selectedVariantIdx = state.selectedVariantIdx
+    val deloadConfig = state.deloadConfig
     val variant = exercise.variants.getOrNull(selectedVariantIdx) ?: exercise.variants.first()
-    val normRecord = remember(record, exercise.numSets) {
-        SetValidationEngine.normalizeRecord(record, exercise.numSets)
+
+    val normRecord = remember(state.record, exercise.numSets) {
+        SetValidationEngine.normalizeRecord(state.record, exercise.numSets)
     }
     val isPulley = remember(variant) { PulleyCalculator.isPulleyVariant(variant) }
     val isPlateCompatible = remember(variant) { PlateCalculator.isPlateCompatibleVariant(variant) }
     val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(normRecord.pulleyRatio) else 1
     val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(normRecord.lastPulleyRatio) else 1
+    val isConverted = isPulley && curRatio != lastRatio
     val activeNumSets = remember(exercise, deloadConfig) {
         SetValidationEngine.effectiveNumSets(exercise, deloadConfig)
     }
-    val weightStepKg = 1.0
-    val isConverted = isPulley && curRatio != lastRatio
 
     val lastSummary = remember(normRecord.lastSets) {
         PulleyCalculator.formatSetsSummary(normRecord.lastSets)
@@ -114,9 +94,9 @@ fun ExerciseCard(
     }
     val isExerciseCompleted = activeNumSets > 0 && doneSetsCount >= activeNumSets
 
-    var bioExpanded by remember(workoutIdx, origIdx, selectedVariantIdx) { mutableStateOf(false) }
-    var isCollapsed by remember(workoutIdx, origIdx) { mutableStateOf(isExerciseCompleted) }
-    var wasCompleted by remember(workoutIdx, origIdx) { mutableStateOf(isExerciseCompleted) }
+    var bioExpanded by remember(pos.workoutIdx, pos.origIdx, selectedVariantIdx) { mutableStateOf(false) }
+    var isCollapsed by remember(pos.workoutIdx, pos.origIdx) { mutableStateOf(isExerciseCompleted) }
+    var wasCompleted by remember(pos.workoutIdx, pos.origIdx) { mutableStateOf(isExerciseCompleted) }
 
     LaunchedEffect(isExerciseCompleted) {
         if (isExerciseCompleted && !wasCompleted) {
@@ -133,6 +113,30 @@ fun ExerciseCard(
         ObsidianColors.OutlineSubtle
     }
 
+    val coachingState = remember(
+        normRecord,
+        selectedVariantIdx,
+        isPulley,
+        curRatio,
+        lastRatio,
+        isConverted,
+        lastSummary,
+        convertedSummary,
+        hasCurData,
+        deloadConfig,
+        stagnationStatus,
+        progAdvice
+    ) {
+        ExerciseCoachingState(
+            normRecord = normRecord,
+            selectedVariantIdx = selectedVariantIdx,
+            pulley = PulleyDisplayContext(isPulley, curRatio, lastRatio, isConverted),
+            lastSummary = lastSummary,
+            convertedSummary = convertedSummary,
+            signals = CoachingSignals(hasCurData, deloadConfig, stagnationStatus, progAdvice)
+        )
+    }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -147,21 +151,21 @@ fun ExerciseCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             ExerciseCardHeader(
-                posIdx = posIdx,
+                posIdx = pos.posIdx,
                 variantName = variant.name,
                 muscle = exercise.muscle,
                 currentBeatsPr = prSummary.currentBeatsPr,
                 isCompleted = isExerciseCompleted,
                 isCollapsed = isCollapsed,
-                isOrderLocked = isOrderLocked,
-                canMoveUp = canMoveUp,
-                canMoveDown = canMoveDown,
+                isOrderLocked = pos.isOrderLocked,
+                canMoveUp = pos.canMoveUp,
+                canMoveDown = pos.canMoveDown,
                 haptics = haptics,
                 onToggleCollapse = {
                     focusManager.clearFocus()
                     isCollapsed = !isCollapsed
                 },
-                onMoveOrder = onMoveOrder
+                onMoveOrder = actions.navigation.onMoveOrder
             )
 
             if (isCollapsed) {
@@ -179,10 +183,10 @@ fun ExerciseCard(
                 ExerciseVariantSelector(
                     variants = exercise.variants,
                     selectedVariantIdx = selectedVariantIdx,
-                    variantHasHistory = variantHasHistory,
+                    variantHasHistory = state.variantHasHistory,
                     focusManager = focusManager,
                     haptics = haptics,
-                    onSelectVariant = onSelectVariant
+                    onSelectVariant = actions.navigation.onSelectVariant
                 )
 
                 ExerciseSpecChipsRow(
@@ -195,10 +199,10 @@ fun ExerciseCard(
                     curRatio = curRatio,
                     focusManager = focusManager,
                     haptics = haptics,
-                    onStartRestTimer = onStartRestTimer,
-                    onOpenWarmup = onOpenWarmup,
-                    onOpenPlateCalculator = onOpenPlateCalculator,
-                    onSetPulleyRatio = onSetPulleyRatio
+                    onStartRestTimer = actions.navigation.onStartRestTimer,
+                    onOpenWarmup = actions.navigation.onOpenWarmup,
+                    onOpenPlateCalculator = actions.navigation.onOpenPlateCalculator,
+                    onSetPulleyRatio = actions.navigation.onSetPulleyRatio
                 )
 
                 ExerciseGripAndBioBlock(
@@ -209,25 +213,10 @@ fun ExerciseCard(
                 )
 
                 ExerciseCoachingSection(
-                    normRecord = normRecord,
-                    selectedVariantIdx = selectedVariantIdx,
-                    isPulley = isPulley,
-                    curRatio = curRatio,
-                    lastRatio = lastRatio,
-                    isConverted = isConverted,
-                    lastSummary = lastSummary,
-                    convertedSummary = convertedSummary,
-                    hasCurData = hasCurData,
-                    deloadConfig = deloadConfig,
-                    stagnationStatus = stagnationStatus,
-                    progAdvice = progAdvice,
+                    state = coachingState,
+                    actions = actions.coaching,
                     focusManager = focusManager,
-                    haptics = haptics,
-                    onPrefillSets = onPrefillSets,
-                    onOpenHistory = onOpenHistory,
-                    onRequestClearSets = onRequestClearSets,
-                    onEnableDeload = onEnableDeload,
-                    onApplyProgressionTarget = onApplyProgressionTarget
+                    haptics = haptics
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -240,8 +229,6 @@ fun ExerciseCard(
                             lastSet.kg
                         }
                         val placeholders = SetValidationEngine.resolveSetPlaceholders(variant, normRecord, sIdx)
-                        val kgPlaceholder = placeholders.kg.ifEmpty { "kg" }
-                        val repsPlaceholder = placeholders.reps.ifEmpty { "reps" }
                         val lastHint = when {
                             PulleyCalculator.isBodyweightSet(dispLastKg, lastSet.reps) -> "PDC×${lastSet.reps.trim()}"
                             dispLastKg.isNotEmpty() || lastSet.reps.isNotEmpty() -> {
@@ -252,23 +239,24 @@ fun ExerciseCard(
                         }
 
                         SetInputRow(
-                            identityKey = "${workoutIdx}_${origIdx}_${selectedVariantIdx}_$sIdx",
-                            setNumber = sIdx + 1,
-                            lastHint = lastHint,
-                            kgValue = curSet.kg,
-                            repsValue = curSet.reps,
-                            kgPlaceholder = kgPlaceholder,
-                            repsPlaceholder = repsPlaceholder,
-                            weightStepKg = weightStepKg,
-                            isDone = curSet.done,
-                            onKgChange = { newKg -> onUpdateSetMetric(sIdx, newKg, null) },
-                            onRepsChange = { newReps -> onUpdateSetMetric(sIdx, null, newReps) },
-                            onStepKg = { newKg -> onStepSetMetric(sIdx, newKg, null) },
-                            onStepReps = { newReps -> onStepSetMetric(sIdx, null, newReps) },
-                            onToggleDone = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onToggleSetDone(sIdx)
-                            }
+                            state = SetInputRowState(
+                                identityKey = "${pos.workoutIdx}_${pos.origIdx}_${selectedVariantIdx}_$sIdx",
+                                setNumber = sIdx + 1,
+                                lastHint = lastHint,
+                                kg = SetMetricField(curSet.kg, placeholders.kg.ifEmpty { "kg" }),
+                                reps = SetMetricField(curSet.reps, placeholders.reps.ifEmpty { "reps" }),
+                                isDone = curSet.done
+                            ),
+                            actions = SetInputRowActions(
+                                onKgChange = { newKg -> actions.sets.onUpdateSetMetric(sIdx, newKg, null) },
+                                onRepsChange = { newReps -> actions.sets.onUpdateSetMetric(sIdx, null, newReps) },
+                                onStepKg = { newKg -> actions.sets.onStepSetMetric(sIdx, newKg, null) },
+                                onStepReps = { newReps -> actions.sets.onStepSetMetric(sIdx, null, newReps) },
+                                onToggleDone = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    actions.sets.onToggleSetDone(sIdx)
+                                }
+                            )
                         )
                     }
                 }
@@ -278,14 +266,14 @@ fun ExerciseCard(
                     onSelect = { feeling ->
                         focusManager.clearFocus()
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelectFeeling(if (normRecord.currentFeeling == feeling) null else feeling)
+                        actions.sets.onSelectFeeling(if (normRecord.currentFeeling == feeling) null else feeling)
                     }
                 )
 
                 NoteInputBar(
-                    identityKey = "${workoutIdx}_${origIdx}_$selectedVariantIdx",
+                    identityKey = "${pos.workoutIdx}_${pos.origIdx}_$selectedVariantIdx",
                     noteValue = normRecord.note,
-                    onNoteChange = onUpdateNote
+                    onNoteChange = actions.sets.onUpdateNote
                 )
             }
         }
@@ -312,12 +300,14 @@ private fun CollapsedExerciseSummaryBar(
         border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.35f)),
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics { role = Role.Button }
             .clickable(onClick = onExpand)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -342,6 +332,7 @@ private fun CollapsedExerciseSummaryBar(
                         style = MaterialTheme.typography.labelSmall,
                         color = feelingAccentColor(f),
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }

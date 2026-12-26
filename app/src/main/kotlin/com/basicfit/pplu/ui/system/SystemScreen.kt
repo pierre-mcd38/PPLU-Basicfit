@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,6 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
@@ -42,17 +46,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.basicfit.pplu.BuildConfig
 import com.basicfit.pplu.domain.logic.BackupMigrator
-import com.basicfit.pplu.domain.logic.SetValidationEngine
-import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.TrainingProgram
-import com.basicfit.pplu.domain.model.VariantPersonalRecord
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
-import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.platform.health.HealthConnectManager
 import com.basicfit.pplu.platform.share.AndroidFileTransfer
 import com.basicfit.pplu.platform.timer.NotificationPermissions
-import com.basicfit.pplu.ui.components.HistoryBottomSheet
-import com.basicfit.pplu.ui.story.RecapStoryBottomSheet
 import com.basicfit.pplu.ui.theme.ObsidianColors
 
 private enum class SystemSubTab {
@@ -70,20 +68,13 @@ fun SystemScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var showPasteDialog by remember { mutableStateOf(false) }
-    var pasteText by remember { mutableStateOf("") }
-    var showAllSessionLogs by remember { mutableStateOf(false) }
-    var pendingDeleteLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
-    var selectedDetailLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
-    var showPersonalRecordsSheet by remember { mutableStateOf(false) }
-    var selectedPrRecord by remember { mutableStateOf<VariantPersonalRecord?>(null) }
-    var recapShareLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
-    var pendingProgramSwitch by remember { mutableStateOf<TrainingProgram?>(null) }
     var activeSubTab by rememberSaveable { mutableStateOf(SystemSubTab.TRACKING) }
-    var resetStep by remember { mutableIntStateOf(0) }
+    var showAllSessionLogs by remember { mutableStateOf(false) }
+    var pendingProgramSwitch by remember { mutableStateOf<TrainingProgram?>(null) }
+    var recapShareLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
+    var modals by remember { mutableStateOf(SystemModalState()) }
+    var resetFlow by remember { mutableStateOf(SystemResetFlowState()) }
     var pendingExportForReset by remember { mutableStateOf(false) }
-    var exportedBeforeReset by remember { mutableStateOf(false) }
-    var resetAckChecked by remember { mutableStateOf(false) }
 
     val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
@@ -101,9 +92,7 @@ fun SystemScreen(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val createJsonLauncher = rememberLauncherForActivityResult(
@@ -114,7 +103,7 @@ fun SystemScreen(
         if (uri != null) {
             viewModel.exportJsonToUri(context, uri) {
                 if (fromReset) {
-                    exportedBeforeReset = true
+                    resetFlow = resetFlow.copy(exportedBeforeReset = true)
                 }
             }
         }
@@ -123,17 +112,13 @@ fun SystemScreen(
     val openJsonLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            viewModel.prepareImportFromUri(context, uri)
-        }
+        if (uri != null) viewModel.prepareImportFromUri(context, uri)
     }
 
     val openBackupTreeLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
-        if (uri != null) {
-            viewModel.onAutoBackupFolderSelected(context, uri)
-        }
+        if (uri != null) viewModel.onAutoBackupFolderSelected(context, uri)
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -144,9 +129,7 @@ fun SystemScreen(
         )
 
         LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(
                 start = 14.dp,
                 end = 14.dp,
@@ -162,37 +145,29 @@ fun SystemScreen(
                         personalRecordsCount = state.personalRecords.totalRecords,
                         showAllSessionLogs = showAllSessionLogs,
                         onToggleShowAllLogs = { showAllSessionLogs = !showAllSessionLogs },
-                        onOpenPersonalRecords = { showPersonalRecordsSheet = true },
-                        onOpenSessionDetail = { selectedDetailLog = it },
+                        onOpenPersonalRecords = { modals = modals.copy(showPersonalRecordsSheet = true) },
+                        onOpenSessionDetail = { modals = modals.copy(selectedDetailLog = it) },
                         onShareRecapClick = { recapShareLog = it },
-                        onDeleteLogClick = { pendingDeleteLog = it }
+                        onDeleteLogClick = { modals = modals.copy(pendingDeleteLog = it) }
                     )
                 }
-
                 item(key = "sys-weekly-trend") {
                     SystemWeeklyTrendSection(weeklyTrend = state.analytics.weeklyTrend)
                 }
-
                 item(key = "sys-volume") {
                     SystemWeeklyVolumeSection(
                         weeklyVolume = state.analytics.weeklyVolume,
                         activeProgram = state.activeProgram
                     )
                 }
-
-                item(key = "sys-biomechanics") {
-                    SystemBiomechanicsSection()
-                }
+                item(key = "sys-biomechanics") { SystemBiomechanicsSection() }
             } else {
                 item(key = "sys-program") {
                     SystemTrainingProgramSection(
                         activeProgram = state.activeProgram,
-                        onSelectProgram = { target ->
-                            pendingProgramSwitch = target
-                        }
+                        onSelectProgram = { pendingProgramSwitch = it }
                     )
                 }
-
                 item(key = "sys-timer-nowbar") {
                     SystemTimerAndCoachingSection(
                         state = state,
@@ -207,7 +182,6 @@ fun SystemScreen(
                         onOpenNowBarSettings = { NotificationPermissions.openPromotedOrNotificationSettings(context) }
                     )
                 }
-
                 item(key = "sys-backup") {
                     SystemBackupSection(
                         state = state,
@@ -229,19 +203,18 @@ fun SystemScreen(
                             ).show()
                         },
                         onOpenPasteDialogClick = {
-                            pasteText = AndroidFileTransfer.readFromClipboard(context).orEmpty()
-                            showPasteDialog = true
+                            modals = modals.copy(
+                                pasteText = AndroidFileTransfer.readFromClipboard(context).orEmpty(),
+                                showPasteDialog = true
+                            )
                         },
                         onSetAutoBackupEnabled = { viewModel.setAutoBackupEnabled(it) },
                         onSelectAutoBackupFolderClick = { openBackupTreeLauncher.launch(null) },
                         onTriggerAutoBackupClick = {
-                            if (!state.isAutoBackupRunning) {
-                                viewModel.triggerAutoBackupNow()
-                            }
+                            if (!state.isAutoBackupRunning) viewModel.triggerAutoBackupNow()
                         }
                     )
                 }
-
                 item(key = "sys-health-connect") {
                     SystemHealthConnectSection(
                         state = state,
@@ -250,24 +223,18 @@ fun SystemScreen(
                             healthConnectPermissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS)
                         },
                         onExportLatestClick = {
-                            if (!state.isHealthConnectExporting) {
-                                viewModel.exportLatestSessionToHealthConnect()
-                            }
+                            if (!state.isHealthConnectExporting) viewModel.exportLatestSessionToHealthConnect()
                         },
                         onOpenSettingsOrInstall = { HealthConnectManager.openHealthConnectSettingsOrInstall(context) }
                     )
                 }
-
                 item(key = "sys-reset") {
                     SystemResetSection(
                         onRequestResetClick = {
-                            exportedBeforeReset = false
-                            resetAckChecked = false
-                            resetStep = 1
+                            resetFlow = SystemResetFlowState(step = 1)
                         }
                     )
                 }
-
                 item(key = "sys-footer") {
                     Text(
                         text = "PPLU Native v${BuildConfig.VERSION_NAME} • ${BuildConfig.APPLICATION_ID} • Room SQLite",
@@ -280,125 +247,51 @@ fun SystemScreen(
         }
     }
 
-    if (showPasteDialog) {
-        PasteJsonDialog(
-            pasteText = pasteText,
-            onPasteTextChange = { pasteText = it },
-            onAnalyze = {
-                showPasteDialog = false
-                viewModel.prepareImportFromRawText(pasteText)
-            },
-            onDismiss = { showPasteDialog = false }
-        )
-    }
-
-    state.pendingImport?.let { prepared ->
-        ImportConfirmationDialog(
-            prepared = prepared,
-            onConfirm = { mode -> viewModel.confirmPendingImport(mode) },
-            onDismiss = { viewModel.dismissPendingImport() }
-        )
-    }
-
-    pendingDeleteLog?.let { targetLog ->
-        DeleteSessionLogDialog(
-            targetLog = targetLog,
-            onConfirm = {
-                viewModel.deleteSessionLog(targetLog)
-                pendingDeleteLog = null
-            },
-            onDismiss = { pendingDeleteLog = null }
-        )
-    }
-
-    pendingProgramSwitch?.let { targetProgram ->
-        ProgramSwitchConfirmationDialog(
-            currentProgram = state.activeProgram,
-            targetProgram = targetProgram,
-            onConfirm = {
-                viewModel.setActiveProgram(targetProgram)
-                pendingProgramSwitch = null
-            },
-            onDismiss = { pendingProgramSwitch = null }
-        )
-    }
-
-    selectedDetailLog?.let { detailLog ->
-        val detail = remember(detailLog, state.snapshot) {
-            WorkoutAnalyticsEngine.buildSessionDetail(state.snapshot, detailLog)
+    SystemModalHost(
+        state = state,
+        modals = modals,
+        resetFlow = resetFlow,
+        pendingProgramSwitch = pendingProgramSwitch,
+        recapShareLog = recapShareLog,
+        onPasteTextChange = { modals = modals.copy(pasteText = it) },
+        onAnalyzePaste = {
+            val text = modals.pasteText
+            modals = modals.copy(showPasteDialog = false)
+            viewModel.prepareImportFromRawText(text)
+        },
+        onDismissPaste = { modals = modals.copy(showPasteDialog = false) },
+        onConfirmImport = { viewModel.confirmPendingImport(it) },
+        onDismissImport = { viewModel.dismissPendingImport() },
+        onConfirmDeleteLog = { targetLog ->
+            viewModel.deleteSessionLog(targetLog)
+            modals = modals.copy(pendingDeleteLog = null)
+        },
+        onDismissDeleteLog = { modals = modals.copy(pendingDeleteLog = null) },
+        onConfirmProgramSwitch = { targetProgram ->
+            viewModel.setActiveProgram(targetProgram)
+            pendingProgramSwitch = null
+        },
+        onDismissProgramSwitch = { pendingProgramSwitch = null },
+        onSelectDetailShareRecap = { detailLog ->
+            modals = modals.copy(selectedDetailLog = null)
+            recapShareLog = detailLog
+        },
+        onDismissDetail = { modals = modals.copy(selectedDetailLog = null) },
+        onSelectPrRecord = { modals = modals.copy(selectedPrRecord = it) },
+        onDismissPrSheet = { modals = modals.copy(showPersonalRecordsSheet = false) },
+        onDismissPrHistory = { modals = modals.copy(selectedPrRecord = null) },
+        onDismissRecapShare = { recapShareLog = null },
+        onResetExportClick = {
+            pendingExportForReset = true
+            createJsonLauncher.launch(AndroidFileTransfer.defaultJsonFilename())
+        },
+        onResetStepChange = { resetFlow = resetFlow.copy(step = it) },
+        onResetAckChange = { resetFlow = resetFlow.copy(ackChecked = it) },
+        onConfirmReset = {
+            resetFlow = SystemResetFlowState()
+            viewModel.resetAllWorkoutData()
         }
-        SessionDetailBottomSheet(
-            detail = detail,
-            onShareRecapClick = {
-                selectedDetailLog = null
-                recapShareLog = detailLog
-            },
-            onDismiss = { selectedDetailLog = null }
-        )
-    }
-
-    if (showPersonalRecordsSheet && selectedPrRecord == null) {
-        PersonalRecordsBottomSheet(
-            summary = state.personalRecords,
-            onSelectRecord = { selectedPrRecord = it },
-            onDismiss = { showPersonalRecordsSheet = false }
-        )
-    }
-
-    selectedPrRecord?.let { pr ->
-        val ex = PpluProgram.exerciseAt(pr.workoutIdx, pr.exerciseOrigIdx)
-        val variant = ex?.variants?.getOrNull(pr.variantIdx)
-        if (ex != null && variant != null) {
-            val rec = SetValidationEngine.normalizeRecord(
-                state.snapshot.recordFor(pr.workoutIdx, pr.exerciseOrigIdx, pr.variantIdx),
-                ex.numSets
-            )
-            HistoryBottomSheet(
-                variant = variant,
-                record = rec,
-                onDismiss = { selectedPrRecord = null }
-            )
-        }
-    }
-
-    recapShareLog?.let { recapLog ->
-        RecapStoryBottomSheet(
-            log = recapLog,
-            streakWeeks = state.analytics.streakWeeks,
-            isJustArchived = false,
-            onDismiss = { recapShareLog = null }
-        )
-    }
-
-    if (resetStep == 1) {
-        ResetExportStepDialog(
-            exportedBeforeReset = exportedBeforeReset,
-            onExportClick = {
-                pendingExportForReset = true
-                createJsonLauncher.launch(AndroidFileTransfer.defaultJsonFilename())
-            },
-            onContinue = {
-                resetAckChecked = false
-                resetStep = 2
-            },
-            onDismiss = { resetStep = 0 }
-        )
-    } else if (resetStep == 2) {
-        ResetFinalConfirmDialog(
-            checked = resetAckChecked,
-            onCheckedChange = { resetAckChecked = it },
-            onConfirmReset = {
-                resetStep = 0
-                resetAckChecked = false
-                viewModel.resetAllWorkoutData()
-            },
-            onBack = { resetStep = 1 },
-            onDismiss = {
-                resetStep = 0
-                resetAckChecked = false
-            }
-        )
-    }
+    )
 }
 
 @Composable
@@ -414,17 +307,13 @@ private fun SystemSubTabBar(
         border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
+            modifier = Modifier.fillMaxWidth().padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             SystemSubTabPill(
                 icon = Icons.Rounded.Insights,
                 label = "Suivi",
                 selected = activeSubTab == SystemSubTab.TRACKING,
-                activeColor = ObsidianColors.PrimaryLight,
-                activeBg = ObsidianColors.PrimaryContainer,
                 onClick = { onSelectSubTab(SystemSubTab.TRACKING) },
                 modifier = Modifier.weight(1f)
             )
@@ -432,8 +321,6 @@ private fun SystemSubTabBar(
                 icon = Icons.Rounded.Tune,
                 label = "Réglages",
                 selected = activeSubTab == SystemSubTab.SETTINGS,
-                activeColor = ObsidianColors.InfoLight,
-                activeBg = ObsidianColors.InfoContainer,
                 onClick = { onSelectSubTab(SystemSubTab.SETTINGS) },
                 modifier = Modifier.weight(1f)
             )
@@ -446,15 +333,19 @@ private fun SystemSubTabPill(
     icon: ImageVector,
     label: String,
     selected: Boolean,
-    activeColor: Color,
-    activeBg: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) activeBg else Color.Transparent,
-        modifier = modifier.clickable(onClick = onClick)
+        color = if (selected) ObsidianColors.PrimaryContainer else Color.Transparent,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+            }
+            .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier.padding(vertical = 8.dp),
@@ -464,14 +355,14 @@ private fun SystemSubTabPill(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (selected) activeColor else ObsidianColors.TextMuted,
+                tint = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
                 modifier = Modifier.size(16.dp)
             )
             Text(
                 text = " $label",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                color = if (selected) activeColor else ObsidianColors.TextSecondary
+                color = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
             )
         }
     }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +34,11 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,148 +67,198 @@ internal fun ExerciseSpecChipsRow(
     onOpenPlateCalculator: () -> Unit,
     onSetPulleyRatio: (Int) -> Unit
 ) {
+    val isSetsDeload = deloadConfig.enabled && deloadConfig.mode == DeloadMode.SETS_MINUS_1 && activeNumSets < exercise.numSets
+    val restLabel = exercise.effectiveRest(variant)
+
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        val isSetsDeload = deloadConfig.enabled && deloadConfig.mode == DeloadMode.SETS_MINUS_1 && activeNumSets < exercise.numSets
-        SpecTagChip(
-            text = if (isSetsDeload) "${activeNumSets}×${exercise.repMin}-${exercise.repMax} (Deload)" else exercise.sets,
-            color = if (isSetsDeload) ObsidianColors.WarningLight else ObsidianColors.TextPrimary,
-            containerColor = if (isSetsDeload) ObsidianColors.WarningContainer else ObsidianColors.SurfaceVariant
-        )
-        SpecTagChip(text = exercise.rir, color = ObsidianColors.TextSecondary, containerColor = ObsidianColors.SurfaceVariant)
+        Box(modifier = Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+            SpecTagChip(
+                text = if (isSetsDeload) "${activeNumSets}×${exercise.repMin}-${exercise.repMax} (Deload)" else exercise.sets,
+                color = if (isSetsDeload) ObsidianColors.WarningLight else ObsidianColors.TextPrimary,
+                containerColor = if (isSetsDeload) ObsidianColors.WarningContainer else ObsidianColors.SurfaceVariant
+            )
+        }
+        Box(modifier = Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+            SpecTagChip(text = exercise.rir, color = ObsidianColors.TextSecondary, containerColor = ObsidianColors.SurfaceVariant)
+        }
 
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = ObsidianColors.PrimaryContainer,
-            border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.45f)),
-            modifier = Modifier.clickable {
+        TouchTargetBox(
+            contentDescription = "Lancer un repos de $restLabel",
+            onClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onStartRestTimer(exercise.effectiveRestSec(variant))
             }
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = ObsidianColors.PrimaryContainer,
+                border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.45f))
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Timer,
-                    contentDescription = null,
-                    tint = ObsidianColors.PrimaryLight,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "Repos ${exercise.effectiveRest(variant)}",
-                    style = TabularNumericStyle.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ObsidianColors.PrimaryLight
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Timer,
+                        contentDescription = null,
+                        tint = ObsidianColors.PrimaryLight,
+                        modifier = Modifier.size(14.dp)
                     )
-                )
+                    Text(
+                        text = "Repos $restLabel",
+                        style = TabularNumericStyle.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ObsidianColors.PrimaryLight
+                        ),
+                        maxLines = 1
+                    )
+                }
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = ObsidianColors.WarningContainer,
-            border = BorderStroke(1.dp, ObsidianColors.Warning.copy(alpha = 0.45f)),
-            modifier = Modifier.clickable {
+        TouchTargetBox(
+            contentDescription = "Ouvrir l'échauffement",
+            onClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onOpenWarmup()
             }
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = ObsidianColors.SurfaceVariant,
+                border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.LocalFireDepartment,
-                    contentDescription = null,
-                    tint = ObsidianColors.WarningLight,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "Chauffe",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ObsidianColors.WarningLight,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = ObsidianColors.WarningLight,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "Chauffe",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ObsidianColors.TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
         if (isPlateCompatible) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = ObsidianColors.InfoContainer,
-                border = BorderStroke(1.dp, ObsidianColors.Info.copy(alpha = 0.45f)),
-                modifier = Modifier.clickable {
+            TouchTargetBox(
+                contentDescription = "Ouvrir le calculateur de disques",
+                onClick = {
                     focusManager.clearFocus()
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     onOpenPlateCalculator()
                 }
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = ObsidianColors.SurfaceVariant,
+                    border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.FitnessCenter,
-                        contentDescription = null,
-                        tint = ObsidianColors.InfoLight,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "Disques",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ObsidianColors.InfoLight,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FitnessCenter,
+                            contentDescription = null,
+                            tint = ObsidianColors.TextSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Disques",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ObsidianColors.TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
 
         if (isPulley) {
-            Row(
+            PulleyRatioSelector(
+                curRatio = curRatio,
+                focusManager = focusManager,
+                haptics = haptics,
+                onSetPulleyRatio = onSetPulleyRatio
+            )
+        }
+    }
+}
+
+@Composable
+private fun PulleyRatioSelector(
+    curRatio: Int,
+    focusManager: FocusManager,
+    haptics: HapticFeedback,
+    onSetPulleyRatio: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(ObsidianColors.SurfaceVariant)
+            .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(10.dp))
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Poulie",
+            style = MaterialTheme.typography.labelSmall,
+            color = ObsidianColors.TextSecondary,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        )
+        listOf(1, 2).forEach { ratio ->
+            val active = curRatio == ratio
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(ObsidianColors.InfoContainer)
-                    .border(1.dp, ObsidianColors.Info.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                    .padding(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Poulie",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ObsidianColors.InfoLight,
-                    modifier = Modifier.padding(horizontal = 6.dp)
-                )
-                listOf(1, 2).forEach { ratio ->
-                    val active = curRatio == ratio
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (active) ObsidianColors.Info else Color.Transparent)
-                            .clickable {
-                                focusManager.clearFocus()
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onSetPulleyRatio(ratio)
-                            }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "$ratio:1",
-                            style = TabularNumericStyle.copy(
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (active) ObsidianColors.Background else ObsidianColors.InfoLight
-                            )
-                        )
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .semantics {
+                        role = Role.RadioButton
+                        selected = active
+                        contentDescription = "Ratio de poulie $ratio pour 1"
                     }
+                    .clickable {
+                        focusManager.clearFocus()
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSetPulleyRatio(ratio)
+                    }
+                    .padding(horizontal = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (active) ObsidianColors.Primary else Color.Transparent)
+                        .padding(horizontal = 9.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "$ratio:1",
+                        style = TabularNumericStyle.copy(
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (active) ObsidianColors.OnAccent else ObsidianColors.TextSecondary
+                        )
+                    )
                 }
             }
         }
@@ -218,26 +274,26 @@ internal fun ExerciseGripAndBioBlock(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = ObsidianColors.InfoContainer.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, ObsidianColors.Info.copy(alpha = 0.25f))
+        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
+        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
                 imageVector = Icons.Rounded.FrontHand,
-                contentDescription = null,
-                tint = ObsidianColors.Info,
+                contentDescription = "Prise",
+                tint = ObsidianColors.TextSecondary,
                 modifier = Modifier.size(16.dp)
             )
             Text(
                 text = grip,
                 style = MaterialTheme.typography.bodySmall,
-                color = ObsidianColors.InfoLight,
+                color = ObsidianColors.TextPrimary,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -246,11 +302,16 @@ internal fun ExerciseGripAndBioBlock(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
+            .semantics {
+                role = Role.Button
+                contentDescription = if (bioExpanded) "Réduire la consigne biomécanique" else "Lire la consigne biomécanique"
+            }
             .clickable(onClick = onToggleBioExpanded)
             .animateContentSize()
-            .padding(horizontal = 2.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.Top,
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
@@ -263,7 +324,7 @@ internal fun ExerciseGripAndBioBlock(
         )
         Icon(
             imageVector = if (bioExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-            contentDescription = if (bioExpanded) "Réduire" else "Lire la consigne",
+            contentDescription = null,
             tint = ObsidianColors.TextMuted,
             modifier = Modifier.size(18.dp)
         )

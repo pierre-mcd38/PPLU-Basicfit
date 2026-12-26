@@ -2,6 +2,7 @@ package com.basicfit.pplu.platform.health
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.Immutable
 import androidx.core.net.toUri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
@@ -21,6 +22,7 @@ enum class HealthConnectAvailability {
     UNAVAILABLE
 }
 
+@Immutable
 data class HealthConnectStatus(
     val availability: HealthConnectAvailability = HealthConnectAvailability.UNAVAILABLE,
     val hasWritePermission: Boolean = false

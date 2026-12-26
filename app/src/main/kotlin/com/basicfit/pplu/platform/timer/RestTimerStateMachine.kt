@@ -1,8 +1,10 @@
 package com.basicfit.pplu.platform.timer
 
+import androidx.compose.runtime.Immutable
 import kotlin.math.ceil
 import kotlin.math.max
 
+@Immutable
 data class RestTimerState(
     val isRunning: Boolean = false,
     val isPaused: Boolean = false,

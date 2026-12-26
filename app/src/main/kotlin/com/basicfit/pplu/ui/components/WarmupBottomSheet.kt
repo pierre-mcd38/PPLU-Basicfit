@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +25,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.model.WarmupPlan
@@ -62,16 +68,18 @@ fun WarmupBottomSheet(
                     contentDescription = null,
                     tint = ObsidianColors.WarningLight
                 )
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = plan.title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = ObsidianColors.WarningLight
+                        color = ObsidianColors.TextPrimary
                     )
                     Text(
                         text = exerciseName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = ObsidianColors.TextSecondary
+                        color = ObsidianColors.TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -102,7 +110,7 @@ fun WarmupBottomSheet(
                             Text(
                                 text = step.badge,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = ObsidianColors.WarningLight,
+                                color = ObsidianColors.PrimaryLight,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -124,13 +132,19 @@ fun WarmupBottomSheet(
                             shape = RoundedCornerShape(12.dp),
                             color = ObsidianColors.PrimaryContainer,
                             border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.5f)),
-                            modifier = Modifier.clickable {
-                                onStartRest(step.restSec)
-                                onDismiss()
-                            }
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "Lancer le repos de ${step.restLabel}"
+                                }
+                                .clickable {
+                                    onStartRest(step.restSec)
+                                    onDismiss()
+                                }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -138,7 +152,7 @@ fun WarmupBottomSheet(
                                     imageVector = Icons.Rounded.Timer,
                                     contentDescription = null,
                                     tint = ObsidianColors.PrimaryLight,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = step.restLabel,

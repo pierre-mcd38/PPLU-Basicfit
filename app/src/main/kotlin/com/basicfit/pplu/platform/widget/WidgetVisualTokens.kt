@@ -5,6 +5,7 @@ import com.basicfit.pplu.R
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
 import com.basicfit.pplu.domain.program.PpluProgram
+import com.basicfit.pplu.ui.theme.ObsidianColors
 
 internal data class WidgetVisualTokens(
     val flameRes: Int,
@@ -28,7 +29,7 @@ internal fun resolveVisualTokens(summary: WidgetDashboardSummary): WidgetVisualT
     val palette = resolveStreakPalette(summary.streakStatus)
     val (statusShort, statusLong) = resolveStatusLabels(summary)
     val ctaBg = if (summary.isSessionInProgress) R.drawable.widget_cta_active else R.drawable.widget_cta_primary
-    val ctaTextColor = if (summary.isSessionInProgress) Color(0xFF6EE7B7) else Color.White
+    val ctaTextColor = if (summary.isSessionInProgress) ObsidianColors.SuccessLight else ObsidianColors.OnAccent
     val compactNextLabel = PpluProgram.workoutAt(summary.nextWorkoutIdx)
         ?.displayWidgetLabel()
         ?: summary.nextWorkoutShortTab
@@ -58,18 +59,18 @@ internal fun resolveVisualTokens(summary: WidgetDashboardSummary): WidgetVisualT
 private fun resolveStreakPalette(status: StreakStatus): StreakPalette = when (status) {
     StreakStatus.SECURED_THIS_WEEK -> StreakPalette(
         flameRes = R.drawable.ic_widget_flame_active,
-        streakAccent = Color(0xFFFFB703),
-        statusColor = Color(0xFF6EE7B7)
+        streakAccent = ObsidianColors.StreakAccent,
+        statusColor = ObsidianColors.SuccessLight
     )
     StreakStatus.AT_RISK -> StreakPalette(
         flameRes = R.drawable.ic_widget_flame_risk,
-        streakAccent = Color(0xFFFCD34D),
-        statusColor = Color(0xFFFBBF24)
+        streakAccent = ObsidianColors.WarningLight,
+        statusColor = ObsidianColors.Warning
     )
     StreakStatus.INACTIVE -> StreakPalette(
         flameRes = R.drawable.ic_widget_flame_off,
-        streakAccent = Color(0xFF94A3B8),
-        statusColor = Color(0xFF94A3B8)
+        streakAccent = ObsidianColors.TextSecondary,
+        statusColor = ObsidianColors.TextSecondary
     )
 }
 

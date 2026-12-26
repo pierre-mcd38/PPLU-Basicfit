@@ -31,4 +31,19 @@ object ObsidianColors {
     val TextPrimary = Color(0xFFF1F5F9)
     val TextSecondary = Color(0xFF94A3B8)
     val TextMuted = Color(0xFF64748B)
+
+    val OnAccent = Color.White
+    val StreakAccent = Color(0xFFFFB703)
+}
+
+object PlateColors {
+    val Plate25 = Color(0xFFDC2626)
+    val Plate20 = Color(0xFF2563EB)
+    val Plate15 = Color(0xFFEAB308)
+    val Plate10 = Color(0xFF16A34A)
+    val Plate5 = Color(0xFFE2E8F0)
+    val Plate2_5 = Color(0xFFF97316)
+    val Plate1_25 = Color(0xFF94A3B8)
+    val OnDarkPlate = Color.White
+    val OnLightPlate = Color(0xFF0F172A)
 }

@@ -2,7 +2,6 @@ package com.basicfit.pplu.platform.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
@@ -31,6 +30,7 @@ import com.basicfit.pplu.R
 import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
 import com.basicfit.pplu.domain.program.PpluProgram
+import com.basicfit.pplu.ui.theme.ObsidianColors
 
 /**
  * Format C (4x1) — Barre Express compacte sur une ligne.
@@ -101,9 +101,9 @@ internal fun ExpressBarLayout(
                         else -> R.drawable.widget_pill_idle
                     }
                     val pillColor = when {
-                        isDone -> Color(0xFF6EE7B7)
-                        isNext -> Color(0xFFC4B5FD)
-                        else -> Color(0xFF64748B)
+                        isDone -> ObsidianColors.SuccessLight
+                        isNext -> ObsidianColors.PrimaryLight
+                        else -> ObsidianColors.TextMuted
                     }
                     Box(
                         modifier = GlanceModifier
@@ -182,7 +182,7 @@ internal fun SquareFlameLayout(
                 Text(
                     text = activeProgram.shortBadge,
                     style = TextStyle(
-                        color = ColorProvider(Color(0xFF94A3B8)),
+                        color = ColorProvider(ObsidianColors.TextSecondary),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     ),
@@ -198,7 +198,7 @@ internal fun SquareFlameLayout(
                     Text(
                         text = "${summary.sessionsThisWeek}/${summary.weeklySessionsTarget.coerceAtLeast(1)}",
                         style = TextStyle(
-                            color = ColorProvider(Color(0xFFE2E8F0)),
+                            color = ColorProvider(ObsidianColors.TextPrimary),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         ),

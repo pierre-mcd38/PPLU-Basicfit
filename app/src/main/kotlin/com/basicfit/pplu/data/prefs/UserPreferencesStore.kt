@@ -1,6 +1,7 @@
 package com.basicfit.pplu.data.prefs
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.ppluDataStore: DataStore<Preferences> by preferencesDataStore(name = "pplu_user_prefs")
 
+@Immutable
 data class AutoBackupSettings(
     val enabled: Boolean = false,
     val treeUri: String? = null,
@@ -29,6 +31,7 @@ data class AutoBackupSettings(
     val lastError: String? = null
 )
 
+@Immutable
 data class HealthConnectSettings(
     val autoExportEnabled: Boolean = false,
     val lastExportAtMs: Long = 0L,
@@ -36,6 +39,7 @@ data class HealthConnectSettings(
     val lastError: String? = null
 )
 
+@Immutable
 data class TimerAlertSettings(
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,

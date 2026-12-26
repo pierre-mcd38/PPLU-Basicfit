@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,40 +33,32 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.EffortFeeling
-import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.ProgressionAdvice
-import com.basicfit.pplu.domain.model.StagnationStatus
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ExerciseCoachingSection(
-    normRecord: ExerciseRecord,
-    selectedVariantIdx: Int,
-    isPulley: Boolean,
-    curRatio: Int,
-    lastRatio: Int,
-    isConverted: Boolean,
-    lastSummary: String,
-    convertedSummary: String,
-    hasCurData: Boolean,
-    deloadConfig: DeloadConfig,
-    stagnationStatus: StagnationStatus,
-    progAdvice: ProgressionAdvice?,
+    state: ExerciseCoachingState,
+    actions: ExerciseCoachingActions,
     focusManager: FocusManager,
-    haptics: HapticFeedback,
-    onPrefillSets: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onRequestClearSets: () -> Unit,
-    onEnableDeload: () -> Unit,
-    onApplyProgressionTarget: () -> Unit
+    haptics: HapticFeedback
 ) {
+    val normRecord = state.normRecord
+    val pulley = state.pulley
+    val signals = state.signals
+
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = ObsidianColors.SurfaceVariant.copy(alpha = 0.75f),
@@ -77,29 +70,29 @@ internal fun ExerciseCoachingSection(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (lastSummary.isNotEmpty()) {
-                val ratioTag = if (isPulley) " • $lastRatio:1" else ""
+            if (state.lastSummary.isNotEmpty()) {
+                val ratioTag = if (pulley.isPulley) " • ${pulley.lastRatio}:1" else ""
                 val feelingTag = normRecord.lastFeeling?.let { " • ${feelingLabel(it)}" }.orEmpty()
                 Text(
-                    text = "Dernière (${normRecord.lastDate ?: "Arch."}$ratioTag$feelingTag) : $lastSummary",
+                    text = "Dernière (${normRecord.lastDate ?: "Arch."}$ratioTag$feelingTag) : ${state.lastSummary}",
                     style = TabularNumericStyle.copy(
                         fontSize = 12.sp,
                         color = ObsidianColors.TextSecondary,
                         fontWeight = FontWeight.Medium
                     )
                 )
-                if (isConverted) {
+                if (pulley.isConverted) {
                     Text(
-                        text = "Équivalent $curRatio:1 : $convertedSummary",
+                        text = "Équivalent ${pulley.curRatio}:1 : ${state.convertedSummary}",
                         style = TabularNumericStyle.copy(
                             fontSize = 12.sp,
-                            color = ObsidianColors.SuccessLight,
+                            color = ObsidianColors.PrimaryLight,
                             fontWeight = FontWeight.Bold
                         )
                     )
                 }
             } else {
-                val vLbl = if (selectedVariantIdx == 0) "Principal" else "V$selectedVariantIdx"
+                val vLbl = if (state.selectedVariantIdx == 0) "Principal" else "V${state.selectedVariantIdx}"
                 Text(
                     text = "Aucune séance archivée ($vLbl)",
                     style = MaterialTheme.typography.bodySmall,
@@ -108,19 +101,19 @@ internal fun ExerciseCoachingSection(
             }
 
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                if (lastSummary.isNotEmpty()) {
+                if (state.lastSummary.isNotEmpty()) {
                     QuickActionChip(
                         icon = Icons.Rounded.Bolt,
                         label = "Pré-remplir",
-                        tint = ObsidianColors.WarningLight,
-                        containerColor = ObsidianColors.WarningContainer,
+                        tint = ObsidianColors.PrimaryLight,
+                        containerColor = ObsidianColors.SurfaceVariant,
                         onClick = {
                             focusManager.clearFocus()
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onPrefillSets()
+                            actions.onPrefillSets()
                         }
                     )
                 }
@@ -128,45 +121,46 @@ internal fun ExerciseCoachingSection(
                     QuickActionChip(
                         icon = Icons.Rounded.History,
                         label = "Historique (${normRecord.history.size})",
-                        tint = ObsidianColors.InfoLight,
-                        containerColor = ObsidianColors.InfoContainer,
+                        tint = ObsidianColors.TextPrimary,
+                        containerColor = ObsidianColors.SurfaceVariant,
                         onClick = {
                             focusManager.clearFocus()
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onOpenHistory()
+                            actions.onOpenHistory()
                         }
                     )
                 }
-                if (hasCurData) {
+                if (signals.hasCurData) {
                     QuickActionChip(
                         icon = Icons.Rounded.DeleteOutline,
                         label = "Vider",
                         tint = ObsidianColors.Danger,
-                        containerColor = ObsidianColors.DangerContainer,
+                        containerColor = ObsidianColors.DangerContainer.copy(alpha = 0.75f),
+                        borderColor = ObsidianColors.Danger.copy(alpha = 0.35f),
                         onClick = {
                             focusManager.clearFocus()
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onRequestClearSets()
+                            actions.onRequestClearSets()
                         }
                     )
                 }
             }
 
-            if (!deloadConfig.enabled && stagnationStatus.isStagnating) {
+            if (!signals.deloadConfig.enabled && signals.stagnationStatus.isStagnating) {
                 StagnationBanner(
-                    plateauSessions = stagnationStatus.plateauSessions,
+                    plateauSessions = signals.stagnationStatus.plateauSessions,
                     focusManager = focusManager,
                     haptics = haptics,
-                    onEnableDeload = onEnableDeload
+                    onEnableDeload = actions.onEnableDeload
                 )
             }
 
-            if (progAdvice != null) {
+            signals.progAdvice?.let { advice ->
                 ProgressionAdviceBanner(
-                    advice = progAdvice,
+                    advice = advice,
                     focusManager = focusManager,
                     haptics = haptics,
-                    onApplyProgressionTarget = onApplyProgressionTarget
+                    onApplyProgressionTarget = actions.onApplyProgressionTarget
                 )
             }
         }
@@ -188,7 +182,7 @@ private fun StagnationBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 7.dp),
+                .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -206,23 +200,27 @@ private fun StagnationBanner(
                 ),
                 modifier = Modifier.weight(1f)
             )
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = ObsidianColors.Danger.copy(alpha = 0.18f),
-                border = BorderStroke(1.dp, ObsidianColors.Danger.copy(alpha = 0.45f)),
-                modifier = Modifier.clickable {
+            TouchTargetBox(
+                contentDescription = "Activer le mode Deload",
+                onClick = {
                     focusManager.clearFocus()
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     onEnableDeload()
                 }
             ) {
-                Text(
-                    text = "Deload",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ObsidianColors.Danger,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = ObsidianColors.Danger.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, ObsidianColors.Danger.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = "Deload",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ObsidianColors.Danger,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
     }
@@ -236,15 +234,13 @@ private fun ProgressionAdviceBanner(
     onApplyProgressionTarget: () -> Unit
 ) {
     val adviceColor = when (advice) {
-        is ProgressionAdvice.UpWeight -> ObsidianColors.WarningLight
-        is ProgressionAdvice.UpReps -> ObsidianColors.SuccessLight
+        is ProgressionAdvice.UpWeight, is ProgressionAdvice.UpReps -> ObsidianColors.PrimaryLight
         is ProgressionAdvice.Maintain -> ObsidianColors.InfoLight
         is ProgressionAdvice.Deload -> ObsidianColors.WarningLight
     }
     val adviceBg = when (advice) {
-        is ProgressionAdvice.UpWeight -> ObsidianColors.WarningContainer
-        is ProgressionAdvice.UpReps -> ObsidianColors.SuccessContainer
-        is ProgressionAdvice.Maintain -> ObsidianColors.InfoContainer
+        is ProgressionAdvice.UpWeight, is ProgressionAdvice.UpReps -> ObsidianColors.PrimaryContainer
+        is ProgressionAdvice.Maintain -> ObsidianColors.SurfaceVariant
         is ProgressionAdvice.Deload -> ObsidianColors.WarningContainer
     }
     val adviceIcon = when (advice) {
@@ -263,16 +259,23 @@ private fun ProgressionAdviceBanner(
         shape = RoundedCornerShape(10.dp),
         color = adviceBg,
         border = BorderStroke(1.dp, adviceColor.copy(alpha = 0.35f)),
-        modifier = Modifier.clickable {
-            focusManager.clearFocus()
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            onApplyProgressionTarget()
-        }
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = "$adviceText, appuyer pour appliquer"
+            }
+            .clickable {
+                focusManager.clearFocus()
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onApplyProgressionTarget()
+            }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 7.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -293,8 +296,8 @@ private fun ProgressionAdviceBanner(
             )
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = adviceColor.copy(alpha = 0.18f),
-                border = BorderStroke(1.dp, adviceColor.copy(alpha = 0.4f))
+                color = adviceColor.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, adviceColor.copy(alpha = 0.38f))
             ) {
                 Text(
                     text = "Appliquer",
@@ -331,6 +334,7 @@ internal fun EffortFeelingRow(
             val bg = if (isSelected) feelingContainerColor(feeling) else ObsidianColors.SurfaceVariant.copy(alpha = 0.55f)
             val border = if (isSelected) accent.copy(alpha = 0.6f) else ObsidianColors.OutlineSubtle
             val textColor = if (isSelected) accent else ObsidianColors.TextSecondary
+            val label = feelingLabel(feeling)
 
             Surface(
                 shape = RoundedCornerShape(999.dp),
@@ -338,18 +342,25 @@ internal fun EffortFeelingRow(
                 border = BorderStroke(1.dp, border),
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .semantics {
+                        role = Role.Button
+                        this.selected = isSelected
+                        contentDescription = "Ressenti $label"
+                    }
                     .clickable { onSelect(feeling) }
             ) {
                 Box(
-                    modifier = Modifier.padding(vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = feelingLabel(feeling),
+                        text = label,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
                         color = textColor,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -365,12 +376,12 @@ internal fun feelingLabel(feeling: EffortFeeling): String = when (feeling) {
 
 internal fun feelingAccentColor(feeling: EffortFeeling): Color = when (feeling) {
     EffortFeeling.EASY -> ObsidianColors.SuccessLight
-    EffortFeeling.TARGET -> ObsidianColors.InfoLight
+    EffortFeeling.TARGET -> ObsidianColors.PrimaryLight
     EffortFeeling.FAILURE -> ObsidianColors.Danger
 }
 
 internal fun feelingContainerColor(feeling: EffortFeeling): Color = when (feeling) {
     EffortFeeling.EASY -> ObsidianColors.SuccessContainer
-    EffortFeeling.TARGET -> ObsidianColors.InfoContainer
+    EffortFeeling.TARGET -> ObsidianColors.PrimaryContainer
     EffortFeeling.FAILURE -> ObsidianColors.DangerContainer
 }

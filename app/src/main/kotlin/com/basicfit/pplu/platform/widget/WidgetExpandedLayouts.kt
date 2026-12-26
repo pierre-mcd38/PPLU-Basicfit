@@ -2,7 +2,6 @@ package com.basicfit.pplu.platform.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
@@ -29,9 +28,8 @@ import androidx.glance.unit.ColorProvider
 import com.basicfit.pplu.MainActivity
 import com.basicfit.pplu.R
 import com.basicfit.pplu.domain.logic.MetricFormatters
-import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
-import com.basicfit.pplu.domain.program.PpluProgram
+import com.basicfit.pplu.ui.theme.ObsidianColors
 
 /**
  * Format D (4x2) — Standard « Streak & Rotation ».
@@ -99,7 +97,7 @@ internal fun StandardCardLayout(
                     Text(
                         text = "${summary.sessionsThisWeek}/${summary.weeklySessionsTarget.coerceAtLeast(1)}",
                         style = TextStyle(
-                            color = ColorProvider(Color(0xFFF1F5F9)),
+                            color = ColorProvider(ObsidianColors.TextPrimary),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         ),
@@ -207,7 +205,7 @@ internal fun LargeDashboardLayout(
                         Text(
                             text = "7J",
                             style = TextStyle(
-                                color = ColorProvider(Color(0xFF94A3B8)),
+                                color = ColorProvider(ObsidianColors.TextSecondary),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold
                             ),
@@ -216,7 +214,7 @@ internal fun LargeDashboardLayout(
                         Text(
                             text = tonnageLabel,
                             style = TextStyle(
-                                color = ColorProvider(Color(0xFFF59E0B)),
+                                color = ColorProvider(ObsidianColors.PrimaryLight),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             ),
@@ -228,61 +226,7 @@ internal fun LargeDashboardLayout(
 
             Spacer(modifier = GlanceModifier.height(10.dp))
 
-            Box(
-                modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .background(ImageProvider(R.drawable.widget_card_surface))
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
-            ) {
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val dayLabels = listOf("L", "M", "M", "J", "V", "S", "D")
-                    dayLabels.forEachIndexed { idx, dayLbl ->
-                        val dayIso = idx + 1
-                        val trained = dayIso in summary.trainedWeekdaysThisWeek
-                        val isToday = dayIso == summary.todayDayOfWeekIso
-                        val circleBg = when {
-                            trained -> R.drawable.widget_day_done
-                            isToday -> R.drawable.widget_day_today
-                            else -> R.drawable.widget_day_idle
-                        }
-                        val labelColor = if (isToday) Color(0xFFE2E8F0) else Color(0xFF64748B)
-                        Column(
-                            modifier = GlanceModifier.defaultWeight(),
-                            horizontalAlignment = Alignment.Horizontal.CenterHorizontally
-                        ) {
-                            Text(
-                                text = dayLbl,
-                                style = TextStyle(
-                                    color = ColorProvider(labelColor),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                maxLines = 1
-                            )
-                            Spacer(modifier = GlanceModifier.height(4.dp))
-                            Box(
-                                modifier = GlanceModifier
-                                    .size(26.dp)
-                                    .background(ImageProvider(circleBg)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (trained) "✓" else "",
-                                    style = TextStyle(
-                                        color = ColorProvider(Color(0xFF090B10)),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            WidgetWeekdaysStrip(summary = summary)
 
             Spacer(modifier = GlanceModifier.height(10.dp))
 
@@ -331,58 +275,6 @@ internal fun LargeDashboardLayout(
                         maxLines = 1
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun WorkoutPillsRow(
-    context: Context,
-    summary: WidgetDashboardSummary
-) {
-    val activeProgram = TrainingProgram.fromId(summary.activeProgramId)
-    val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
-    Row(
-        modifier = GlanceModifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Vertical.CenterVertically
-    ) {
-        programIndices.forEachIndexed { pos, globalIdx ->
-            val workout = PpluProgram.workoutAt(globalIdx) ?: return@forEachIndexed
-            val isDone = globalIdx in summary.completedWorkoutIndicesThisWeek
-            val isNext = globalIdx == summary.nextWorkoutIdx
-            val pillBg = when {
-                isDone -> R.drawable.widget_pill_done
-                isNext -> R.drawable.widget_pill_next
-                else -> R.drawable.widget_pill_idle
-            }
-            val pillColor = when {
-                isDone -> Color(0xFF6EE7B7)
-                isNext -> Color(0xFFB5ADFF)
-                else -> Color(0xFF64748B)
-            }
-            val pillLabel = workout.displayWidgetLabel()
-            val pillText = if (isDone) "✓ $pillLabel" else pillLabel
-            Box(
-                modifier = GlanceModifier
-                    .defaultWeight()
-                    .background(ImageProvider(pillBg))
-                    .clickable(actionStartActivity(MainActivity.createOpenWorkoutIntent(context, globalIdx)))
-                    .padding(vertical = 5.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = pillText,
-                    style = TextStyle(
-                        color = ColorProvider(pillColor),
-                        fontSize = if (programIndices.size >= 5) 9.sp else 10.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    maxLines = 1
-                )
-            }
-            if (pos < programIndices.lastIndex) {
-                Spacer(modifier = GlanceModifier.width(5.dp))
             }
         }
     }

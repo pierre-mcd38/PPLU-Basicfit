@@ -1,7 +1,6 @@
 package com.basicfit.pplu.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,11 +21,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,12 +35,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -59,23 +58,12 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun SetInputRow(
-    identityKey: String,
-    setNumber: Int,
-    lastHint: String?,
-    kgValue: String,
-    repsValue: String,
-    kgPlaceholder: String,
-    repsPlaceholder: String,
-    weightStepKg: Double,
-    isDone: Boolean,
-    onKgChange: (String) -> Unit,
-    onRepsChange: (String) -> Unit,
-    onStepKg: (String) -> Unit,
-    onStepReps: (String) -> Unit,
-    onToggleDone: () -> Unit
+    state: SetInputRowState,
+    actions: SetInputRowActions
 ) {
-    var localKg by remember(identityKey) { mutableStateOf(kgValue) }
-    var localReps by remember(identityKey) { mutableStateOf(repsValue) }
+    val identityKey = state.identityKey
+    var localKg by remember(identityKey) { mutableStateOf(state.kg.value) }
+    var localReps by remember(identityKey) { mutableStateOf(state.reps.value) }
     var pendingStepKg by remember(identityKey) { mutableStateOf<String?>(null) }
     var pendingStepReps by remember(identityKey) { mutableStateOf<String?>(null) }
     var kgFocused by remember(identityKey) { mutableStateOf(false) }
@@ -83,14 +71,12 @@ internal fun SetInputRow(
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
 
-    LaunchedEffect(kgValue, kgFocused) {
+    LaunchedEffect(state.kg.value, kgFocused) {
         if (!kgFocused) {
             if (pendingStepKg != null) {
-                if (kgValue == pendingStepKg) {
-                    pendingStepKg = null
-                }
-            } else if (kgValue != localKg) {
-                localKg = kgValue
+                if (state.kg.value == pendingStepKg) pendingStepKg = null
+            } else if (state.kg.value != localKg) {
+                localKg = state.kg.value
             }
         }
     }
@@ -101,14 +87,12 @@ internal fun SetInputRow(
         }
     }
 
-    LaunchedEffect(repsValue, repsFocused) {
+    LaunchedEffect(state.reps.value, repsFocused) {
         if (!repsFocused) {
             if (pendingStepReps != null) {
-                if (repsValue == pendingStepReps) {
-                    pendingStepReps = null
-                }
-            } else if (repsValue != localReps) {
-                localReps = repsValue
+                if (state.reps.value == pendingStepReps) pendingStepReps = null
+            } else if (state.reps.value != localReps) {
+                localReps = state.reps.value
             }
         }
     }
@@ -120,34 +104,34 @@ internal fun SetInputRow(
     }
 
     val rowBg by animateColorAsState(
-        targetValue = if (isDone) ObsidianColors.SuccessContainer.copy(alpha = 0.45f) else ObsidianColors.SurfaceVariant.copy(alpha = 0.6f),
+        targetValue = if (state.isDone) ObsidianColors.SuccessContainer.copy(alpha = 0.45f) else ObsidianColors.SurfaceVariant.copy(alpha = 0.6f),
         label = "setRowBg"
     )
     val rowBorder by animateColorAsState(
-        targetValue = if (isDone) ObsidianColors.Success.copy(alpha = 0.5f) else ObsidianColors.OutlineSubtle,
+        targetValue = if (state.isDone) ObsidianColors.Success.copy(alpha = 0.5f) else ObsidianColors.OutlineSubtle,
         label = "setRowBorder"
     )
     val checkBg by animateColorAsState(
-        targetValue = if (isDone) ObsidianColors.Success else ObsidianColors.SurfaceHighest,
+        targetValue = if (state.isDone) ObsidianColors.Success else ObsidianColors.SurfaceHighest,
         label = "checkBg"
     )
 
     fun stepKg(delta: Double) {
-        val next = SetValidationEngine.stepWeightValue(localKg, kgPlaceholder, delta)
+        val next = SetValidationEngine.stepWeightValue(localKg, state.kg.placeholder, delta)
         localKg = next
         pendingStepKg = next
         focusManager.clearFocus()
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        onStepKg(next)
+        actions.onStepKg(next)
     }
 
     fun stepReps(delta: Int) {
-        val next = SetValidationEngine.stepRepsValue(localReps, repsPlaceholder, delta)
+        val next = SetValidationEngine.stepRepsValue(localReps, state.reps.placeholder, delta)
         localReps = next
         pendingStepReps = next
         focusManager.clearFocus()
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        onStepReps(next)
+        actions.onStepReps(next)
     }
 
     Row(
@@ -170,16 +154,16 @@ internal fun SetInputRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "S$setNumber",
+                    text = "S${state.setNumber}",
                     style = TabularNumericStyle.copy(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isDone) ObsidianColors.SuccessLight else ObsidianColors.TextPrimary
+                        color = if (state.isDone) ObsidianColors.SuccessLight else ObsidianColors.TextPrimary
                     )
                 )
-                if (lastHint != null) {
+                state.lastHint?.let { hint ->
                     Text(
-                        text = "Dern. $lastHint",
+                        text = "Dern. $hint",
                         style = TabularNumericStyle.copy(
                             fontSize = 11.sp,
                             color = ObsidianColors.TextMuted
@@ -197,31 +181,33 @@ internal fun SetInputRow(
             ) {
                 StepperNumericInput(
                     value = localKg,
-                    placeholder = kgPlaceholder,
+                    placeholder = state.kg.placeholder,
                     unitLabel = "kg",
+                    fieldDescription = "Charge série ${state.setNumber} en kilogrammes",
                     keyboardType = KeyboardType.Decimal,
                     maxLength = 7,
                     onValueChange = { next ->
                         pendingStepKg = null
                         localKg = next
-                        onKgChange(next)
+                        actions.onKgChange(next)
                     },
                     onFocusChanged = { kgFocused = it },
-                    onDecrement = { stepKg(-weightStepKg) },
-                    onIncrement = { stepKg(weightStepKg) },
+                    onDecrement = { stepKg(-1.0) },
+                    onIncrement = { stepKg(1.0) },
                     modifier = Modifier.weight(1.22f)
                 )
 
                 StepperNumericInput(
                     value = localReps,
-                    placeholder = repsPlaceholder,
+                    placeholder = state.reps.placeholder,
                     unitLabel = "reps",
+                    fieldDescription = "Répétitions série ${state.setNumber}",
                     keyboardType = KeyboardType.Number,
                     maxLength = 4,
                     onValueChange = { next ->
                         pendingStepReps = null
                         localReps = next
-                        onRepsChange(next)
+                        actions.onRepsChange(next)
                     },
                     onFocusChanged = { repsFocused = it },
                     onDecrement = { stepReps(-1) },
@@ -233,24 +219,29 @@ internal fun SetInputRow(
 
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(checkBg)
                 .border(
                     width = 1.dp,
-                    color = if (isDone) ObsidianColors.Success else ObsidianColors.OutlineSubtle,
+                    color = if (state.isDone) ObsidianColors.Success else ObsidianColors.OutlineSubtle,
                     shape = CircleShape
                 )
+                .semantics { role = Role.Checkbox }
                 .clickable {
                     focusManager.clearFocus()
-                    onToggleDone()
+                    actions.onToggleDone()
                 },
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Rounded.Check,
-                contentDescription = "Valider série S$setNumber",
-                tint = if (isDone) ObsidianColors.Background else ObsidianColors.TextSecondary,
+                contentDescription = if (state.isDone) {
+                    "Annuler validation série S${state.setNumber}"
+                } else {
+                    "Valider série S${state.setNumber}"
+                },
+                tint = if (state.isDone) ObsidianColors.Background else ObsidianColors.TextSecondary,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -262,6 +253,7 @@ private fun StepperNumericInput(
     value: String,
     placeholder: String,
     unitLabel: String,
+    fieldDescription: String,
     keyboardType: KeyboardType,
     maxLength: Int,
     onValueChange: (String) -> Unit,
@@ -272,7 +264,7 @@ private fun StepperNumericInput(
 ) {
     Row(
         modifier = modifier
-            .height(42.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(ObsidianColors.Background.copy(alpha = 0.75f))
             .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(10.dp)),
@@ -280,8 +272,9 @@ private fun StepperNumericInput(
     ) {
         Box(
             modifier = Modifier
-                .width(30.dp)
+                .width(34.dp)
                 .fillMaxHeight()
+                .semantics { role = Role.Button }
                 .clickable(onClick = onDecrement),
             contentAlignment = Alignment.Center
         ) {
@@ -289,7 +282,7 @@ private fun StepperNumericInput(
                 imageVector = Icons.Rounded.Remove,
                 contentDescription = "Diminuer $unitLabel",
                 tint = ObsidianColors.TextSecondary,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
 
@@ -323,6 +316,7 @@ private fun StepperNumericInput(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .semantics { contentDescription = fieldDescription }
                 .onFocusChanged { onFocusChanged(it.isFocused) }
                 .padding(horizontal = 2.dp),
             decorationBox = { innerTextField ->
@@ -368,8 +362,9 @@ private fun StepperNumericInput(
 
         Box(
             modifier = Modifier
-                .width(30.dp)
+                .width(34.dp)
                 .fillMaxHeight()
+                .semantics { role = Role.Button }
                 .clickable(onClick = onIncrement),
             contentAlignment = Alignment.Center
         ) {
@@ -377,125 +372,7 @@ private fun StepperNumericInput(
                 imageVector = Icons.Rounded.Add,
                 contentDescription = "Augmenter $unitLabel",
                 tint = ObsidianColors.PrimaryLight,
-                modifier = Modifier.size(15.dp)
-            )
-        }
-    }
-}
-
-@Composable
-internal fun NoteInputBar(
-    identityKey: String,
-    noteValue: String,
-    onNoteChange: (String) -> Unit
-) {
-    var localNote by remember(identityKey) { mutableStateOf(noteValue) }
-    var isFocused by remember(identityKey) { mutableStateOf(false) }
-    LaunchedEffect(noteValue, isFocused) {
-        if (!isFocused && noteValue != localNote) {
-            localNote = noteValue
-        }
-    }
-
-    BasicTextField(
-        value = localNote,
-        onValueChange = { next ->
-            localNote = next
-            onNoteChange(next)
-        },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodySmall.copy(
-            color = ObsidianColors.TextPrimary,
-            fontWeight = FontWeight.Medium
-        ),
-        cursorBrush = SolidColor(ObsidianColors.Primary),
-        modifier = Modifier
-            .fillMaxWidth()
-            .onFocusChanged { isFocused = it.isFocused }
-            .clip(RoundedCornerShape(12.dp))
-            .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.55f))
-            .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        decorationBox = { innerTextField ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.EditNote,
-                    contentDescription = null,
-                    tint = ObsidianColors.TextMuted,
-                    modifier = Modifier.size(18.dp)
-                )
-                Box(modifier = Modifier.weight(1f)) {
-                    if (localNote.isEmpty()) {
-                        Text(
-                            text = "Réglages machine (siège cran, hauteur poulie...)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ObsidianColors.TextMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    innerTextField()
-                }
-            }
-        }
-    )
-}
-
-@Composable
-internal fun SpecTagChip(
-    text: String,
-    color: Color,
-    containerColor: Color
-) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = containerColor
-    ) {
-        Text(
-            text = text,
-            style = TabularNumericStyle.copy(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = color
-            ),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-        )
-    }
-}
-
-@Composable
-internal fun QuickActionChip(
-    icon: ImageVector,
-    label: String,
-    tint: Color,
-    containerColor: Color,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = containerColor,
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f)),
-        modifier = Modifier.clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(14.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = tint,
-                fontWeight = FontWeight.Bold
+                modifier = Modifier.size(16.dp)
             )
         }
     }

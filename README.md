@@ -55,7 +55,7 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 │       ├── data/                    # Room v5 (WorkoutConfigDao, SessionLogDao, ExerciseDataDao + PpluLocalStore), DataStore, Repository
 │       ├── platform/                # timer/ (StateMachine, Coordinator, Service + Now Bar), health/ (Health Connect),
 │       │                            # widget/ (Glance 4 formats), share/ (Story, JSON, auto-backup SAF)
-│       └── ui/                      # Écrans Compose (workout/ + WorkoutExerciseEditor, system/, story/, components/, theme/)
+│       └── ui/                      # Écrans Compose 60-30-10 (navigation/, workout/ + WorkoutExerciseEditor, system/, story/, components/, theme/)
 ├── config/detekt/                   # Règles qualité Detekt (zéro exception dans les baselines)
 └── .github/workflows/
     └── build-android.yml            # CI/CD parallèle (push & PR) : qualité (tests/JaCoCo/Lint/Detekt/Sonar) + APK -> Release auto sur main
