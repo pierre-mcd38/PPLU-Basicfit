@@ -25,7 +25,7 @@ internal object PostSessionRecapRenderer {
         val height: Float,
         val label: String,
         val value: String,
-        @ColorInt val accentColor: Int
+        @param:ColorInt val accentColor: Int
     )
 
     fun render(log: WorkoutSessionLog, streakWeeks: Int): Bitmap {

@@ -65,7 +65,7 @@ internal fun PpluTopAppBar(
     onOpenStorySheet: () -> Unit
 ) {
     CenterAlignedTopAppBar(
-        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+        colors = TopAppBarDefaults.topAppBarColors(
             containerColor = ObsidianColors.Background,
             titleContentColor = ObsidianColors.TextPrimary
         ),

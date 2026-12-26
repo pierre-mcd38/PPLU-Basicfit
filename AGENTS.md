@@ -36,7 +36,7 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
 
 ## 3. Contexte technique & Build
 
-- **Modules** : `:domain` (Kotlin JVM pur) et `:app` (Android `com.basicfit.pplu.kt`, `compileSdk`/`targetSdk` 36, `minSdk` 26, AGP `8.9.3`, Kotlin `2.1.10`, Gradle `8.11.1`).
+- **Modules** : `:domain` (Kotlin JVM pur) et `:app` (Android `com.basicfit.pplu.kt`, `compileSdk`/`targetSdk` 36, `minSdk` 26, AGP `8.13.2`, Kotlin `2.2.21`, Gradle `8.13`).
 
 ### Carte rapide d'architecture
 
@@ -64,5 +64,6 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
   .\gradlew.bat :domain:test :app:testDebugUnitTest :domain:jacocoTestReport :app:jacocoDebugUnitTestReport :app:lintDebug :domain:detekt :app:detekt :app:assembleRelease --no-daemon
   ```
 - **Points d'attention** :
+  - **Versions plafonnées (AGP 8.x / SDK 36 / Detekt 1.x)** : la montée vers AGP 9.x / `compileSdk 37` (ainsi que `core-ktx 1.19+`, `lifecycle 2.11+` et `compose-bom 2026.08+`, qui exigent `minCompileSdk = 37` et `minAndroidGradlePluginVersion = 9.1.0`) est volontairement différée tant que Detekt 2.x n'est pas stable et que la CI reste en JDK 17 / SDK 36.
   - **Qualité** : Detekt strict **sans baseline** (`config/detekt/detekt.yml`) + Android Lint (`UnusedResources`, `UnusedIds`, `UnusedNamespace`, `DuplicateIds` en erreur) + JaCoCo envoyés à SonarCloud (`pierre-mcd38_PPLU-Basicfit` si `SONAR_TOKEN` est défini), `sonar.cpd.exclusions` sur `domain/.../program/**`.
   - **Now Bar sur APK sideloadé (One UI 8+)** : Samsung peut exiger d'activer *« Notifications en direct pour toutes les applis »* dans les Options de développement.

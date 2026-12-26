@@ -175,7 +175,7 @@ ksp {
 }
 
 jacoco {
-    toolVersion = "0.8.12"
+    toolVersion = "0.8.16"
 }
 
 detekt {
