@@ -5,8 +5,12 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.basicfit.pplu.MainActivity
 import com.basicfit.pplu.domain.logic.BackupMigrator
+import com.basicfit.pplu.domain.model.CurrentSetEntry
+import com.basicfit.pplu.domain.model.ExercisePerformance
+import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
+import com.basicfit.pplu.domain.model.WorkoutSlotDraft
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.navigation.NavigationLayoutMode
 import com.basicfit.pplu.ui.navigation.ResolvedNavigationTab
@@ -20,6 +24,7 @@ import com.basicfit.pplu.ui.navigation.resolveRecommendedWorkoutTabIdx
 import com.basicfit.pplu.ui.navigation.resolveScreenModeDescription
 import com.basicfit.pplu.ui.navigation.resolveTopBarTitle
 import com.basicfit.pplu.ui.navigation.shouldEmitTimerFinishedSnackbar
+import com.basicfit.pplu.ui.navigation.shouldShowFirstLaunchOnboarding
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -171,5 +176,38 @@ class AppNavigationStateTest {
             )
         )
         assertEquals(1, resolveRecommendedWorkoutTabIdx(ululLogSnapshot, TrainingProgram.UL_UL, nowMs))
+    }
+
+    @Test
+    fun shouldShowFirstLaunchOnboardingProtectsExistingUsers() {
+        val emptySnapshot = BackupMigrator.createEmptySnapshot()
+        assertTrue(shouldShowFirstLaunchOnboarding(onboardingCompleted = false, snapshot = emptySnapshot))
+        assertFalse(shouldShowFirstLaunchOnboarding(onboardingCompleted = true, snapshot = emptySnapshot))
+
+        assertFalse(shouldShowFirstLaunchOnboarding(false, emptySnapshot.copy(updatedAt = 123L)))
+        assertFalse(
+            shouldShowFirstLaunchOnboarding(
+                false,
+                emptySnapshot.copy(sessionLogs = listOf(WorkoutSessionLog(id = "1", workoutIdx = 0)))
+            )
+        )
+        assertFalse(
+            shouldShowFirstLaunchOnboarding(
+                false,
+                emptySnapshot.copy(exercisePerformances = mapOf("ex1" to ExercisePerformance()))
+            )
+        )
+        assertFalse(
+            shouldShowFirstLaunchOnboarding(
+                false,
+                emptySnapshot.copy(sessionDrafts = mapOf("0_0_0" to WorkoutSlotDraft(listOf(CurrentSetEntry("50", "10")))))
+            )
+        )
+        assertFalse(
+            shouldShowFirstLaunchOnboarding(
+                false,
+                emptySnapshot.copy(records = mapOf("0_0_0" to ExerciseRecord()))
+            )
+        )
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @Composable
 fun PpluAppRoot(
@@ -93,6 +95,9 @@ fun PpluAppRoot(
     var showStorySheet by remember { mutableStateOf(false) }
     var pendingRecapLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
     var askedNotifOnce by rememberSaveable { mutableStateOf(false) }
+    var showOnboarding by rememberSaveable { mutableStateOf(false) }
+    var onboardingChecked by rememberSaveable { mutableStateOf(false) }
+    val appScope = rememberCoroutineScope()
 
     val safeWorkoutTabIdx = activeWorkoutTabIdx.coerceIn(0, programIndices.lastIndex.coerceAtLeast(0))
     val currentWorkoutIdx = programIndices[safeWorkoutTabIdx]
@@ -114,6 +119,16 @@ fun PpluAppRoot(
     }
 
     LaunchedEffect(Unit) {
+        if (!onboardingChecked) {
+            val completed = container.preferencesStore.onboardingCompleted.first()
+            val snap = container.repository.getSnapshot()
+            if (shouldShowFirstLaunchOnboarding(completed, snap) && deepLinkTarget == null) {
+                showOnboarding = true
+            } else if (!completed) {
+                container.preferencesStore.setOnboardingCompleted(true)
+            }
+            onboardingChecked = true
+        }
         if (!initializedTab && deepLinkTarget == null) {
             val initialTab = workoutVm.resolveInitialTab()
             val latestProgramIndices = PpluProgram.workoutIndicesFor(workoutVm.uiState.value.activeProgram)
@@ -265,6 +280,30 @@ fun PpluAppRoot(
             streakWeeks = systemState.analytics.streakWeeks,
             isJustArchived = true,
             onDismiss = { pendingRecapLog = null }
+        )
+    }
+
+    if (showOnboarding) {
+        FirstLaunchOnboardingOverlay(
+            initialProgram = activeProgram,
+            initialTimerAlerts = workoutState.timerAlerts,
+            onRequestNotificationPermission = { requestNotifPermissionIfNeeded(forcePrompt = true) },
+            onFinish = { chosenProgram, soundEnabled, vibrationEnabled ->
+                appScope.launch {
+                    container.preferencesStore.setActiveProgram(chosenProgram)
+                    container.preferencesStore.setTimerSoundEnabled(soundEnabled)
+                    container.preferencesStore.setTimerVibrationEnabled(vibrationEnabled)
+                    container.preferencesStore.setOnboardingCompleted(true)
+                    container.syncAppShortcuts(chosenProgram)
+                    container.refreshWidgets()
+                    val targetIdx = PpluProgram.workoutIndicesFor(chosenProgram).first()
+                    isSystemTabSelected = false
+                    activeWorkoutTabIdx = 0
+                    workoutVm.selectWorkout(targetIdx)
+                    workoutVm.persistSelectedTab(0)
+                    showOnboarding = false
+                }
+            }
         )
     }
 }

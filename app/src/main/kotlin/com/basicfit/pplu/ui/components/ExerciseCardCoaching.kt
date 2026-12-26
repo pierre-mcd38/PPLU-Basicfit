@@ -175,7 +175,7 @@ internal fun ExerciseCoachingSection(
                     QuickActionChip(
                         icon = Icons.Rounded.Bolt,
                         label = "Pré-remplir",
-                        tint = ObsidianColors.PrimaryLight,
+                        tint = if (signals.progAdvice != null) ObsidianColors.TextSecondary else ObsidianColors.PrimaryLight,
                         containerColor = ObsidianColors.SurfaceVariant,
                         onClick = {
                             focusManager.clearFocus()

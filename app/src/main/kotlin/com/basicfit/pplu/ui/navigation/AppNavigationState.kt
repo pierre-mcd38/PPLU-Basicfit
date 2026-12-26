@@ -105,3 +105,16 @@ internal fun resolveRecommendedWorkoutTabIdx(
     )
     return suggested.coerceIn(0, programIndices.lastIndex.coerceAtLeast(0))
 }
+
+internal fun shouldShowFirstLaunchOnboarding(
+    onboardingCompleted: Boolean,
+    snapshot: BackupSnapshot
+): Boolean {
+    if (onboardingCompleted) return false
+    val hasExistingData = snapshot.updatedAt > 0L ||
+        snapshot.sessionLogs.isNotEmpty() ||
+        snapshot.exercisePerformances.isNotEmpty() ||
+        snapshot.sessionDrafts.isNotEmpty() ||
+        snapshot.records.isNotEmpty()
+    return !hasExistingData
+}

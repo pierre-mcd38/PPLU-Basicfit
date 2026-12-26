@@ -46,7 +46,9 @@ import com.basicfit.pplu.ui.theme.TabularNumericStyle
 fun ExerciseCard(
     state: ExerciseCardState,
     actions: ExerciseCardActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isExpandedOverride: Boolean? = null,
+    onToggleExpandOverride: (() -> Unit)? = null
 ) {
     val haptics = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
@@ -76,9 +78,18 @@ fun ExerciseCard(
     val isExerciseCompleted = computed.isCompleted
 
     var bioExpanded by remember(pos.workoutIdx, pos.origIdx, selectedVariantIdx) { mutableStateOf(false) }
-    var isCollapsed by remember(pos.workoutIdx, pos.origIdx) { mutableStateOf(isExerciseCompleted) }
+    var internalCollapsed by remember(pos.workoutIdx, pos.origIdx) { mutableStateOf(isExerciseCompleted) }
     var wasCompleted by remember(pos.workoutIdx, pos.origIdx) { mutableStateOf(isExerciseCompleted) }
     var autofillNonce by remember(pos.workoutIdx, pos.origIdx, selectedVariantIdx) { mutableIntStateOf(0) }
+    val isCollapsed = if (isExpandedOverride != null) !isExpandedOverride else internalCollapsed
+    val handleToggleCollapse: () -> Unit = {
+        focusManager.clearFocus()
+        if (onToggleExpandOverride != null) {
+            onToggleExpandOverride()
+        } else {
+            internalCollapsed = !internalCollapsed
+        }
+    }
 
     val cardCoachingActions = remember(actions.coaching) {
         actions.coaching.copy(
@@ -94,7 +105,9 @@ fun ExerciseCard(
     }
 
     LaunchedEffect(isExerciseCompleted) {
-        isCollapsed = resolveNextCollapsedState(isExerciseCompleted, wasCompleted, isCollapsed)
+        if (isExpandedOverride == null) {
+            internalCollapsed = resolveNextCollapsedState(isExerciseCompleted, wasCompleted, internalCollapsed)
+        }
         wasCompleted = isExerciseCompleted
     }
 
@@ -152,24 +165,30 @@ fun ExerciseCard(
                 canMoveUp = pos.canMoveUp,
                 canMoveDown = pos.canMoveDown,
                 haptics = haptics,
-                onToggleCollapse = {
-                    focusManager.clearFocus()
-                    isCollapsed = !isCollapsed
-                },
+                onToggleCollapse = handleToggleCollapse,
                 onMoveOrder = actions.navigation.onMoveOrder
             )
 
             if (isCollapsed) {
-                CollapsedExerciseSummaryBar(
-                    doneSetsCount = doneSetsCount,
-                    activeNumSets = activeNumSets,
-                    currentSets = normRecord.currentSets.take(activeNumSets),
-                    feeling = normRecord.currentFeeling,
-                    onExpand = {
-                        focusManager.clearFocus()
-                        isCollapsed = false
-                    }
-                )
+                if (isExerciseCompleted) {
+                    CollapsedExerciseSummaryBar(
+                        doneSetsCount = doneSetsCount,
+                        activeNumSets = activeNumSets,
+                        currentSets = normRecord.currentSets.take(activeNumSets),
+                        feeling = normRecord.currentFeeling,
+                        onExpand = handleToggleCollapse
+                    )
+                } else {
+                    val (setsLabel, _) = formatSetsSpecChipLabel(exercise, activeNumSets, deloadConfig)
+                    PendingCollapsedSummaryBar(
+                        setsLabel = setsLabel,
+                        restLabel = exercise.effectiveRest(variant),
+                        doneSetsCount = doneSetsCount,
+                        activeNumSets = activeNumSets,
+                        lastSummary = convertedSummary.ifEmpty { lastSummary },
+                        onExpand = handleToggleCollapse
+                    )
+                }
             } else {
                 ExerciseVariantSelector(
                     variants = exercise.variants,
@@ -210,6 +229,9 @@ fun ExerciseCard(
                     haptics = haptics
                 )
 
+                val nextActiveSetIdx = (0 until activeNumSets).firstOrNull {
+                    normRecord.currentSets.getOrNull(it)?.done != true
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (sIdx in 0 until activeNumSets) {
                         val curSet = normRecord.currentSets.getOrNull(sIdx) ?: CurrentSetEntry()
@@ -238,7 +260,8 @@ fun ExerciseCard(
                                 progAdvice = progAdvice,
                                 prSummary = prSummary,
                                 lastSetReps = lastSet.reps.trim().toIntOrNull(),
-                                highlightNonce = autofillNonce
+                                highlightNonce = autofillNonce,
+                                isActiveSet = sIdx == nextActiveSetIdx
                             ),
                             actions = SetInputRowActions(
                                 onKgChange = { newKg -> actions.sets.onUpdateSetMetric(sIdx, newKg, null) },
@@ -348,6 +371,71 @@ private fun CollapsedExerciseSummaryBar(
                         style = MaterialTheme.typography.labelSmall,
                         color = feelingAccentColor(f),
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PendingCollapsedSummaryBar(
+    setsLabel: String,
+    restLabel: String,
+    doneSetsCount: Int,
+    activeNumSets: Int,
+    lastSummary: String,
+    onExpand: () -> Unit
+) {
+    val detailText = buildString {
+        append("$setsLabel • Repos $restLabel")
+        if (lastSummary.isNotEmpty()) {
+            append(" • Dern. $lastSummary")
+        }
+    }
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics { role = Role.Button }
+            .clickable(onClick = onExpand)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = detailText,
+                style = TabularNumericStyle.copy(
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = ObsidianColors.TextSecondary
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (doneSetsCount > 0) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = ObsidianColors.PrimaryContainer,
+                    border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.4f))
+                ) {
+                    Text(
+                        text = "$doneSetsCount/$activeNumSets",
+                        style = TabularNumericStyle.copy(
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ObsidianColors.PrimaryLight
+                        ),
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )

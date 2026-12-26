@@ -75,6 +75,7 @@ class UserPreferencesStore(private val context: Context) {
         val TIMER_PRE_ALERT_ENABLED = booleanPreferencesKey("timer_pre_alert_enabled")
         val TIMER_DONE_NOTIF_ENABLED = booleanPreferencesKey("timer_done_notif_enabled")
         val TIMER_LIVE_NOTIF_ENABLED = booleanPreferencesKey("timer_live_notif_enabled")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val keepScreenOn: Flow<Boolean> = context.ppluDataStore.data.map { prefs ->
@@ -87,6 +88,10 @@ class UserPreferencesStore(private val context: Context) {
 
     val activeProgram: Flow<TrainingProgram> = context.ppluDataStore.data.map { prefs ->
         TrainingProgram.fromId(prefs[Keys.ACTIVE_PROGRAM])
+    }
+
+    val onboardingCompleted: Flow<Boolean> = context.ppluDataStore.data.map { prefs ->
+        prefs[Keys.ONBOARDING_COMPLETED] ?: false
     }
 
     val autoBackupSettings: Flow<AutoBackupSettings> = context.ppluDataStore.data.map { prefs ->
@@ -157,6 +162,12 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun setActiveProgram(program: TrainingProgram) {
         context.ppluDataStore.edit { prefs ->
             prefs[Keys.ACTIVE_PROGRAM] = program.id
+        }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.ONBOARDING_COMPLETED] = completed
         }
     }
 

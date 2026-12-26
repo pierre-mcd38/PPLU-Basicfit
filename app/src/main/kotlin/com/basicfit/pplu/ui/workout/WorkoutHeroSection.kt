@@ -1,16 +1,19 @@
 package com.basicfit.pplu.ui.workout
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -18,7 +21,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -27,12 +29,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -76,8 +75,7 @@ internal fun WorkoutHeroCard(
     onChangeDeloadMode: (DeloadMode) -> Unit,
     onDisableDeload: () -> Unit,
     onResetDurationClick: () -> Unit,
-    onJumpToExercise: (Int) -> Unit,
-    onArchiveClick: () -> Unit
+    onJumpToExercise: (Int) -> Unit
 ) {
     val wIdx = state.activeWorkoutIdx
     Surface(
@@ -194,6 +192,10 @@ internal fun WorkoutHeroCard(
                 )
             }
 
+            val progressUi = buildSessionProgressUiModel(
+                stats = state.sessionStats,
+                hasSessionStarted = state.archivePreview.filledExercises > 0
+            )
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -201,11 +203,15 @@ internal fun WorkoutHeroCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = formatSessionProgressLabel(state.sessionStats),
+                        text = progressUi.label,
                         style = TabularNumericStyle.copy(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = ObsidianColors.PrimaryLight
+                            color = when (progressUi.tier) {
+                                ProgressMomentumTier.COMPLETE -> ObsidianColors.SuccessLight
+                                ProgressMomentumTier.FINAL_STRETCH -> ObsidianColors.PrimaryLight
+                                else -> ObsidianColors.TextPrimary
+                            }
                         )
                     )
 
@@ -251,65 +257,64 @@ internal fun WorkoutHeroCard(
                 }
 
                 val animatedProgress by animateFloatAsState(
-                    targetValue = computeSessionProgressFraction(state.sessionStats),
+                    targetValue = progressUi.visualFraction,
                     animationSpec = tween(350),
                     label = "sessionProgress"
                 )
                 val animatedProgressColor by animateColorAsState(
-                    targetValue = if (state.sessionStats.pct >= 100) ObsidianColors.Success else ObsidianColors.Primary,
+                    targetValue = when (progressUi.tier) {
+                        ProgressMomentumTier.COMPLETE -> ObsidianColors.Success
+                        ProgressMomentumTier.FINAL_STRETCH -> ObsidianColors.PrimaryLight
+                        else -> ObsidianColors.Primary
+                    },
                     label = "sessionProgressColor"
                 )
+                val barHeight = if (
+                    progressUi.tier == ProgressMomentumTier.FINAL_STRETCH ||
+                    progressUi.tier == ProgressMomentumTier.COMPLETE
+                ) {
+                    8.dp
+                } else {
+                    7.dp
+                }
                 LinearProgressIndicator(
                     progress = { animatedProgress },
-                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp)),
+                    modifier = Modifier.fillMaxWidth().height(barHeight).clip(RoundedCornerShape(999.dp)),
                     color = animatedProgressColor,
                     trackColor = ObsidianColors.SurfaceHighest,
                     strokeCap = StrokeCap.Round
                 )
-                WorkoutQuickJumpBar(wIdx, order, state.snapshot, state.deloadConfig, onJumpToExercise)
-            }
 
-            val heroArchive = buildArchiveButtonUiModel(state.sessionStats, state.archivePreview)
-            val heroBg by animateColorAsState(
-                targetValue = when (heroArchive.tier) {
-                    ArchiveButtonTier.EMPTY -> ObsidianColors.SurfaceVariant
-                    ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.PrimaryContainer
-                    ArchiveButtonTier.COMPLETE -> ObsidianColors.SuccessContainer
-                },
-                label = "heroArchiveBg"
-            )
-            val heroContent by animateColorAsState(
-                targetValue = when (heroArchive.tier) {
-                    ArchiveButtonTier.EMPTY -> ObsidianColors.TextMuted
-                    ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.PrimaryLight
-                    ArchiveButtonTier.COMPLETE -> ObsidianColors.SuccessLight
-                },
-                label = "heroArchiveContent"
-            )
-            val heroBorder by animateColorAsState(
-                targetValue = when (heroArchive.tier) {
-                    ArchiveButtonTier.EMPTY -> ObsidianColors.OutlineSubtle
-                    ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.Primary.copy(alpha = 0.45f)
-                    ArchiveButtonTier.COMPLETE -> ObsidianColors.Success.copy(alpha = 0.55f)
-                },
-                label = "heroArchiveBorder"
-            )
-            Button(
-                onClick = onArchiveClick,
-                enabled = heroArchive.enabled,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = heroBg,
-                    contentColor = heroContent,
-                    disabledContainerColor = ObsidianColors.SurfaceVariant,
-                    disabledContentColor = ObsidianColors.TextMuted
-                ),
-                border = BorderStroke(1.dp, heroBorder)
-            ) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(heroArchive.label, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                AnimatedVisibility(
+                    visible = progressUi.momentumHint != null,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    val hintColor = when (progressUi.tier) {
+                        ProgressMomentumTier.COMPLETE -> ObsidianColors.SuccessLight
+                        ProgressMomentumTier.FINAL_STRETCH -> ObsidianColors.PrimaryLight
+                        else -> ObsidianColors.TextSecondary
+                    }
+                    val hintBg = when (progressUi.tier) {
+                        ProgressMomentumTier.COMPLETE -> ObsidianColors.SuccessContainer.copy(alpha = 0.7f)
+                        ProgressMomentumTier.FINAL_STRETCH -> ObsidianColors.PrimaryContainer.copy(alpha = 0.7f)
+                        else -> ObsidianColors.SurfaceVariant.copy(alpha = 0.7f)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = hintBg
+                    ) {
+                        Text(
+                            text = progressUi.momentumHint.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = hintColor,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                WorkoutQuickJumpBar(wIdx, order, state.snapshot, state.deloadConfig, onJumpToExercise)
             }
         }
     }

@@ -48,15 +48,21 @@ import com.basicfit.pplu.ui.components.resolveNextCollapsedState
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.workout.ArchiveButtonTier
 import com.basicfit.pplu.ui.workout.CondensedPerfTone
+import com.basicfit.pplu.ui.workout.ProgressMomentumTier
+import com.basicfit.pplu.ui.workout.QuickJumpItemUiModel
 import com.basicfit.pplu.ui.workout.QuickJumpStatus
 import com.basicfit.pplu.ui.workout.buildArchiveButtonUiModel
 import com.basicfit.pplu.ui.workout.buildCondensedScreenUiModel
 import com.basicfit.pplu.ui.workout.buildDeloadBannerUiModel
 import com.basicfit.pplu.ui.workout.buildQuickJumpItems
+import com.basicfit.pplu.ui.workout.buildSessionProgressUiModel
 import com.basicfit.pplu.ui.workout.computeSessionProgressFraction
 import com.basicfit.pplu.ui.workout.computeVariantHasHistory
 import com.basicfit.pplu.ui.workout.formatArchiveConfirmMessage
 import com.basicfit.pplu.ui.workout.formatSessionProgressLabel
+import com.basicfit.pplu.ui.workout.resolveFocusedExerciseOrigIdx
+import com.basicfit.pplu.ui.workout.resolveNextOpenExercisePosIdx
+import com.basicfit.pplu.ui.workout.shouldConfirmBeforeArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -444,5 +450,63 @@ class WorkoutAndCardPresentationTest {
         assertEquals(ArchiveButtonTier.COMPLETE, completeArchive.tier)
         assertTrue(completeArchive.enabled)
         assertEquals("Séance PUSH complète — Archiver", completeArchive.label)
+    }
+
+    @Test
+    fun sessionProgressMomentumArchiveConfirmationAndFocusHelpersWork() {
+        val idleNotStarted = buildSessionProgressUiModel(SessionStats(0, 18, 0, null), hasSessionStarted = false)
+        assertEquals(ProgressMomentumTier.START, idleNotStarted.tier)
+        assertEquals(0.03f, idleNotStarted.visualFraction, 0.001f)
+        assertNull(idleNotStarted.momentumHint)
+
+        val idleStarted = buildSessionProgressUiModel(SessionStats(0, 18, 0, 2), hasSessionStarted = true)
+        assertEquals(0.06f, idleStarted.visualFraction, 0.001f)
+
+        val building = buildSessionProgressUiModel(SessionStats(10, 18, 56, 15), hasSessionStarted = true)
+        assertEquals(ProgressMomentumTier.BUILDING, building.tier)
+        assertEquals("Plus de la moitié effectuée", building.momentumHint)
+
+        val finalOne = buildSessionProgressUiModel(SessionStats(17, 18, 94, 40), hasSessionStarted = true)
+        assertEquals(ProgressMomentumTier.FINAL_STRETCH, finalOne.tier)
+        assertEquals("Dernière ligne droite • plus que 1 série !", finalOne.momentumHint)
+
+        val finalThree = buildSessionProgressUiModel(SessionStats(15, 18, 83, 35), hasSessionStarted = true)
+        assertEquals(ProgressMomentumTier.FINAL_STRETCH, finalThree.tier)
+        assertEquals("Dernière ligne droite • plus que 3 séries !", finalThree.momentumHint)
+
+        val complete = buildSessionProgressUiModel(SessionStats(18, 18, 100, 45), hasSessionStarted = true)
+        assertEquals(ProgressMomentumTier.COMPLETE, complete.tier)
+        assertEquals(1f, complete.visualFraction, 0.001f)
+        assertEquals("Séance complète !", complete.momentumHint)
+
+        assertFalse(shouldConfirmBeforeArchive(SessionStats(0, 18, 0, null), ArchivePreview(0, 0, 18)))
+        assertTrue(shouldConfirmBeforeArchive(SessionStats(6, 18, 33, 12), ArchivePreview(2, 6, 18)))
+        assertFalse(shouldConfirmBeforeArchive(SessionStats(18, 18, 100, 45), ArchivePreview(6, 18, 18)))
+
+        val ex0 = requireNotNull(PpluProgram.exerciseAt(0, 0))
+        val ex1 = requireNotNull(PpluProgram.exerciseAt(0, 1))
+        val ex2 = requireNotNull(PpluProgram.exerciseAt(0, 2))
+        val snapshot = BackupMigrator.createEmptySnapshot().copy(
+            sessionDrafts = mapOf(
+                "0_0_0" to WorkoutSlotDraft(List(ex0.numSets) { CurrentSetEntry("80", "8", done = true) }),
+                "0_2_0" to WorkoutSlotDraft(List(ex2.numSets) { CurrentSetEntry("50", "12", done = true) })
+            )
+        )
+        assertEquals(1, resolveFocusedExerciseOrigIdx(0, listOf(0, 1, 2), snapshot, DeloadConfig()))
+        val allDoneSnap = snapshot.copy(
+            sessionDrafts = snapshot.sessionDrafts + (
+                "0_1_0" to WorkoutSlotDraft(List(ex1.numSets) { CurrentSetEntry("30", "10", done = true) })
+                )
+        )
+        assertNull(resolveFocusedExerciseOrigIdx(0, listOf(0, 1, 2), allDoneSnap, DeloadConfig()))
+
+        val items = listOf(
+            QuickJumpItemUiModel(0, 10, 0, 3, QuickJumpStatus.IDLE, "1"),
+            QuickJumpItemUiModel(1, 11, 3, 3, QuickJumpStatus.COMPLETED, "2"),
+            QuickJumpItemUiModel(2, 12, 1, 3, QuickJumpStatus.IN_PROGRESS, "3")
+        )
+        assertEquals(2, resolveNextOpenExercisePosIdx(11, items))
+        assertEquals(0, resolveNextOpenExercisePosIdx(12, items.map { if (it.origIdx == 12) it.copy(status = QuickJumpStatus.COMPLETED) else it }))
+        assertNull(resolveNextOpenExercisePosIdx(11, items.map { it.copy(status = QuickJumpStatus.COMPLETED) }))
     }
 }

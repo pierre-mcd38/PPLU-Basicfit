@@ -168,6 +168,76 @@ internal fun formatSessionProgressLabel(stats: SessionStats): String =
 internal fun computeSessionProgressFraction(stats: SessionStats): Float =
     (stats.pct / 100f).coerceIn(0f, 1f)
 
+internal enum class ProgressMomentumTier {
+    START,
+    BUILDING,
+    FINAL_STRETCH,
+    COMPLETE
+}
+
+internal data class SessionProgressUiModel(
+    val label: String,
+    val momentumHint: String?,
+    val visualFraction: Float,
+    val tier: ProgressMomentumTier
+)
+
+internal fun buildSessionProgressUiModel(
+    stats: SessionStats,
+    hasSessionStarted: Boolean
+): SessionProgressUiModel {
+    val remaining = (stats.totalSets - stats.doneSets).coerceAtLeast(0)
+    val visualFraction = when {
+        stats.pct >= 100 -> 1f
+        stats.doneSets == 0 -> if (hasSessionStarted || stats.elapsedMin != null) 0.06f else 0.03f
+        else -> (0.06f + 0.94f * (stats.pct / 100f)).coerceIn(0.06f, 0.99f)
+    }
+    val (tier, hint) = when {
+        stats.pct >= 100 -> ProgressMomentumTier.COMPLETE to "Séance complète !"
+        stats.doneSets > 0 && (remaining in 1..3 || stats.pct >= 75) -> {
+            val suffix = if (remaining > 1) "s" else ""
+            ProgressMomentumTier.FINAL_STRETCH to "Dernière ligne droite • plus que $remaining série$suffix !"
+        }
+        stats.doneSets > 0 && stats.pct >= 50 -> {
+            ProgressMomentumTier.BUILDING to "Plus de la moitié effectuée"
+        }
+        else -> ProgressMomentumTier.START to null
+    }
+    return SessionProgressUiModel(
+        label = formatSessionProgressLabel(stats),
+        momentumHint = hint,
+        visualFraction = visualFraction,
+        tier = tier
+    )
+}
+
+internal fun shouldConfirmBeforeArchive(
+    stats: SessionStats,
+    preview: ArchivePreview
+): Boolean = preview.filledExercises > 0 && stats.pct < 100
+
+internal fun resolveFocusedExerciseOrigIdx(
+    workoutIdx: Int,
+    order: List<Int>,
+    snapshot: BackupSnapshot,
+    deloadConfig: DeloadConfig
+): Int? = buildQuickJumpItems(workoutIdx, order, snapshot, deloadConfig)
+    .firstOrNull { it.status != QuickJumpStatus.COMPLETED }
+    ?.origIdx
+
+internal fun resolveNextOpenExercisePosIdx(
+    completedOrigIdx: Int,
+    quickJumpItems: List<QuickJumpItemUiModel>
+): Int? {
+    val currentIndex = quickJumpItems.indexOfFirst { it.origIdx == completedOrigIdx }
+    val afterCurrent = if (currentIndex >= 0) {
+        quickJumpItems.drop(currentIndex + 1).firstOrNull { it.status != QuickJumpStatus.COMPLETED }
+    } else {
+        null
+    }
+    return (afterCurrent ?: quickJumpItems.firstOrNull { it.status != QuickJumpStatus.COMPLETED })?.posIdx
+}
+
 internal fun buildCondensedScreenUiModel(
     snapshot: BackupSnapshot,
     workoutIdx: Int,

@@ -302,7 +302,7 @@ internal fun ExerciseVariantSelector(
             val selected = vIdx == selectedVariantIdx
             val hasHistory = variantHasHistory.getOrNull(vIdx) == true
             val bg by animateColorAsState(
-                targetValue = if (selected) ObsidianColors.Primary else Color.Transparent,
+                targetValue = if (selected) ObsidianColors.SurfaceHighest else Color.Transparent,
                 label = "variantTabBg"
             )
             Box(
@@ -311,6 +311,13 @@ internal fun ExerciseVariantSelector(
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(9.dp))
                     .background(bg)
+                    .then(
+                        if (selected) {
+                            Modifier.border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(9.dp))
+                        } else {
+                            Modifier
+                        }
+                    )
                     .semantics {
                         role = Role.Tab
                         this.selected = selected
@@ -331,7 +338,7 @@ internal fun ExerciseVariantSelector(
                         text = variant.displayTabLabel(vIdx),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) ObsidianColors.OnAccent else ObsidianColors.TextSecondary,
+                        color = if (selected) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -341,8 +348,8 @@ internal fun ExerciseVariantSelector(
                                 .size(5.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (selected) ObsidianColors.OnAccent.copy(alpha = 0.9f)
-                                    else ObsidianColors.PrimaryLight
+                                    if (selected) ObsidianColors.PrimaryLight
+                                    else ObsidianColors.PrimaryLight.copy(alpha = 0.65f)
                                 )
                         )
                     }

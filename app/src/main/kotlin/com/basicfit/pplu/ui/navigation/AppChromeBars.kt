@@ -35,9 +35,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,33 +87,64 @@ internal fun PpluTopAppBar(
         },
         navigationIcon = {
             if (!isSystemTabSelected) {
-                IconButton(onClick = onToggleKeepScreenOn) {
-                    Icon(
-                        imageVector = if (keepScreenOn) Icons.Rounded.LightMode else Icons.Rounded.Bedtime,
-                        contentDescription = resolveKeepScreenOnDescription(keepScreenOn),
-                        tint = if (keepScreenOn) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
-                    )
+                TopBarIconWithTooltip(
+                    tooltipText = if (keepScreenOn) "Écran maintenu allumé" else "Écran auto-extinction"
+                ) {
+                    IconButton(onClick = onToggleKeepScreenOn) {
+                        Icon(
+                            imageVector = if (keepScreenOn) Icons.Rounded.LightMode else Icons.Rounded.Bedtime,
+                            contentDescription = resolveKeepScreenOnDescription(keepScreenOn),
+                            tint = if (keepScreenOn) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
+                        )
+                    }
                 }
             }
         },
         actions = {
             if (!isSystemTabSelected) {
-                IconButton(onClick = onToggleScreenMode) {
-                    Icon(
-                        imageVector = if (isScreenMode) Icons.Rounded.ViewAgenda else Icons.Rounded.AutoAwesomeMotion,
-                        contentDescription = resolveScreenModeDescription(isScreenMode),
-                        tint = if (isScreenMode) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
-                    )
+                TopBarIconWithTooltip(
+                    tooltipText = if (isScreenMode) "Vue détaillée" else "Vue condensée 1 écran"
+                ) {
+                    IconButton(onClick = onToggleScreenMode) {
+                        Icon(
+                            imageVector = if (isScreenMode) Icons.Rounded.ViewAgenda else Icons.Rounded.AutoAwesomeMotion,
+                            contentDescription = resolveScreenModeDescription(isScreenMode),
+                            tint = if (isScreenMode) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
+                        )
+                    }
                 }
-                IconButton(onClick = onOpenStorySheet) {
-                    Icon(
-                        imageVector = Icons.Rounded.Image,
-                        contentDescription = "Ouvrir la fiche Story 9:16",
-                        tint = ObsidianColors.TextSecondary
-                    )
+                TopBarIconWithTooltip(tooltipText = "Fiche Story 9:16") {
+                    IconButton(onClick = onOpenStorySheet) {
+                        Icon(
+                            imageVector = Icons.Rounded.Image,
+                            contentDescription = "Ouvrir la fiche Story 9:16",
+                            tint = ObsidianColors.TextSecondary
+                        )
+                    }
                 }
             }
         }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TopBarIconWithTooltip(
+    tooltipText: String,
+    content: @Composable () -> Unit
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = {
+            PlainTooltip(
+                containerColor = ObsidianColors.SurfaceHighest,
+                contentColor = ObsidianColors.TextPrimary
+            ) {
+                Text(tooltipText, style = MaterialTheme.typography.labelSmall)
+            }
+        },
+        state = rememberTooltipState(),
+        content = content
     )
 }
 

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -243,12 +244,22 @@ fun StoryPreviewBottomSheet(
                             modifier = Modifier.padding(36.dp)
                         )
                     } else {
-                        Text(
-                            text = "Génération de l'aperçu...",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ObsidianColors.TextMuted,
-                            modifier = Modifier.padding(48.dp)
-                        )
+                        Column(
+                            modifier = Modifier.padding(44.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.5.dp,
+                                color = ObsidianColors.PrimaryLight
+                            )
+                            Text(
+                                text = "Génération de l'aperçu...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ObsidianColors.TextMuted
+                            )
+                        }
                     }
                 }
             }
@@ -295,18 +306,33 @@ fun StoryPreviewBottomSheet(
                         contentColor = ObsidianColors.OnAccent
                     )
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(
-                        uiModel.primaryShareLabel,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (isSharing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = ObsidianColors.OnAccent
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            "Préparation...",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            uiModel.primaryShareLabel,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 OutlinedButton(
@@ -334,20 +360,36 @@ fun StoryPreviewBottomSheet(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Collections,
-                        contentDescription = null,
-                        tint = ObsidianColors.TextPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(
-                        uiModel.packShareLabel,
-                        color = ObsidianColors.TextPrimary,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (isSharing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = ObsidianColors.TextPrimary
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            "Préparation...",
+                            color = ObsidianColors.TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Collections,
+                            contentDescription = null,
+                            tint = ObsidianColors.TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            uiModel.packShareLabel,
+                            color = ObsidianColors.TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

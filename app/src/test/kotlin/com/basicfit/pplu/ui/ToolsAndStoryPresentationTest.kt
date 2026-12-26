@@ -5,6 +5,7 @@ import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.HistoryPoint
 import com.basicfit.pplu.domain.model.PrSummary
+import com.basicfit.pplu.domain.model.SessionPrHighlight
 import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.ui.components.SparklineMetric
@@ -19,6 +20,7 @@ import com.basicfit.pplu.ui.components.isBarPresetSelected
 import com.basicfit.pplu.ui.components.resolvePlateVisualStyle
 import com.basicfit.pplu.ui.components.stepPlateTargetWeight
 import com.basicfit.pplu.ui.story.buildRecapSheetUiModel
+import com.basicfit.pplu.ui.story.buildRecapVictoryUiModel
 import com.basicfit.pplu.ui.story.buildStoryPreviewUiModel
 import com.basicfit.pplu.ui.theme.PlateColors
 import org.junit.Assert.assertEquals
@@ -168,5 +170,61 @@ class ToolsAndStoryPresentationTest {
         assertTrue(sharingModel.useScrollableTabs)
         assertFalse(sharingModel.canSharePrimary)
         assertEquals("Pack 5 PNG", sharingModel.packShareLabel)
+    }
+
+    @Test
+    fun recapVictoryUiModelCoversPrDeloadStreakAndZeroVolumeStates() {
+        val prLog = WorkoutSessionLog(
+            id = "0_1000",
+            workoutIdx = 0,
+            completedAtMs = 1000L,
+            dateLabel = "12/12/26",
+            durationMin = 55,
+            completedSets = 18,
+            totalSets = 18,
+            exercisesCount = 6,
+            totalVolumeKg = 5200.0,
+            prCount = 2,
+            prHighlights = listOf(
+                SessionPrHighlight("Développé couché", "90×8"),
+                SessionPrHighlight("Écartés poulie", "15×15")
+            )
+        )
+        val victoryPr = buildRecapVictoryUiModel(prLog, streakWeeks = 4, isJustArchived = true)
+        assertEquals("2 RECORDS BATTUS", victoryPr.badgeLabel)
+        assertEquals("Bravo, PUSH validée !", victoryPr.headline)
+        assertTrue(victoryPr.showCelebration)
+        assertEquals(2, victoryPr.prHighlights.size)
+        assertEquals("Tonnage", victoryPr.stats[0].label)
+        assertEquals("Durée", victoryPr.stats[1].label)
+        assertEquals("55 min", victoryPr.stats[1].value)
+        assertEquals("Flamme", victoryPr.stats[2].label)
+        assertEquals("4 sem.", victoryPr.stats[2].value)
+
+        val deloadLog = prLog.copy(
+            prCount = 0,
+            prHighlights = emptyList(),
+            isDeload = true,
+            totalVolumeKg = 0.0,
+            durationMin = null
+        )
+        val victoryDeload = buildRecapVictoryUiModel(deloadLog, streakWeeks = 0, isJustArchived = false)
+        assertEquals("DELOAD TERMINÉ", victoryDeload.badgeLabel)
+        assertEquals("Recap PUSH • 12/12/26", victoryDeload.headline)
+        assertFalse(victoryDeload.showCelebration)
+        assertEquals("Séries", victoryDeload.stats[0].label)
+        assertEquals("Exercices", victoryDeload.stats[1].label)
+        assertEquals("Exercices", victoryDeload.stats[2].label)
+
+        val singlePrLog = prLog.copy(prCount = 1, prHighlights = listOf(SessionPrHighlight("Curl", "16×10")))
+        val victorySinglePr = buildRecapVictoryUiModel(singlePrLog, streakWeeks = 0, isJustArchived = true)
+        assertEquals("1 RECORD BATTU", victorySinglePr.badgeLabel)
+        assertEquals("Records", victorySinglePr.stats[2].label)
+        assertEquals("1 PR", victorySinglePr.stats[2].value)
+
+        val standardLog = prLog.copy(prCount = 0, prHighlights = emptyList(), isDeload = false)
+        val victoryStandard = buildRecapVictoryUiModel(standardLog, streakWeeks = 0, isJustArchived = true)
+        assertEquals("SÉANCE TERMINÉE", victoryStandard.badgeLabel)
+        assertEquals("Séries", victoryStandard.stats[2].label)
     }
 }

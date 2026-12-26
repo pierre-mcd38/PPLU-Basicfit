@@ -143,11 +143,13 @@ internal fun SetInputRow(
         wasDone = state.isDone
     }
 
+    val isActivePending = state.isActiveSet && !state.isDone
     val rowBg by animateColorAsState(
         targetValue = when {
             isHighlighted -> ObsidianColors.PrimaryContainer.copy(alpha = 0.72f)
             state.isDone -> ObsidianColors.SuccessContainer.copy(alpha = 0.45f)
-            else -> ObsidianColors.SurfaceVariant.copy(alpha = 0.6f)
+            isActivePending -> ObsidianColors.PrimaryContainer.copy(alpha = 0.28f)
+            else -> ObsidianColors.SurfaceVariant.copy(alpha = 0.45f)
         },
         label = "setRowBg"
     )
@@ -156,6 +158,7 @@ internal fun SetInputRow(
             feedback == SetInlineFeedback.INVALID -> ObsidianColors.Danger.copy(alpha = 0.7f)
             isHighlighted -> ObsidianColors.Primary
             state.isDone -> ObsidianColors.Success.copy(alpha = 0.5f)
+            isActivePending -> ObsidianColors.Primary.copy(alpha = 0.65f)
             else -> ObsidianColors.OutlineSubtle
         },
         label = "setRowBorder"
@@ -189,7 +192,7 @@ internal fun SetInputRow(
             .clip(RoundedCornerShape(14.dp))
             .background(rowBg)
             .border(1.dp, rowBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -211,7 +214,11 @@ internal fun SetInputRow(
                         style = TabularNumericStyle.copy(
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (state.isDone) ObsidianColors.SuccessLight else ObsidianColors.TextPrimary
+                            color = when {
+                                state.isDone -> ObsidianColors.SuccessLight
+                                isActivePending -> ObsidianColors.PrimaryLight
+                                else -> ObsidianColors.TextPrimary
+                            }
                         )
                     )
                     AnimatedVisibility(
@@ -269,6 +276,8 @@ internal fun SetInputRow(
                     fieldDescription = "Charge série ${state.setNumber} en kilogrammes",
                     keyboardType = KeyboardType.Decimal,
                     maxLength = 7,
+                    buttonWidth = 38.dp,
+                    highlightIncrement = isActivePending,
                     onValueChange = { next ->
                         pendingStepKg = null
                         localKg = next
@@ -287,6 +296,8 @@ internal fun SetInputRow(
                     fieldDescription = "Répétitions série ${state.setNumber}",
                     keyboardType = KeyboardType.Number,
                     maxLength = 4,
+                    buttonWidth = 36.dp,
+                    highlightIncrement = isActivePending,
                     onValueChange = { next ->
                         pendingStepReps = null
                         localReps = next
@@ -310,8 +321,12 @@ internal fun SetInputRow(
                 .clip(CircleShape)
                 .background(checkBg)
                 .border(
-                    width = 1.dp,
-                    color = if (state.isDone) ObsidianColors.Success else ObsidianColors.OutlineSubtle,
+                    width = if (isActivePending) 1.5.dp else 1.dp,
+                    color = when {
+                        state.isDone -> ObsidianColors.Success
+                        isActivePending -> ObsidianColors.PrimaryLight
+                        else -> ObsidianColors.OutlineSubtle
+                    },
                     shape = CircleShape
                 )
                 .semantics { role = Role.Checkbox }
@@ -328,7 +343,11 @@ internal fun SetInputRow(
                 } else {
                     "Valider série S${state.setNumber}"
                 },
-                tint = if (state.isDone) ObsidianColors.Background else ObsidianColors.TextSecondary,
+                tint = when {
+                    state.isDone -> ObsidianColors.Background
+                    isActivePending -> ObsidianColors.PrimaryLight
+                    else -> ObsidianColors.TextSecondary
+                },
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -343,6 +362,8 @@ private fun StepperNumericInput(
     fieldDescription: String,
     keyboardType: KeyboardType,
     maxLength: Int,
+    buttonWidth: androidx.compose.ui.unit.Dp,
+    highlightIncrement: Boolean,
     onValueChange: (String) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
     onDecrement: () -> Unit,
@@ -351,7 +372,7 @@ private fun StepperNumericInput(
 ) {
     Row(
         modifier = modifier
-            .height(48.dp)
+            .height(50.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(ObsidianColors.Background.copy(alpha = 0.75f))
             .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(10.dp)),
@@ -359,7 +380,7 @@ private fun StepperNumericInput(
     ) {
         Box(
             modifier = Modifier
-                .width(34.dp)
+                .width(buttonWidth)
                 .fillMaxHeight()
                 .semantics { role = Role.Button }
                 .clickable(onClick = onDecrement),
@@ -449,7 +470,7 @@ private fun StepperNumericInput(
 
         Box(
             modifier = Modifier
-                .width(34.dp)
+                .width(buttonWidth)
                 .fillMaxHeight()
                 .semantics { role = Role.Button }
                 .clickable(onClick = onIncrement),
@@ -458,7 +479,7 @@ private fun StepperNumericInput(
             Icon(
                 imageVector = Icons.Rounded.Add,
                 contentDescription = "Augmenter $unitLabel",
-                tint = ObsidianColors.PrimaryLight,
+                tint = if (highlightIncrement) ObsidianColors.PrimaryLight else ObsidianColors.TextPrimary,
                 modifier = Modifier.size(16.dp)
             )
         }

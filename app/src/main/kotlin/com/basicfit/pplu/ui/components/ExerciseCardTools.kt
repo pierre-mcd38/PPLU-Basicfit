@@ -1,12 +1,18 @@
 package com.basicfit.pplu.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -94,8 +100,8 @@ internal fun ExerciseSpecChipsRow(
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = ObsidianColors.PrimaryContainer,
-                border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.45f))
+                color = ObsidianColors.SurfaceVariant,
+                border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -113,7 +119,7 @@ internal fun ExerciseSpecChipsRow(
                         style = TabularNumericStyle.copy(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = ObsidianColors.PrimaryLight
+                            color = ObsidianColors.TextPrimary
                         ),
                         maxLines = 1
                     )
@@ -273,59 +279,76 @@ internal fun ExerciseGripAndBioBlock(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.FrontHand,
-                contentDescription = "Prise",
-                tint = ObsidianColors.TextSecondary,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = grip,
-                style = MaterialTheme.typography.bodySmall,
-                color = ObsidianColors.TextPrimary,
-                fontWeight = FontWeight.Medium
-            )
-        }
-    }
-
-    Row(
+        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
-                contentDescription = if (bioExpanded) "Réduire la consigne biomécanique" else "Lire la consigne biomécanique"
+                contentDescription = if (bioExpanded) {
+                    "Masquer la prise et la consigne technique"
+                } else {
+                    "Afficher la prise et la consigne technique"
+                }
             }
             .clickable(onClick = onToggleBioExpanded)
-            .animateContentSize()
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(
-            text = bioText,
-            style = MaterialTheme.typography.bodySmall,
-            color = ObsidianColors.TextSecondary,
-            maxLines = if (bioExpanded) Int.MAX_VALUE else 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Icon(
-            imageVector = if (bioExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-            contentDescription = null,
-            tint = ObsidianColors.TextMuted,
-            modifier = Modifier.size(18.dp)
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FrontHand,
+                    contentDescription = "Technique et prise",
+                    tint = ObsidianColors.TextSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "Technique • $grip",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ObsidianColors.TextSecondary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = if (bioExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = ObsidianColors.TextMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = bioExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier.padding(top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Prise : $grip",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ObsidianColors.TextPrimary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = bioText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ObsidianColors.TextSecondary
+                    )
+                }
+            }
+        }
     }
 }

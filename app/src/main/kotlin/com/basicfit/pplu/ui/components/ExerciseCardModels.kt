@@ -107,7 +107,8 @@ internal data class SetInputRowState(
     val progAdvice: ProgressionAdvice? = null,
     val prSummary: PrSummary = PrSummary(0.0, 0.0, false),
     val lastSetReps: Int? = null,
-    val highlightNonce: Int = 0
+    val highlightNonce: Int = 0,
+    val isActiveSet: Boolean = false
 )
 
 @Immutable

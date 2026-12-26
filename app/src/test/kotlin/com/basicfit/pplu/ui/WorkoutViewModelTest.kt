@@ -576,4 +576,13 @@ class WorkoutViewModelTest {
             histJob.cancel()
         }
     }
+
+    @Test
+    fun onboardingCompletedPreferenceDefaultsFalseAndSurvivesWorkoutReset() = runBlocking {
+        assertFalse(preferencesStore.onboardingCompleted.first())
+        preferencesStore.setOnboardingCompleted(true)
+        assertTrue(preferencesStore.onboardingCompleted.first())
+        preferencesStore.resetWorkoutPreferences()
+        assertTrue(preferencesStore.onboardingCompleted.first())
+    }
 }
