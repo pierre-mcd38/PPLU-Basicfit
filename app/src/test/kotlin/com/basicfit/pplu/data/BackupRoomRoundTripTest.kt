@@ -326,4 +326,106 @@ class BackupRoomRoundTripTest {
         assertEquals("Poignées hautes", reParsed.snapshot.recordFor(4, 0, 0).note)
         assertEquals("82.5", reParsed.snapshot.recordFor(4, 0, 0).currentSets[0].kg)
     }
+
+    @Test
+    fun v6BackupImportsIntoRoomAndMigratesToV9() = runTest {
+        val rawV6 = """
+            {
+              "version": 6,
+              "updatedAt": 1765280000111,
+              "selectedVariants": {
+                "0_4": 0,
+                "1_3": 2
+              },
+              "records": {
+                "0_4_0": {
+                  "lastSets": [{"kg": "35", "reps": "10"}],
+                  "lastDate": "01/12/26",
+                  "note": "Pushdown V"
+                },
+                "1_3_2": {
+                  "lastSets": [{"kg": "12", "reps": "12"}],
+                  "lastDate": "02/12/26",
+                  "note": "Oiseau croisé"
+                }
+              }
+            }
+        """.trimIndent()
+
+        val prepared = BackupMigrator.parseAndPrepareImport(rawV6).getOrThrow()
+        assertEquals(TrainingProgram.PPL_U, prepared.preview.activeProgram)
+        repository.importPreparedBackup(prepared, ImportMode.REPLACE)
+
+        val snapshot = repository.getSnapshot()
+        assertEquals(9, snapshot.version)
+        assertEquals(0, snapshot.selectedVariants["0_5"])
+        assertEquals(1, snapshot.selectedVariants["1_3"])
+        assertEquals("Pushdown V", snapshot.recordFor(0, 5, 0).note)
+        assertEquals("Oiseau croisé", snapshot.recordFor(1, 3, 1).note)
+    }
+
+    @Test
+    fun legacyV5V6V7V8SafeMergeIntoActiveUlUlPreservesUlUlAndMergesSharedHistory() = runTest {
+        val ululSeed = """
+            {
+              "version": 9,
+              "updatedAt": 1000,
+              "activeProgram": "ul_ul",
+              "selectedVariants": {"4_0": 0, "4_4": 0},
+              "exerciseOrder": {"4": [1, 0, 2, 3, 4, 5, 6]},
+              "exercisePerformances": {
+                "chest_press_machine": {
+                  "lastSets": [{"kg": "90", "reps": "8"}],
+                  "lastDate": "24/12/26",
+                  "note": "Réglage UL",
+                  "history": [
+                    {"date": "24/12/26", "sets": [{"kg": "90", "reps": "8"}], "workoutIdx": 4}
+                  ]
+                }
+              },
+              "sessionDrafts": {
+                "4_0_0": {
+                  "currentSets": [{"kg": "92.5", "reps": "6", "done": true}]
+                }
+              },
+              "sessionLogs": [
+                {
+                  "id": "4_1000",
+                  "workoutIdx": 4,
+                  "completedAtMs": 1000,
+                  "dateLabel": "24/12/26",
+                  "completedSets": 21,
+                  "totalSets": 21,
+                  "exercisesCount": 7
+                }
+              ]
+            }
+        """.trimIndent()
+        repository.importPreparedBackup(BackupMigrator.parseAndPrepareImport(ululSeed).getOrThrow(), ImportMode.REPLACE)
+
+        val legacyPayloads = listOf(
+            """{"version": 5, "updatedAt": 1100, "records": {"0_0_0": {"history": [{"date": "01/12/26", "sets": [{"kg": "75", "reps": "8"}]}]}}}""",
+            """{"version": 6, "updatedAt": 1200, "records": {"0_4_0": {"note": "Pushdown v6", "history": [{"date": "05/12/26", "sets": [{"kg": "35", "reps": "10"}]}]}}}""",
+            """{"version": 7, "updatedAt": 1300, "records": {"3_6_2": {"note": "Pushdown v7", "history": [{"date": "10/12/26", "sets": [{"kg": "37.5", "reps": "10"}]}]}}}""",
+            """{"version": 8, "updatedAt": 1400, "records": {"0_0_0": {"history": [{"date": "15/12/26", "sets": [{"kg": "82.5", "reps": "8"}]}], "note": "Note v8"}}, "sessionLogs": [{"id": "0_1400", "workoutIdx": 0, "completedAtMs": 1400, "dateLabel": "15/12/26", "completedSets": 18, "totalSets": 18, "exercisesCount": 6}]}"""
+        )
+        legacyPayloads.forEach { raw ->
+            val prepared = BackupMigrator.parseAndPrepareImport(raw).getOrThrow()
+            assertEquals(TrainingProgram.PPL_U, prepared.preview.activeProgram)
+            repository.importPreparedBackup(prepared, ImportMode.SAFE_MERGE)
+        }
+
+        val exportedJson = repository.exportJsonSnapshot(prettyPrint = false, activeProgram = TrainingProgram.UL_UL)
+        val reParsed = BackupMigrator.parseAndPrepareImport(exportedJson).getOrThrow()
+        assertEquals(TrainingProgram.UL_UL, reParsed.preview.activeProgram)
+        assertEquals(listOf(1, 0, 2, 3, 4, 5, 6), reParsed.snapshot.exerciseOrder["4"])
+        assertEquals("92.5", reParsed.snapshot.recordFor(4, 0, 0).currentSets[0].kg)
+        assertEquals(listOf("24/12/26", "15/12/26", "01/12/26"), reParsed.snapshot.recordFor(4, 0, 0).history.map { it.date })
+        assertEquals(listOf("10/12/26", "05/12/26"), reParsed.snapshot.recordFor(6, 6, 0).history.map { it.date })
+        assertEquals(setOf("4_1000", "0_1400"), reParsed.snapshot.sessionLogs.map { it.id }.toSet())
+
+        // Zero-loss REPLACE round-trip (activeProgram is stored in DataStore, not Room)
+        repository.importPreparedBackup(reParsed, ImportMode.REPLACE)
+        assertEquals(reParsed.snapshot.copy(activeProgram = TrainingProgram.PPL_U.id), repository.getSnapshot())
+    }
 }

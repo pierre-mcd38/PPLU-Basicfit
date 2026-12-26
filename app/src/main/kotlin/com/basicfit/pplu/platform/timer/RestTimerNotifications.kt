@@ -9,6 +9,7 @@ import android.content.Intent
 import androidx.annotation.ColorInt
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
 import com.basicfit.pplu.MainActivity
 import com.basicfit.pplu.R
 import com.basicfit.pplu.data.prefs.TimerAlertSettings
@@ -106,13 +107,13 @@ internal object RestTimerNotifications {
     fun saveAlertSettings(context: Context, settings: TimerAlertSettings) {
         context.applicationContext
             .getSharedPreferences(ALERT_PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_ALERT_SOUND, settings.soundEnabled)
-            .putBoolean(KEY_ALERT_VIBRATION, settings.vibrationEnabled)
-            .putBoolean(KEY_ALERT_PRE, settings.preAlertEnabled)
-            .putBoolean(KEY_ALERT_DONE_NOTIF, settings.doneNotificationEnabled)
-            .putBoolean(KEY_ALERT_LIVE_NOTIF, settings.liveNotificationEnabled)
-            .apply()
+            .edit {
+                putBoolean(KEY_ALERT_SOUND, settings.soundEnabled)
+                putBoolean(KEY_ALERT_VIBRATION, settings.vibrationEnabled)
+                putBoolean(KEY_ALERT_PRE, settings.preAlertEnabled)
+                putBoolean(KEY_ALERT_DONE_NOTIF, settings.doneNotificationEnabled)
+                putBoolean(KEY_ALERT_LIVE_NOTIF, settings.liveNotificationEnabled)
+            }
     }
 
     fun readAlertSettings(context: Context): TimerAlertSettings {

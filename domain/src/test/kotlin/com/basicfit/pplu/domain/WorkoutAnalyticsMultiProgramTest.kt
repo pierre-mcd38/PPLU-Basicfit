@@ -409,4 +409,131 @@ class WorkoutAnalyticsMultiProgramTest {
         assertEquals(6, ululActive.nextWorkoutIdx)
         assertEquals("UPPER B", ululActive.nextWorkoutShortTab)
     }
+
+    @Test
+    fun midWeekTransitionKeepsEightWeekTrend28DayCalendarStreakAnd7DayVolume() {
+        // Sunday 2026-12-13 (end of current week after Mon PPL+U, Thu & Sat UL+UL)
+        val now = millisAt("2026-12-13", 20)
+        val previousWeeksLogs = (1..8).map { weeksAgo ->
+            val date = LocalDate.parse("2026-12-07").minusWeeks(weeksAgo.toLong())
+            WorkoutSessionLog(
+                id = "pplu_w$weeksAgo",
+                workoutIdx = (weeksAgo - 1) % 4,
+                completedAtMs = millisAt(date.toString(), 18),
+                dateLabel = "${date.dayOfMonth}/${date.monthValue}/26",
+                durationMin = 48,
+                completedSets = 18,
+                totalSets = 18,
+                exercisesCount = 6,
+                totalVolumeKg = 4500.0
+            )
+        }
+        val currentWeekMixed = listOf(
+            WorkoutSessionLog(
+                id = "cw_mon_push",
+                workoutIdx = 0,
+                completedAtMs = millisAt("2026-12-07", 18),
+                dateLabel = "07/12/26",
+                durationMin = 45,
+                completedSets = 18,
+                totalSets = 18,
+                exercisesCount = 6,
+                totalVolumeKg = 4000.0,
+                setsByVolumeGroup = mapOf(0 to 6, 2 to 6, 4 to 6)
+            ),
+            WorkoutSessionLog(
+                id = "cw_thu_upper_a",
+                workoutIdx = 4,
+                completedAtMs = millisAt("2026-12-10", 18),
+                dateLabel = "10/12/26",
+                durationMin = 55,
+                completedSets = 21,
+                totalSets = 21,
+                exercisesCount = 7,
+                totalVolumeKg = 5200.0,
+                setsByVolumeGroup = mapOf(0 to 6, 1 to 6, 2 to 3, 3 to 3, 4 to 3)
+            ),
+            WorkoutSessionLog(
+                id = "cw_sat_lower_a",
+                workoutIdx = 5,
+                completedAtMs = millisAt("2026-12-12", 10),
+                dateLabel = "12/12/26",
+                durationMin = 50,
+                completedSets = 18,
+                totalSets = 18,
+                exercisesCount = 6,
+                totalVolumeKg = 6000.0,
+                setsByVolumeGroup = mapOf(5 to 9, 6 to 9)
+            )
+        )
+        val snap = BackupMigrator.createEmptySnapshot().copy(sessionLogs = previousWeeksLogs + currentWeekMixed)
+
+        val ppluDash = WorkoutAnalyticsEngine.computeDashboard(snap, now, zone, TrainingProgram.PPL_U)
+        val ululDash = WorkoutAnalyticsEngine.computeDashboard(snap, now, zone, TrainingProgram.UL_UL)
+
+        assertEquals(9, ppluDash.streakWeeks)
+        assertEquals(9, ululDash.streakWeeks)
+        assertEquals(8, ppluDash.weeklyTrend.size)
+        assertEquals(3, ppluDash.weeklyTrend.last().sessionsCount)
+        assertEquals(ppluDash.weeklyTrend, ululDash.weeklyTrend)
+
+        assertEquals(28, ppluDash.calendarDays.size)
+        assertEquals(ppluDash.calendarDays, ululDash.calendarDays)
+        assertEquals(listOf(0), ppluDash.calendarDays.first { it.epochDay == LocalDate.parse("2026-12-07").toEpochDay() }.workoutIndices)
+        assertEquals(listOf(4), ppluDash.calendarDays.first { it.epochDay == LocalDate.parse("2026-12-10").toEpochDay() }.workoutIndices)
+        assertEquals(listOf(5), ppluDash.calendarDays.first { it.epochDay == LocalDate.parse("2026-12-12").toEpochDay() }.workoutIndices)
+
+        assertEquals(15200.0, ppluDash.volume7DaysKg, 0.01)
+        assertEquals(ppluDash.volume7DaysKg, ululDash.volume7DaysKg, 0.01)
+        assertEquals(listOf(12, 6, 9, 3, 9, 9, 9), ppluDash.weeklyVolume.map { it.actualSets })
+        assertEquals(listOf(12, 6, 9, 3, 9, 9, 9), ululDash.weeklyVolume.map { it.actualSets })
+        assertEquals(78, ppluDash.weeklyVolume.sumOf { it.targetSets })
+        assertEquals(75, ululDash.weeklyVolume.sumOf { it.targetSets })
+    }
+
+    @Test
+    fun personalRecordsNeverDuplicateExerciseAcrossMultipleSharedSlots() {
+        val snap = BackupMigrator.createEmptySnapshot().copy(
+            exercisePerformances = mapOf(
+                // Shared across 4 slots: PUSH (0_2_1), UPPER (3_0_0), UPPER A (4_2_1), UPPER B (6_0_0)
+                "incline_press_db" to ExercisePerformance(
+                    history = listOf(
+                        HistoryEntry(date = "22/12/26", sets = listOf(ArchivedSetEntry("38", "8")), workoutIdx = 6),
+                        HistoryEntry(date = "18/12/26", sets = listOf(ArchivedSetEntry("36", "8")), workoutIdx = 4),
+                        HistoryEntry(date = "14/12/26", sets = listOf(ArchivedSetEntry("34", "8")), workoutIdx = 3),
+                        HistoryEntry(date = "10/12/26", sets = listOf(ArchivedSetEntry("32", "8")), workoutIdx = 0)
+                    )
+                ),
+                // Shared across 4 slots with mixed 1:1 / 2:1 pulley ratios
+                "lateral_raise_cable" to ExercisePerformance(
+                    pulleyRatio = 2,
+                    history = listOf(
+                        HistoryEntry(date = "21/12/26", sets = listOf(ArchivedSetEntry("24", "12")), pulleyRatio = 2, workoutIdx = 4),
+                        HistoryEntry(date = "12/12/26", sets = listOf(ArchivedSetEntry("10", "12")), pulleyRatio = 1, workoutIdx = 0)
+                    )
+                )
+            )
+        )
+
+        val ppluRecords = WorkoutAnalyticsEngine.computePersonalRecords(snap, TrainingProgram.PPL_U).groups.flatMap { it.records }
+        val ululRecords = WorkoutAnalyticsEngine.computePersonalRecords(snap, TrainingProgram.UL_UL).groups.flatMap { it.records }
+
+        assertEquals(2, ppluRecords.size)
+        assertEquals(2, ululRecords.size)
+        assertEquals(ppluRecords.size, ppluRecords.map { it.exerciseId }.distinct().size)
+        assertEquals(ululRecords.size, ululRecords.map { it.exerciseId }.distinct().size)
+
+        assertEquals(38.0, ppluRecords.first { it.exerciseId == "incline_press_db" }.bestWeightKg, 0.01)
+        assertEquals(38.0, ululRecords.first { it.exerciseId == "incline_press_db" }.bestWeightKg, 0.01)
+        assertEquals(3, ppluRecords.first { it.exerciseId == "incline_press_db" }.workoutIdx)
+        assertEquals(6, ululRecords.first { it.exerciseId == "incline_press_db" }.workoutIdx)
+
+        // Normalized to active pulleyRatio (2:1): 24 kg (2:1) > 10 kg (1:1 -> 20 kg 2:1)
+        assertEquals(24.0, ppluRecords.first { it.exerciseId == "lateral_raise_cable" }.bestWeightKg, 0.01)
+        assertEquals(24.0, ululRecords.first { it.exerciseId == "lateral_raise_cable" }.bestWeightKg, 0.01)
+        assertEquals(2, ppluRecords.first { it.exerciseId == "lateral_raise_cable" }.pulleyRatio)
+        assertEquals(2, ululRecords.first { it.exerciseId == "lateral_raise_cable" }.pulleyRatio)
+        assertEquals(0, ppluRecords.first { it.exerciseId == "lateral_raise_cable" }.workoutIdx)
+        assertEquals(4, ululRecords.first { it.exerciseId == "lateral_raise_cable" }.workoutIdx)
+    }
 }

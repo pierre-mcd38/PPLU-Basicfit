@@ -86,4 +86,18 @@ class AppShortcutUpdaterTest {
         assertEquals(R.drawable.ic_shortcut_pull, AppShortcutUpdater.resolveShortcutIconRes("lower_b", 3))
         assertEquals(R.drawable.ic_shortcut_push, AppShortcutUpdater.resolveShortcutIconRes("custom_5th", 4))
     }
+
+    @Test
+    fun shortcutIdForWorkoutAndReportShortcutUsedHandleValidAndInvalidIndices() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals("shortcut_push", AppShortcutUpdater.shortcutIdForWorkout("push"))
+        assertEquals("shortcut_upper_a", AppShortcutUpdater.shortcutIdForWorkout("upper_a"))
+
+        AppShortcutUpdater.syncShortcuts(context, TrainingProgram.UL_UL)
+        AppShortcutUpdater.reportShortcutUsed(context, 4)
+        AppShortcutUpdater.reportShortcutUsed(context, 0)
+        // Invalid indices must be safely ignored without throwing
+        AppShortcutUpdater.reportShortcutUsed(context, -1)
+        AppShortcutUpdater.reportShortcutUsed(context, 999)
+    }
 }

@@ -98,4 +98,41 @@ class WidgetStateAndRefreshTest {
         )
         assertEquals(fallback, selectedFromBlank)
     }
+
+    @Test
+    fun widgetStateCodecPreservesUlUlProgramAndDefaultsLegacyJsonToPplU() {
+        val ulul = sampleSummary(
+            nextWorkoutIdx = 4,
+            isSessionInProgress = false,
+            doneSets = 0,
+            streakStatus = StreakStatus.SECURED_THIS_WEEK
+        ).copy(
+            nextWorkoutShortTab = "UPPER A",
+            completedWorkoutIndicesThisWeek = setOf(4, 5),
+            activeProgramId = "ul_ul"
+        )
+        val decodedUlUl = WidgetStateCodec.decode(WidgetStateCodec.encode(ulul))
+        assertEquals(ulul, decodedUlUl)
+        assertEquals("ul_ul", decodedUlUl?.activeProgramId)
+
+        val legacyWithoutProgramId = """
+            {
+              "nextWorkoutIdx": 1,
+              "nextWorkoutShortTab": "PULL",
+              "nextWorkoutTitle": "Dos",
+              "nextWorkoutSubTab": "6 Exos",
+              "isSessionInProgress": false,
+              "inProgressDoneSets": 0,
+              "inProgressTotalSets": 18,
+              "streakWeeks": 3,
+              "streakStatus": "SECURED_THIS_WEEK",
+              "sessionsThisWeek": 1,
+              "completedWorkoutIndicesThisWeek": [0],
+              "lastSessionDateLabel": "10/12/26"
+            }
+        """.trimIndent()
+        val decodedLegacy = WidgetStateCodec.decode(legacyWithoutProgramId)
+        assertEquals("ppl_u", decodedLegacy?.activeProgramId)
+        assertEquals(1, decodedLegacy?.nextWorkoutIdx)
+    }
 }

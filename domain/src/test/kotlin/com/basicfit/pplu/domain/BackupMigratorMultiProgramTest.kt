@@ -176,4 +176,55 @@ class BackupMigratorMultiProgramTest {
         assertEquals(1, duplicateNulls.size)
         assertEquals(null, duplicateNulls.single().workoutIdx)
     }
+
+    @Test
+    fun legacyV5V6V7V8DefaultToPplUAndMergeCleanlyIntoUlUlSnapshot() {
+        val localUlUl = BackupMigrator.parseAndPrepareImport(
+            """
+            {
+              "version": 9,
+              "updatedAt": 2000,
+              "activeProgram": "ul_ul",
+              "selectedVariants": {"4_0": 1},
+              "exerciseOrder": {"4": [1, 0, 2, 3, 4, 5, 6]},
+              "exercisePerformances": {
+                "chest_press_machine": {
+                  "lastSets": [{"kg": "90", "reps": "8"}],
+                  "lastDate": "24/12/26",
+                  "history": [{"date": "24/12/26", "sets": [{"kg": "90", "reps": "8"}], "workoutIdx": 4}]
+                }
+              },
+              "sessionDrafts": {
+                "4_0_1": {"currentSets": [{"kg": "40", "reps": "8", "done": true}]}
+              },
+              "sessionLogs": [
+                {"id": "4_2000", "workoutIdx": 4, "completedAtMs": 2000, "dateLabel": "24/12/26", "completedSets": 21, "totalSets": 21, "exercisesCount": 7}
+              ]
+            }
+            """.trimIndent()
+        ).getOrThrow().snapshot
+
+        val legacyBackups = listOf(
+            """{"version": 5, "updatedAt": 1100, "selectedVariants": {"0_1": 1}, "records": {"0_1_1": {"note": "v5"}}}""",
+            """{"version": 6, "updatedAt": 1200, "records": {"0_4_0": {"history": [{"date": "05/12/26", "sets": [{"kg": "35", "reps": "10"}]}]}}}""",
+            """{"version": 7, "updatedAt": 1300, "records": {"3_6_2": {"history": [{"date": "10/12/26", "sets": [{"kg": "37.5", "reps": "10"}]}]}}}""",
+            """{"version": 8, "updatedAt": 2100, "records": {"0_0_0": {"history": [{"date": "15/12/26", "sets": [{"kg": "82.5", "reps": "8"}]}]}}, "sessionDrafts": {}, "sessionLogs": [{"id": "0_2100", "workoutIdx": 0, "completedAtMs": 2100, "dateLabel": "15/12/26", "completedSets": 18, "totalSets": 18, "exercisesCount": 6}]}"""
+        )
+
+        var merged = localUlUl
+        legacyBackups.forEach { raw ->
+            val prepared = BackupMigrator.parseAndPrepareImport(raw).getOrThrow()
+            assertEquals(TrainingProgram.PPL_U, prepared.preview.activeProgram)
+            merged = BackupMigrator.mergeSnapshots(merged, prepared.snapshot)
+        }
+
+        assertEquals(TrainingProgram.UL_UL, merged.resolvedActiveProgram())
+        assertEquals(1, merged.selectedVariants["4_0"])
+        assertEquals(0, merged.selectedVariants["0_2"])
+        assertEquals(listOf(1, 0, 2, 3, 4, 5, 6), merged.exerciseOrder["4"])
+        assertEquals("40", merged.recordFor(4, 0, 1).currentSets[0].kg)
+        assertEquals(listOf("24/12/26", "15/12/26"), merged.recordFor(0, 0, 0).history.map { it.date })
+        assertEquals(listOf("10/12/26", "05/12/26"), merged.recordFor(0, 5, 0).history.map { it.date })
+        assertEquals(setOf("4_2000", "0_2100"), merged.sessionLogs.map { it.id }.toSet())
+    }
 }

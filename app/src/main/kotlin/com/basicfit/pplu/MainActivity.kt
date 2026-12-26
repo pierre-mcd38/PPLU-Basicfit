@@ -79,6 +79,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.basicfit.pplu.domain.model.WorkoutPlan
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
+import com.basicfit.pplu.platform.shortcut.AppShortcutUpdater
 import com.basicfit.pplu.ui.components.FloatingTimerBar
 import com.basicfit.pplu.ui.story.RecapStoryBottomSheet
 import com.basicfit.pplu.ui.story.StoryPreviewBottomSheet
@@ -106,6 +107,7 @@ class MainActivity : ComponentActivity() {
         )
         appContainer = (application as PpluApplication).container
         extractWorkoutIdx(intent)?.let { idx ->
+            AppShortcutUpdater.reportShortcutUsed(this, idx)
             deepLinkWorkoutFlow.value = System.nanoTime() to idx
         }
 
@@ -130,6 +132,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         extractWorkoutIdx(intent)?.let { idx ->
+            AppShortcutUpdater.reportShortcutUsed(this, idx)
             deepLinkWorkoutFlow.value = System.nanoTime() to idx
         }
     }

@@ -41,6 +41,8 @@ object AppShortcutUpdater {
         else -> FALLBACK_ICONS[position.coerceAtLeast(0) % FALLBACK_ICONS.size]
     }
 
+    fun shortcutIdForWorkout(workoutId: String): String = "shortcut_$workoutId"
+
     fun buildDynamicShortcuts(
         context: Context,
         activeProgram: TrainingProgram,
@@ -51,13 +53,23 @@ object AppShortcutUpdater {
         return indices.mapIndexedNotNull { pos, globalIdx ->
             val workout = PpluProgram.workoutAt(globalIdx) ?: return@mapIndexedNotNull null
             val iconRes = resolveShortcutIconRes(workout.id, pos)
-            ShortcutInfoCompat.Builder(context, "shortcut_${workout.id}")
+            ShortcutInfoCompat.Builder(context, shortcutIdForWorkout(workout.id))
                 .setShortLabel(workout.shortTab)
                 .setLongLabel("Séance ${pos + 1} : ${workout.shortTab}")
                 .setRank(pos)
                 .setIcon(IconCompat.createWithResource(context, iconRes))
                 .setIntent(MainActivity.createOpenWorkoutIntent(context, globalIdx))
                 .build()
+        }
+    }
+
+    fun reportShortcutUsed(context: Context, workoutIdx: Int) {
+        val workout = PpluProgram.workoutAt(workoutIdx) ?: return
+        val appCtx = context.applicationContext
+        runCatching {
+            ShortcutManagerCompat.reportShortcutUsed(appCtx, shortcutIdForWorkout(workout.id))
+        }.onFailure { err ->
+            Log.w(TAG, "Failed to report shortcut usage for ${workout.id}", err)
         }
     }
 
