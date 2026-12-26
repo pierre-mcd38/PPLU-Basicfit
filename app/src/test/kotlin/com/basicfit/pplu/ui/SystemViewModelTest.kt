@@ -361,13 +361,19 @@ class SystemViewModelTest {
         nm.notify(RestTimerService.ONGOING_NOTIF_ID, dummyNotif)
 
         viewModel.setTimerDoneNotificationEnabled(false)
-        awaitCondition { !viewModel.uiState.value.timerAlerts.doneNotificationEnabled }
+        awaitCondition {
+            !viewModel.uiState.value.timerAlerts.doneNotificationEnabled &&
+                org.robolectric.Shadows.shadowOf(nm).getNotification(RestTimerService.DONE_NOTIF_ID) == null
+        }
         assertFalse(RestTimerService.readAlertSettings(context).doneNotificationEnabled)
         assertTrue(RestTimerService.readAlertSettings(context).liveNotificationEnabled)
         assertNull(org.robolectric.Shadows.shadowOf(nm).getNotification(RestTimerService.DONE_NOTIF_ID))
 
         viewModel.setTimerLiveNotificationEnabled(false)
-        awaitCondition { !viewModel.uiState.value.timerAlerts.liveNotificationEnabled }
+        awaitCondition {
+            !viewModel.uiState.value.timerAlerts.liveNotificationEnabled &&
+                org.robolectric.Shadows.shadowOf(nm).getNotification(RestTimerService.ONGOING_NOTIF_ID) == null
+        }
         assertFalse(RestTimerService.readAlertSettings(context).doneNotificationEnabled)
         assertFalse(RestTimerService.readAlertSettings(context).liveNotificationEnabled)
         assertNull(org.robolectric.Shadows.shadowOf(nm).getNotification(RestTimerService.ONGOING_NOTIF_ID))
