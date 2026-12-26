@@ -164,7 +164,7 @@ fun WorkoutScreen(
                                     shape = RoundedCornerShape(999.dp),
                                     color = ObsidianColors.SurfaceVariant,
                                     border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
-                                    modifier = Modifier.clickable { viewModel.resetOrder(wIdx) }
+                                    modifier = Modifier.clickable { viewModel.exerciseEditor.resetOrder(wIdx) }
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -362,8 +362,8 @@ fun WorkoutScreen(
                 variantHasHistory = variantHasHistory,
                 record = rec,
                 deloadConfig = state.deloadConfig,
-                onSelectVariant = { nextV -> viewModel.setVariant(wIdx, origIdx, nextV) },
-                onMoveOrder = { delta -> viewModel.moveExercise(wIdx, posIdx, delta) },
+                onSelectVariant = { nextV -> viewModel.exerciseEditor.setVariant(wIdx, origIdx, nextV) },
+                onMoveOrder = { delta -> viewModel.exerciseEditor.moveExercise(wIdx, posIdx, delta) },
                 onStartRestTimer = { secs -> viewModel.startRestTimer(secs) },
                 onOpenWarmup = {
                     warmupTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
@@ -371,29 +371,29 @@ fun WorkoutScreen(
                 onOpenPlateCalculator = {
                     plateTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
                 },
-                onSetPulleyRatio = { ratio -> viewModel.setPulleyRatio(wIdx, origIdx, vIdx, ratio) },
-                onPrefillSets = { viewModel.prefillFromLastSession(wIdx, origIdx, vIdx) },
-                onApplyProgressionTarget = { viewModel.applyProgressionTarget(wIdx, origIdx, vIdx) },
+                onSetPulleyRatio = { ratio -> viewModel.exerciseEditor.setPulleyRatio(wIdx, origIdx, vIdx, ratio) },
+                onPrefillSets = { viewModel.exerciseEditor.prefillFromLastSession(wIdx, origIdx, vIdx) },
+                onApplyProgressionTarget = { viewModel.exerciseEditor.applyProgressionTarget(wIdx, origIdx, vIdx) },
                 onOpenHistory = {
                     historyTarget = ExerciseTarget(wIdx, origIdx, posIdx, vIdx)
                 },
                 onRequestClearSets = {
-                    viewModel.clearCurrentSets(wIdx, origIdx, vIdx)
+                    viewModel.exerciseEditor.clearCurrentSets(wIdx, origIdx, vIdx)
                 },
                 onUpdateSetMetric = { sIdx, kg, reps ->
-                    viewModel.updateSetMetric(wIdx, origIdx, vIdx, sIdx, kg, reps)
+                    viewModel.exerciseEditor.updateSetMetric(wIdx, origIdx, vIdx, sIdx, kg, reps)
                 },
                 onStepSetMetric = { sIdx, kg, reps ->
-                    viewModel.updateSetMetric(wIdx, origIdx, vIdx, sIdx, kg, reps, immediate = true)
+                    viewModel.exerciseEditor.updateSetMetric(wIdx, origIdx, vIdx, sIdx, kg, reps, immediate = true)
                 },
                 onToggleSetDone = { sIdx ->
-                    viewModel.toggleSetDone(wIdx, origIdx, vIdx, sIdx)
+                    viewModel.exerciseEditor.toggleSetDone(wIdx, origIdx, vIdx, sIdx)
                 },
                 onSelectFeeling = { feeling ->
-                    viewModel.setCurrentFeeling(wIdx, origIdx, vIdx, feeling)
+                    viewModel.exerciseEditor.setCurrentFeeling(wIdx, origIdx, vIdx, feeling)
                 },
                 onEnableDeload = { showDeloadDialog = true },
-                onUpdateNote = { note -> viewModel.updateNote(wIdx, origIdx, vIdx, note) }
+                onUpdateNote = { note -> viewModel.exerciseEditor.updateNote(wIdx, origIdx, vIdx, note) }
             )
         }
 
@@ -476,10 +476,10 @@ fun WorkoutScreen(
                 barCategory = barCategory,
                 initialBarWeightKg = barWeightKg,
                 onBarWeightChanged = { category, weightKg ->
-                    viewModel.setPlateBarWeight(category, weightKg)
+                    viewModel.exerciseEditor.setPlateBarWeight(category, weightKg)
                 },
                 onApplyWeightToSets = { weightKg ->
-                    viewModel.applyWeightToOpenSets(target.workoutIdx, target.origIdx, target.variantIdx, weightKg)
+                    viewModel.exerciseEditor.applyWeightToOpenSets(target.workoutIdx, target.origIdx, target.variantIdx, weightKg)
                 },
                 onDismiss = { plateTarget = null }
             )
@@ -500,10 +500,10 @@ fun WorkoutScreen(
                 record = rec,
                 messages = viewModel.historySheetMessages,
                 onRestoreEntry = { hIdx ->
-                    viewModel.restoreHistoryEntry(target.workoutIdx, target.origIdx, target.variantIdx, hIdx)
+                    viewModel.exerciseEditor.restoreHistoryEntry(target.workoutIdx, target.origIdx, target.variantIdx, hIdx)
                 },
                 onDeleteEntry = { hIdx ->
-                    viewModel.deleteHistoryEntry(target.workoutIdx, target.origIdx, target.variantIdx, hIdx)
+                    viewModel.exerciseEditor.deleteHistoryEntry(target.workoutIdx, target.origIdx, target.variantIdx, hIdx)
                 },
                 onDismiss = { historyTarget = null }
             )

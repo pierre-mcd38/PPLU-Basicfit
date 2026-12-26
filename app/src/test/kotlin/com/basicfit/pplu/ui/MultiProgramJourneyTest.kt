@@ -78,7 +78,7 @@ class MultiProgramJourneyTest {
         db = Room.inMemoryDatabaseBuilder(context, PpluDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = WorkoutRepository(db.ppluDao())
+        repository = WorkoutRepository(db)
         preferencesStore = UserPreferencesStore(context)
         runBlocking {
             (context.applicationContext as? PpluApplication)?.awaitStartupSyncForTest()
@@ -137,9 +137,9 @@ class MultiProgramJourneyTest {
         setsCount: Int = 3
     ) {
         for (setIdx in 0 until setsCount) {
-            workoutVm.updateSetMetric(workoutIdx, origIdx, variantIdx, setIdx, kg = kg, immediate = true)
-            workoutVm.updateSetMetric(workoutIdx, origIdx, variantIdx, setIdx, reps = reps, immediate = true)
-            workoutVm.toggleSetDone(workoutIdx, origIdx, variantIdx, setIdx)
+            workoutVm.exerciseEditor.updateSetMetric(workoutIdx, origIdx, variantIdx, setIdx, kg = kg, immediate = true)
+            workoutVm.exerciseEditor.updateSetMetric(workoutIdx, origIdx, variantIdx, setIdx, reps = reps, immediate = true)
+            workoutVm.exerciseEditor.toggleSetDone(workoutIdx, origIdx, variantIdx, setIdx)
         }
         awaitCondition {
             val cur = workoutVm.uiState.value.snapshot.recordFor(workoutIdx, origIdx, variantIdx).currentSets
@@ -150,7 +150,7 @@ class MultiProgramJourneyTest {
     }
 
     private fun updateNoteAndAwait(workoutIdx: Int, origIdx: Int, variantIdx: Int, note: String) {
-        workoutVm.updateNote(workoutIdx, origIdx, variantIdx, note)
+        workoutVm.exerciseEditor.updateNote(workoutIdx, origIdx, variantIdx, note)
         mainDispatcher.scheduler.advanceTimeBy(300L)
         mainDispatcher.scheduler.runCurrent()
         awaitCondition {
@@ -177,7 +177,7 @@ class MultiProgramJourneyTest {
             fillAndCompleteSets(0, 0, 0, kg = "80", reps = "8")
             updateNoteAndAwait(0, 0, 0, "Siège cran 3")
 
-            workoutVm.setPulleyRatio(0, 3, 0, 2)
+            workoutVm.exerciseEditor.setPulleyRatio(0, 3, 0, 2)
             awaitCondition { workoutVm.uiState.value.snapshot.recordFor(0, 3, 0).pulleyRatio == 2 }
             fillAndCompleteSets(0, 3, 0, kg = "20", reps = "12")
             updateNoteAndAwait(0, 3, 0, "Poulie droite Matrix")
@@ -195,7 +195,7 @@ class MultiProgramJourneyTest {
             verifyUpperASharedStateAndAdvice()
 
             // 3. Progress in UL + UL (UPPER A) and archive
-            workoutVm.applyProgressionTarget(4, 0, 0)
+            workoutVm.exerciseEditor.applyProgressionTarget(4, 0, 0)
             awaitCondition {
                 val s0 = workoutVm.uiState.value.snapshot.recordFor(4, 0, 0).currentSets.getOrNull(0)
                 s0?.kg == "82.5" && s0.reps == "6"
@@ -264,7 +264,7 @@ class MultiProgramJourneyTest {
         ) as ProgressionAdvice.UpWeight
         assertEquals(85.0, pushChestAdvice.nextKg ?: 0.0, 0.01)
 
-        workoutVm.applyProgressionTarget(0, 0, 0)
+        workoutVm.exerciseEditor.applyProgressionTarget(0, 0, 0)
         awaitCondition {
             val s0 = workoutVm.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)
             s0?.kg == "85" && s0.reps == "6"
@@ -317,7 +317,7 @@ class MultiProgramJourneyTest {
             assertEquals(75, afterSwitch.analytics.weeklyVolume.sumOf { it.targetSets })
 
             // Archive UPPER A (4): same chest_press load (no false PR), higher incline_press_db (true PR)
-            workoutVm.setVariant(4, 2, 1)
+            workoutVm.exerciseEditor.setVariant(4, 2, 1)
             awaitCondition { workoutVm.uiState.value.snapshot.selectedVariants["4_2"] == 1 }
             fillAndCompleteSets(4, 0, 0, kg = "80", reps = "8")
             fillAndCompleteSets(4, 2, 1, kg = "36", reps = "10")
@@ -375,7 +375,7 @@ class MultiProgramJourneyTest {
             awaitCondition { workoutVm.uiState.value.activeProgram == TrainingProgram.UL_UL }
 
             // Apply Deload target on UPPER A (4, 0, 0): 80 * 0.85 = 68 -> snapped to 2.5 kg = 67.5 kg
-            workoutVm.applyProgressionTarget(4, 0, 0)
+            workoutVm.exerciseEditor.applyProgressionTarget(4, 0, 0)
             awaitCondition {
                 workoutVm.uiState.value.snapshot.recordFor(4, 0, 0).currentSets.getOrNull(0)?.kg == "67.5"
             }

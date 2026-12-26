@@ -46,18 +46,17 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 ```text
 ├── domain/                          # Kotlin JVM pur (zéro dépendance Android)
 │   └── src/main/kotlin/com/basicfit/pplu/domain/
-│       ├── program/PpluProgram.kt   # Catalogue multi-programmes (PPL + U, UL + UL, extensible N séances)
+│       ├── program/                 # Catalogue modulaire (PpluProgram, séances PPL+U/UL+UL, règles/volumes, requêtes)
 │       ├── model/                   # Modèles programme, suivi et calculs
-│       └── logic/                   # ProgressionEngine, WarmupCalculator, PulleyCalculator,
-│                                    # PlateCalculator, SetValidationEngine,
-│                                    # WorkoutAnalyticsEngine, BackupMigrator (v5 -> v6 -> v7 -> v8 -> v9)
+│       └── logic/                   # Progression, échauffement, poulies, disques, validation/archivage/PR,
+│                                    # analytique et migration/fusion JSON (v5 -> v6 -> v7 -> v8 -> v9)
 ├── app/                             # Application Android Jetpack Compose Material 3
 │   └── src/main/kotlin/com/basicfit/pplu/
-│       ├── data/                    # Room v5 (DAO, entités par exercice + brouillons, migrations), DataStore, Repository
-│       ├── platform/                # timer/ (RestTimerService + Now Bar), health/ (Health Connect),
+│       ├── data/                    # Room v5 (WorkoutConfigDao, SessionLogDao, ExerciseDataDao + PpluLocalStore), DataStore, Repository
+│       ├── platform/                # timer/ (StateMachine, Coordinator, Service + Now Bar), health/ (Health Connect),
 │       │                            # widget/ (Glance 4 formats), share/ (Story, JSON, auto-backup SAF)
-│       └── ui/                      # Écrans Compose (workout/, system/, story/, components/, theme/)
-├── config/detekt/                   # Règles qualité Detekt
+│       └── ui/                      # Écrans Compose (workout/ + WorkoutExerciseEditor, system/, story/, components/, theme/)
+├── config/detekt/                   # Règles qualité Detekt (zéro exception dans les baselines)
 └── .github/workflows/
     └── build-android.yml            # CI/CD parallèle (push & PR) : qualité (tests/JaCoCo/Lint/Detekt/Sonar) + APK -> Release auto sur main
 ```

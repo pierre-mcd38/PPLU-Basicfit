@@ -76,13 +76,13 @@ class PpluDatabaseMigrationTest {
             .build()
 
         try {
-            val repo = WorkoutRepository(migratedDb.ppluDao())
+            val repo = WorkoutRepository(migratedDb)
             val snapshot = repo.getSnapshot()
             assertEquals(1, snapshot.selectedVariants["0_0"])
             assertEquals("Banc cran 2", snapshot.recordFor(0, 0, 1).note)
             assertEquals("35", snapshot.recordFor(0, 0, 1).currentSets.firstOrNull()?.kg)
 
-            migratedDb.ppluDao().upsertSessionLog(
+            migratedDb.sessionLogDao().upsertSessionLog(
                 WorkoutSessionLogEntity(
                     id = "0_1765300000000",
                     workoutIdx = 0,
@@ -150,7 +150,7 @@ class PpluDatabaseMigrationTest {
             .build()
 
         try {
-            val repo = WorkoutRepository(migratedDb.ppluDao())
+            val repo = WorkoutRepository(migratedDb)
             val snap = repo.getSnapshot()
             assertEquals("Haltères", snap.recordFor(0, 0, 0).note)
             assertEquals(false, snap.sessionLogs.single().isDeload)
@@ -201,7 +201,7 @@ class PpluDatabaseMigrationTest {
             .build()
 
         try {
-            val repo = WorkoutRepository(migratedDb.ppluDao())
+            val repo = WorkoutRepository(migratedDb)
             val snap = repo.getSnapshot()
             assertEquals(1, snap.sessionLogs.size)
             assertEquals(emptyList<SessionPrHighlight>(), snap.sessionLogs.single().prHighlights)
@@ -252,9 +252,8 @@ class PpluDatabaseMigrationTest {
             .build()
 
         try {
-            val dao = migratedDb.ppluDao()
-            assertEquals(9, dao.getMetadata()?.schemaVersion)
-            val snap = WorkoutRepository(dao).getSnapshot()
+            assertEquals(9, migratedDb.workoutConfigDao().getMetadata()?.schemaVersion)
+            val snap = WorkoutRepository(migratedDb).getSnapshot()
             assertEquals(9, snap.version)
             assertEquals(2, snap.exercisePerformances.size)
             assertEquals(2, snap.sessionDrafts.size)
@@ -378,7 +377,7 @@ class PpluDatabaseMigrationTest {
             .build()
 
         try {
-            val snap = WorkoutRepository(migratedDb.ppluDao()).getSnapshot()
+            val snap = WorkoutRepository(migratedDb).getSnapshot()
             assertEquals(9, snap.version)
             assertEquals(1, snap.selectedVariants["3_6"])
             assertEquals("Overhead unilatéral", snap.recordFor(3, 6, 1).note)

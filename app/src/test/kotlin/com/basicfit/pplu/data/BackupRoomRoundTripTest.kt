@@ -35,7 +35,7 @@ class BackupRoomRoundTripTest {
         db = Room.inMemoryDatabaseBuilder(context, PpluDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = WorkoutRepository(db.ppluDao())
+        repository = WorkoutRepository(db)
     }
 
     @After
@@ -233,10 +233,11 @@ class BackupRoomRoundTripTest {
 
     @Test
     fun outdatedRoomMetadataVersionTriggersNormalizationBeforeTargetedWrite() = runTest {
-        val dao = db.ppluDao()
-        dao.upsertMetadata(BackupMetadataEntity(id = 1, schemaVersion = 8, updatedAt = 1000L))
-        dao.upsertSelectedVariant(SelectedVariantEntity(workoutIdx = 0, exerciseOrigIdx = 2, variantIdx = 1))
-        dao.upsertExercisePerformance(
+        val configDao = db.workoutConfigDao()
+        val exerciseDao = db.exerciseDataDao()
+        configDao.upsertMetadata(BackupMetadataEntity(id = 1, schemaVersion = 8, updatedAt = 1000L))
+        configDao.upsertSelectedVariant(SelectedVariantEntity(workoutIdx = 0, exerciseOrigIdx = 2, variantIdx = 1))
+        exerciseDao.upsertExercisePerformance(
             ExercisePerformanceEntity(
                 exerciseId = "incline_press_db",
                 lastSetsJson = BackupRoomMapper.encodeArchivedSets(emptyList()),
@@ -249,7 +250,7 @@ class BackupRoomRoundTripTest {
 
         repository.updateSetMetric(0, 0, 0, 0, kg = "50")
 
-        assertEquals(9, dao.getMetadata()?.schemaVersion)
+        assertEquals(9, configDao.getMetadata()?.schemaVersion)
         val snap = repository.getSnapshot()
         assertEquals("Partagé PUSH/UPPER", snap.recordFor(0, 2, 1).note)
         assertEquals("Partagé PUSH/UPPER", snap.recordFor(3, 0, 0).note)

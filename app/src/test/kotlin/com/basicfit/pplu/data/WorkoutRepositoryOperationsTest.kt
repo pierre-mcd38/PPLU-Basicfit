@@ -37,7 +37,7 @@ class WorkoutRepositoryOperationsTest {
         db = Room.inMemoryDatabaseBuilder(context, PpluDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = WorkoutRepository(db.ppluDao())
+        repository = WorkoutRepository(db)
     }
 
     @After
@@ -237,13 +237,15 @@ class WorkoutRepositoryOperationsTest {
             ImportMode.REPLACE
         )
 
-        val dao = db.ppluDao()
-        val beforeOtherPerf = requireNotNull(dao.getExercisePerformance("lat_pulldown_machine"))
-        val beforeOtherHistory = dao.getHistoryForExercise("lat_pulldown_machine")
-        val beforeOtherDraft = requireNotNull(dao.getSlotDraft(1, 0, 0))
-        val beforeOtherSessionState = requireNotNull(dao.getSessionState(1))
-        val beforeOtherOrder = requireNotNull(dao.getWorkoutOrder(1))
-        val beforeUnselectedVariant = requireNotNull(dao.getExercisePerformance("flat_bench_db"))
+        val configDao = db.workoutConfigDao()
+        val sessionLogDao = db.sessionLogDao()
+        val exerciseDao = db.exerciseDataDao()
+        val beforeOtherPerf = requireNotNull(exerciseDao.getExercisePerformance("lat_pulldown_machine"))
+        val beforeOtherHistory = exerciseDao.getHistoryForExercise("lat_pulldown_machine")
+        val beforeOtherDraft = requireNotNull(exerciseDao.getSlotDraft(1, 0, 0))
+        val beforeOtherSessionState = requireNotNull(sessionLogDao.getSessionState(1))
+        val beforeOtherOrder = requireNotNull(configDao.getWorkoutOrder(1))
+        val beforeUnselectedVariant = requireNotNull(exerciseDao.getExercisePerformance("flat_bench_db"))
         assertEquals(2, beforeOtherHistory.size)
 
         val archiveRes = repository.archiveWorkoutSession(0)
@@ -251,19 +253,19 @@ class WorkoutRepositoryOperationsTest {
         val createdLog = requireNotNull(archiveRes.createdLog)
 
         // Target workout 0 is archived, its session_state & draft are cleared
-        assertEquals(null, dao.getSessionState(0))
-        assertEquals(null, dao.getSlotDraft(0, 0, 0))
-        assertEquals(1, dao.getHistoryForExercise("chest_press_machine").size)
+        assertEquals(null, sessionLogDao.getSessionState(0))
+        assertEquals(null, exerciseDao.getSlotDraft(0, 0, 0))
+        assertEquals(1, exerciseDao.getHistoryForExercise("chest_press_machine").size)
 
         // Unrelated workout 1 rows (including SQLite auto-generated history IDs) & unselected 0_0_1 are untouched
-        assertEquals(beforeOtherPerf, dao.getExercisePerformance("lat_pulldown_machine"))
-        assertEquals(beforeOtherHistory, dao.getHistoryForExercise("lat_pulldown_machine"))
-        assertEquals(beforeOtherDraft, dao.getSlotDraft(1, 0, 0))
-        assertEquals(beforeOtherSessionState, dao.getSessionState(1))
-        assertEquals(beforeOtherOrder, dao.getWorkoutOrder(1))
-        assertEquals(beforeUnselectedVariant, dao.getExercisePerformance("flat_bench_db"))
+        assertEquals(beforeOtherPerf, exerciseDao.getExercisePerformance("lat_pulldown_machine"))
+        assertEquals(beforeOtherHistory, exerciseDao.getHistoryForExercise("lat_pulldown_machine"))
+        assertEquals(beforeOtherDraft, exerciseDao.getSlotDraft(1, 0, 0))
+        assertEquals(beforeOtherSessionState, sessionLogDao.getSessionState(1))
+        assertEquals(beforeOtherOrder, configDao.getWorkoutOrder(1))
+        assertEquals(beforeUnselectedVariant, exerciseDao.getExercisePerformance("flat_bench_db"))
 
-        val logs = dao.getSessionLogs()
+        val logs = sessionLogDao.getSessionLogs()
         assertEquals(2, logs.size)
         assertTrue(logs.any { it.id == createdLog.id })
         assertTrue(logs.any { it.id == "1_3500000" })

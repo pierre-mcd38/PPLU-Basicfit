@@ -1,16 +1,13 @@
 package com.basicfit.pplu.data.repository
 
 import com.basicfit.pplu.data.local.ExerciseHistoryReplacement
-import com.basicfit.pplu.data.local.PpluDao
-import com.basicfit.pplu.data.local.RoomSnapshotBundle
+import com.basicfit.pplu.data.local.PpluDatabase
+import com.basicfit.pplu.data.local.PpluLocalStore
 import com.basicfit.pplu.data.local.entities.BackupMetadataEntity
-import com.basicfit.pplu.data.local.entities.ExerciseHistoryEntryEntity
 import com.basicfit.pplu.data.local.entities.ExercisePerformanceEntity
 import com.basicfit.pplu.data.local.entities.SelectedVariantEntity
 import com.basicfit.pplu.data.local.entities.SessionStateEntity
 import com.basicfit.pplu.data.local.entities.WorkoutOrderEntity
-import com.basicfit.pplu.data.local.entities.WorkoutSessionLogEntity
-import com.basicfit.pplu.data.local.entities.WorkoutSlotDraftEntity
 import com.basicfit.pplu.data.mapper.BackupRoomMapper
 import com.basicfit.pplu.domain.logic.ArchiveSessionResult
 import com.basicfit.pplu.domain.logic.BackupMigrator
@@ -34,63 +31,24 @@ import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.model.WorkoutSlotDraft
 import com.basicfit.pplu.domain.program.PpluProgram
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-class WorkoutRepository(private val dao: PpluDao) {
+class WorkoutRepository(private val localStore: PpluLocalStore) {
 
+    constructor(database: PpluDatabase) : this(PpluLocalStore(database))
+
+    private val configDao = localStore.configDao
+    private val sessionLogDao = localStore.sessionLogDao
+    private val exerciseDataDao = localStore.exerciseDataDao
     private val writeMutex = Mutex()
 
-    val snapshotFlow: Flow<BackupSnapshot> = combine(
-        combine(
-            dao.observeMetadata(),
-            dao.observeWorkoutOrders(),
-            dao.observeSelectedVariants(),
-            dao.observeSessionStates()
-        ) { metadata, orders, variants, sessions ->
-            DataBundleLeft(metadata, orders, variants, sessions)
-        },
-        combine(
-            dao.observeExercisePerformances(),
-            dao.observeHistoryEntries(),
-            dao.observeSlotDrafts(),
-            dao.observeSessionLogs()
-        ) { performances, history, drafts, sessionLogs ->
-            DataBundleRight(performances, history, drafts, sessionLogs)
-        }
-    ) { left, right ->
-        val bundle = RoomSnapshotBundle(
-            metadata = left.metadata,
-            workoutOrders = left.orders,
-            selectedVariants = left.variants,
-            sessionStates = left.sessions,
-            exercisePerformances = right.performances,
-            historyEntries = right.history,
-            slotDrafts = right.drafts,
-            sessionLogs = right.sessionLogs
-        )
-        BackupRoomMapper.toDomainSnapshot(bundle)
-    }
+    val snapshotFlow: Flow<BackupSnapshot> =
+        localStore.observeSnapshotBundle().map(BackupRoomMapper::toDomainSnapshot)
 
-    private data class DataBundleLeft(
-        val metadata: BackupMetadataEntity?,
-        val orders: List<WorkoutOrderEntity>,
-        val variants: List<SelectedVariantEntity>,
-        val sessions: List<SessionStateEntity>
-    )
-
-    private data class DataBundleRight(
-        val performances: List<ExercisePerformanceEntity>,
-        val history: List<ExerciseHistoryEntryEntity>,
-        val drafts: List<WorkoutSlotDraftEntity>,
-        val sessionLogs: List<WorkoutSessionLogEntity>
-    )
-
-    suspend fun getSnapshot(): BackupSnapshot {
-        val bundle = dao.getSnapshotBundle()
-        return BackupRoomMapper.toDomainSnapshot(bundle)
-    }
+    suspend fun getSnapshot(): BackupSnapshot =
+        BackupRoomMapper.toDomainSnapshot(localStore.getSnapshotBundle())
 
     suspend fun exportJsonSnapshot(
         prettyPrint: Boolean = true,
@@ -109,8 +67,7 @@ class WorkoutRepository(private val dao: PpluDao) {
                     BackupMigrator.mergeSnapshots(local, prepared.snapshot)
                 }
             }
-            val bundle = BackupRoomMapper.toRoomBundle(targetSnapshot)
-            dao.replaceAllSnapshot(bundle)
+            localStore.replaceAllSnapshot(BackupRoomMapper.toRoomBundle(targetSnapshot))
             targetSnapshot
         }
 
@@ -118,13 +75,13 @@ class WorkoutRepository(private val dao: PpluDao) {
         ensureSchemaUpToDateLocked()
         val ex = PpluProgram.exerciseAt(workoutIdx, origIdx) ?: return@withLock
         val safeV = variantIdx.coerceIn(ex.variants.indices)
-        dao.upsertSelectedVariant(SelectedVariantEntity(workoutIdx, origIdx, safeV))
+        configDao.upsertSelectedVariant(SelectedVariantEntity(workoutIdx, origIdx, safeV))
         touchMetadata()
     }
 
     suspend fun moveExerciseOrder(workoutIdx: Int, posIdx: Int, delta: Int): Boolean = writeMutex.withLock {
         ensureSchemaUpToDateLocked()
-        val rawOrder = dao.getWorkoutOrder(workoutIdx)?.orderCsv
+        val rawOrder = configDao.getWorkoutOrder(workoutIdx)?.orderCsv
             ?.split(",")
             ?.mapNotNull { it.trim().toIntOrNull() }
         val order = (if (rawOrder != null && PpluProgram.isValidWorkoutOrder(workoutIdx, rawOrder)) {
@@ -138,7 +95,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         val tmp = order[posIdx]
         order[posIdx] = order[target]
         order[target] = tmp
-        dao.upsertWorkoutOrder(WorkoutOrderEntity(workoutIdx, order.joinToString(",")))
+        configDao.upsertWorkoutOrder(WorkoutOrderEntity(workoutIdx, order.joinToString(",")))
         touchMetadata()
         true
     }
@@ -146,7 +103,7 @@ class WorkoutRepository(private val dao: PpluDao) {
     suspend fun resetWorkoutOrder(workoutIdx: Int) = writeMutex.withLock {
         ensureSchemaUpToDateLocked()
         val def = PpluProgram.defaultOrder(workoutIdx)
-        dao.upsertWorkoutOrder(WorkoutOrderEntity(workoutIdx, def.joinToString(",")))
+        configDao.upsertWorkoutOrder(WorkoutOrderEntity(workoutIdx, def.joinToString(",")))
         touchMetadata()
     }
 
@@ -214,7 +171,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         val nextRatio = PulleyCalculator.normalizeRatio(ratio)
         val (updatedRec, convertedCount) = PulleyCalculator.applyPulleyRatioChange(rec, nextRatio)
 
-        dao.upsertExercisePerformance(
+        exerciseDataDao.upsertExercisePerformance(
             BackupRoomMapper.toExercisePerformanceEntity(exerciseId, updatedRec.toPerformance())
         )
         if (prevRatio != nextRatio) {
@@ -236,7 +193,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         val key = RecordKey(workoutIdx, origIdx, variantIdx)
         val exerciseId = PpluProgram.canonicalExerciseIdOrFallback(key)
         val rec = loadCompositeRecordLocked(key, ex.numSets, includeHistory = false)
-        dao.upsertExercisePerformance(
+        exerciseDataDao.upsertExercisePerformance(
             BackupRoomMapper.toExercisePerformanceEntity(exerciseId, rec.copy(note = note).toPerformance())
         )
         touchMetadata()
@@ -303,7 +260,7 @@ class WorkoutRepository(private val dao: PpluDao) {
         val key = RecordKey(workoutIdx, origIdx, variantIdx)
         val rec = loadCompositeRecordLocked(key, ex.numSets, includeHistory = false)
         val previousSets = rec.currentSets
-        dao.deleteSlotDraft(key.workoutIdx, key.exerciseOrigIdx, key.variantIdx)
+        exerciseDataDao.deleteSlotDraft(key.workoutIdx, key.exerciseOrigIdx, key.variantIdx)
         touchMetadata()
         previousSets
     }
@@ -386,8 +343,8 @@ class WorkoutRepository(private val dao: PpluDao) {
         val removed = rec.history[historyIdx]
         val nextHistory = rec.history.toMutableList().apply { removeAt(historyIdx) }
         val historyEntities = BackupRoomMapper.toHistoryEntryEntities(exerciseId, nextHistory)
-        dao.replaceHistoryForExercise(exerciseId, historyEntities)
-        dao.upsertExercisePerformance(
+        exerciseDataDao.replaceHistoryForExercise(exerciseId, historyEntities)
+        exerciseDataDao.upsertExercisePerformance(
             BackupRoomMapper.toExercisePerformanceEntity(exerciseId, rec.copy(history = nextHistory).toPerformance())
         )
         touchMetadata()
@@ -410,8 +367,8 @@ class WorkoutRepository(private val dao: PpluDao) {
             add(index.coerceIn(0, size), entry)
         }
         val historyEntities = BackupRoomMapper.toHistoryEntryEntities(exerciseId, nextHistory)
-        dao.replaceHistoryForExercise(exerciseId, historyEntities)
-        dao.upsertExercisePerformance(
+        exerciseDataDao.replaceHistoryForExercise(exerciseId, historyEntities)
+        exerciseDataDao.upsertExercisePerformance(
             BackupRoomMapper.toExercisePerformanceEntity(exerciseId, rec.copy(history = nextHistory).toPerformance())
         )
         touchMetadata()
@@ -419,25 +376,25 @@ class WorkoutRepository(private val dao: PpluDao) {
 
     suspend fun deleteSessionLog(logId: String) = writeMutex.withLock {
         ensureSchemaUpToDateLocked()
-        dao.deleteSessionLog(logId)
+        sessionLogDao.deleteSessionLog(logId)
         touchMetadata()
     }
 
     suspend fun restoreSessionLog(log: WorkoutSessionLog) = writeMutex.withLock {
         ensureSchemaUpToDateLocked()
-        dao.upsertSessionLog(BackupRoomMapper.toSessionLogEntity(log))
+        sessionLogDao.upsertSessionLog(BackupRoomMapper.toSessionLogEntity(log))
         touchMetadata()
     }
 
     suspend fun resetSessionTimer(workoutIdx: Int) = writeMutex.withLock {
         ensureSchemaUpToDateLocked()
-        dao.deleteSessionState(workoutIdx)
+        sessionLogDao.deleteSessionState(workoutIdx)
         touchMetadata()
     }
 
     suspend fun resetAllData() = writeMutex.withLock {
         val empty = BackupMigrator.createEmptySnapshot().copy(updatedAt = 0L)
-        dao.replaceAllSnapshot(BackupRoomMapper.toRoomBundle(empty))
+        localStore.replaceAllSnapshot(BackupRoomMapper.toRoomBundle(empty))
     }
 
     suspend fun archiveWorkoutSession(
@@ -463,7 +420,7 @@ class WorkoutRepository(private val dao: PpluDao) {
                     )
                 )
             }
-            dao.archiveSessionTargeted(
+            localStore.archiveSessionTargeted(
                 workoutIdx = workoutIdx,
                 updatedPerformances = updatedPerformances,
                 historyReplacements = historyReplacements,
@@ -485,9 +442,9 @@ class WorkoutRepository(private val dao: PpluDao) {
         includeHistory: Boolean
     ): ExerciseRecord {
         val exerciseId = PpluProgram.canonicalExerciseIdOrFallback(key)
-        val perfEntity = dao.getExercisePerformance(exerciseId)
-        val historyEntities = if (includeHistory) dao.getHistoryForExercise(exerciseId) else emptyList()
-        val draftEntity = dao.getSlotDraft(key.workoutIdx, key.exerciseOrigIdx, key.variantIdx)
+        val perfEntity = exerciseDataDao.getExercisePerformance(exerciseId)
+        val historyEntities = if (includeHistory) exerciseDataDao.getHistoryForExercise(exerciseId) else emptyList()
+        val draftEntity = exerciseDataDao.getSlotDraft(key.workoutIdx, key.exerciseOrigIdx, key.variantIdx)
         val perf = BackupRoomMapper.toExercisePerformance(perfEntity, historyEntities)
         val draft = BackupRoomMapper.toWorkoutSlotDraft(draftEntity)
         return SetValidationEngine.normalizeRecord(ExerciseRecord.compose(perf, draft), numSets)
@@ -495,9 +452,9 @@ class WorkoutRepository(private val dao: PpluDao) {
 
     private suspend fun persistDraftLocked(key: RecordKey, draft: WorkoutSlotDraft) {
         if (ExercisePerformanceMerger.hasMeaningfulDraft(draft)) {
-            dao.upsertSlotDraft(BackupRoomMapper.toWorkoutSlotDraftEntity(key, draft))
+            exerciseDataDao.upsertSlotDraft(BackupRoomMapper.toWorkoutSlotDraftEntity(key, draft))
         } else {
-            dao.deleteSlotDraft(key.workoutIdx, key.exerciseOrigIdx, key.variantIdx)
+            exerciseDataDao.deleteSlotDraft(key.workoutIdx, key.exerciseOrigIdx, key.variantIdx)
         }
     }
 
@@ -509,7 +466,7 @@ class WorkoutRepository(private val dao: PpluDao) {
     ) {
         PpluProgram.slotsForExerciseId(exerciseId).forEach { siblingKey ->
             if (siblingKey == activeKey) return@forEach
-            val siblingEntity = dao.getSlotDraft(
+            val siblingEntity = exerciseDataDao.getSlotDraft(
                 siblingKey.workoutIdx,
                 siblingKey.exerciseOrigIdx,
                 siblingKey.variantIdx
@@ -528,22 +485,22 @@ class WorkoutRepository(private val dao: PpluDao) {
 
     private suspend fun ensureSessionTimerStartedLocked(workoutIdx: Int) {
         val nowMs = System.currentTimeMillis()
-        val existing = dao.getSessionState(workoutIdx)?.startedAtMs
+        val existing = sessionLogDao.getSessionState(workoutIdx)?.startedAtMs
         if (existing == null || existing <= 0L || (nowMs - existing) > SetValidationEngine.SESSION_STALE_MS) {
-            dao.upsertSessionState(SessionStateEntity(workoutIdx = workoutIdx, startedAtMs = nowMs))
+            sessionLogDao.upsertSessionState(SessionStateEntity(workoutIdx = workoutIdx, startedAtMs = nowMs))
         }
     }
 
     private suspend fun ensureSchemaUpToDateLocked() {
-        val currentVersion = dao.getMetadata()?.schemaVersion ?: return
+        val currentVersion = configDao.getMetadata()?.schemaVersion ?: return
         if (currentVersion < BackupSnapshot.CURRENT_SCHEMA_VERSION) {
-            val migrated = BackupRoomMapper.toDomainSnapshot(dao.getSnapshotBundle())
-            dao.replaceAllSnapshot(BackupRoomMapper.toRoomBundle(migrated))
+            val migrated = BackupRoomMapper.toDomainSnapshot(localStore.getSnapshotBundle())
+            localStore.replaceAllSnapshot(BackupRoomMapper.toRoomBundle(migrated))
         }
     }
 
     private suspend fun touchMetadata() {
-        dao.upsertMetadata(
+        configDao.upsertMetadata(
             BackupMetadataEntity(
                 id = 1,
                 schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,

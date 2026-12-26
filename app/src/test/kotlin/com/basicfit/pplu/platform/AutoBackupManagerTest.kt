@@ -52,7 +52,7 @@ class AutoBackupManagerTest {
         db = Room.inMemoryDatabaseBuilder(context, PpluDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = WorkoutRepository(db.ppluDao())
+        repository = WorkoutRepository(db)
         preferencesStore = UserPreferencesStore(context)
         runBlocking { preferencesStore.clearAllForTest() }
         manager = AutoBackupManager(context, repository, preferencesStore)

@@ -30,7 +30,9 @@ import com.basicfit.pplu.data.local.entities.WorkoutSlotDraftEntity
     exportSchema = true
 )
 abstract class PpluDatabase : RoomDatabase() {
-    abstract fun ppluDao(): PpluDao
+    abstract fun workoutConfigDao(): WorkoutConfigDao
+    abstract fun sessionLogDao(): SessionLogDao
+    abstract fun exerciseDataDao(): ExerciseDataDao
 
     companion object {
         private const val DB_NAME = "pplu_basicfit.db"

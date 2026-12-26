@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 
 class AppContainer(private val application: Application) {
     val database: PpluDatabase by lazy { PpluDatabase.getInstance(application) }
-    val repository: WorkoutRepository by lazy { WorkoutRepository(database.ppluDao()) }
+    val repository: WorkoutRepository by lazy { WorkoutRepository(database) }
     val preferencesStore: UserPreferencesStore by lazy { UserPreferencesStore(application) }
     val restTimerController: RestTimerController by lazy { RestTimerController(application) }
     val autoBackupManager: AutoBackupManager by lazy {

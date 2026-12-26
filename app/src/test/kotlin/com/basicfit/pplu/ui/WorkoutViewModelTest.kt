@@ -73,7 +73,7 @@ class WorkoutViewModelTest {
         db = Room.inMemoryDatabaseBuilder(context, PpluDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = WorkoutRepository(db.ppluDao())
+        repository = WorkoutRepository(db)
         preferencesStore = UserPreferencesStore(context)
         runBlocking { preferencesStore.clearAllForTest() }
         widgetRefreshCount.set(0)
@@ -114,7 +114,7 @@ class WorkoutViewModelTest {
     @Test
     fun debouncedEditAndToggleSetDoneFlushAndUpdateState() {
         viewModel.selectWorkout(0)
-        viewModel.updateSetMetric(0, 0, 0, 0, kg = "82.5", immediate = false)
+        viewModel.exerciseEditor.updateSetMetric(0, 0, 0, 0, kg = "82.5", immediate = false)
         // Before 250ms debounce elapses, edit is pending
         assertEquals("", viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg.orEmpty())
 
@@ -126,8 +126,8 @@ class WorkoutViewModelTest {
         }
 
         // Immediate pending edit flushed before toggleSetDone
-        viewModel.updateSetMetric(0, 0, 0, 0, reps = "9", immediate = false)
-        viewModel.toggleSetDone(0, 0, 0, 0)
+        viewModel.exerciseEditor.updateSetMetric(0, 0, 0, 0, reps = "9", immediate = false)
+        viewModel.exerciseEditor.toggleSetDone(0, 0, 0, 0)
 
         awaitCondition {
             val set = viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)
@@ -142,13 +142,13 @@ class WorkoutViewModelTest {
             viewModel.messages.collect { messages.add(it) }
         }
         try {
-            viewModel.updateSetMetric(0, 0, 0, 0, kg = "75", immediate = true)
-            viewModel.updateSetMetric(0, 0, 0, 0, reps = "8", immediate = true)
+            viewModel.exerciseEditor.updateSetMetric(0, 0, 0, 0, kg = "75", immediate = true)
+            viewModel.exerciseEditor.updateSetMetric(0, 0, 0, 0, reps = "8", immediate = true)
             awaitCondition {
                 viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg == "75"
             }
 
-            viewModel.clearCurrentSets(0, 0, 0)
+            viewModel.exerciseEditor.clearCurrentSets(0, 0, 0)
             awaitCondition {
                 val set = viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)
                 (set == null || set.kg.isEmpty()) && messages.any { it.actionLabel == "Annuler" }
@@ -207,16 +207,16 @@ class WorkoutViewModelTest {
             }
 
             // Reorder exercises in PUSH within same orderGroup (positions 1 and 2)
-            viewModel.moveExercise(0, 1, +1)
+            viewModel.exerciseEditor.moveExercise(0, 1, +1)
             awaitCondition { viewModel.uiState.value.isCustomOrder }
-            viewModel.resetOrder(0)
+            viewModel.exerciseEditor.resetOrder(0)
             awaitCondition { !viewModel.uiState.value.isCustomOrder }
 
-            viewModel.applyProgressionTarget(0, 0, 0)
+            viewModel.exerciseEditor.applyProgressionTarget(0, 0, 0)
             awaitCondition {
                 viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg?.isNotEmpty() == true
             }
-            viewModel.toggleSetDone(0, 0, 0, 0)
+            viewModel.exerciseEditor.toggleSetDone(0, 0, 0, 0)
             awaitCondition {
                 viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.done == true
             }
@@ -241,31 +241,31 @@ class WorkoutViewModelTest {
             var previousCount = widgetRefreshCount.get()
 
             // Edit metric
-            viewModel.updateSetMetric(0, 0, 0, 0, kg = "80", immediate = true)
+            viewModel.exerciseEditor.updateSetMetric(0, 0, 0, 0, kg = "80", immediate = true)
             awaitCondition { widgetRefreshCount.get() > previousCount }
             previousCount = widgetRefreshCount.get()
 
             // Check set
-            viewModel.toggleSetDone(0, 0, 0, 0)
+            viewModel.exerciseEditor.toggleSetDone(0, 0, 0, 0)
             awaitCondition { widgetRefreshCount.get() > previousCount }
             previousCount = widgetRefreshCount.get()
 
             // Uncheck set
-            viewModel.toggleSetDone(0, 0, 0, 0)
+            viewModel.exerciseEditor.toggleSetDone(0, 0, 0, 0)
             awaitCondition { widgetRefreshCount.get() > previousCount }
             previousCount = widgetRefreshCount.get()
 
             // Change variant
-            viewModel.setVariant(0, 0, 1)
+            viewModel.exerciseEditor.setVariant(0, 0, 1)
             awaitCondition { widgetRefreshCount.get() > previousCount }
             previousCount = widgetRefreshCount.get()
 
             // Switch back to variant 0, clear sets and undo
-            viewModel.setVariant(0, 0, 0)
+            viewModel.exerciseEditor.setVariant(0, 0, 0)
             awaitCondition { widgetRefreshCount.get() > previousCount }
             previousCount = widgetRefreshCount.get()
 
-            viewModel.clearCurrentSets(0, 0, 0)
+            viewModel.exerciseEditor.clearCurrentSets(0, 0, 0)
             awaitCondition { widgetRefreshCount.get() > previousCount && messages.any { it.actionLabel == "Annuler" } }
             previousCount = widgetRefreshCount.get()
 
@@ -279,7 +279,7 @@ class WorkoutViewModelTest {
             previousCount = widgetRefreshCount.get()
 
             // Archive session
-            viewModel.toggleSetDone(0, 0, 0, 0)
+            viewModel.exerciseEditor.toggleSetDone(0, 0, 0, 0)
             awaitCondition { widgetRefreshCount.get() > previousCount }
             previousCount = widgetRefreshCount.get()
 
@@ -303,7 +303,7 @@ class WorkoutViewModelTest {
             viewModel.archivedSessionRecap.collect { recaps.add(it) }
         }
         try {
-            viewModel.updateSetMetric(0, 0, 0, 0, kg = "80", reps = "8", immediate = true)
+            viewModel.exerciseEditor.updateSetMetric(0, 0, 0, 0, kg = "80", reps = "8", immediate = true)
             awaitCondition {
                 viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg == "80"
             }
@@ -427,14 +427,14 @@ class WorkoutViewModelTest {
         val initialActivatedAt = viewModel.uiState.value.deloadConfig.activatedAtMs
 
         // Archive 2 Deload sessions in PPL+U (PUSH = 0, PULL = 1)
-        viewModel.updateSetMetric(0, 0, 0, 0, kg = "70", reps = "8", immediate = true)
+        viewModel.exerciseEditor.updateSetMetric(0, 0, 0, 0, kg = "70", reps = "8", immediate = true)
         awaitCondition {
             viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg == "70"
         }
         viewModel.archiveSession(0)
         awaitCondition { viewModel.uiState.value.deloadCompletion.deloadSessionsCount == 1 }
 
-        viewModel.updateSetMetric(1, 0, 0, 0, kg = "60", reps = "10", immediate = true)
+        viewModel.exerciseEditor.updateSetMetric(1, 0, 0, 0, kg = "60", reps = "10", immediate = true)
         awaitCondition {
             viewModel.uiState.value.snapshot.recordFor(1, 0, 0).currentSets.getOrNull(0)?.kg == "60"
         }
@@ -454,7 +454,7 @@ class WorkoutViewModelTest {
         }
 
         // Archive 2 Deload sessions in UL+UL (UPPER A = 4, LOWER A = 5)
-        viewModel.updateSetMetric(4, 0, 0, 0, kg = "70", reps = "8", immediate = true)
+        viewModel.exerciseEditor.updateSetMetric(4, 0, 0, 0, kg = "70", reps = "8", immediate = true)
         awaitCondition {
             viewModel.uiState.value.snapshot.recordFor(4, 0, 0).currentSets.getOrNull(0)?.kg == "70"
         }
@@ -464,7 +464,7 @@ class WorkoutViewModelTest {
                 !viewModel.uiState.value.deloadCompletion.shouldSuggestExit
         }
 
-        viewModel.updateSetMetric(5, 0, 0, 0, kg = "90", reps = "8", immediate = true)
+        viewModel.exerciseEditor.updateSetMetric(5, 0, 0, 0, kg = "90", reps = "8", immediate = true)
         awaitCondition {
             viewModel.uiState.value.snapshot.recordFor(5, 0, 0).currentSets.getOrNull(0)?.kg == "90"
         }
