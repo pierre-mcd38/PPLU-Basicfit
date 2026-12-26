@@ -165,6 +165,8 @@ class MultiProgramJourneyTest {
         val expectedSize = recaps.size + 1
         workoutVm.archiveSession(workoutIdx)
         awaitCondition { recaps.size == expectedSize }
+        val expectedSnapshot = runBlocking { repository.getSnapshot() }
+        awaitCondition { workoutVm.uiState.value.snapshot == expectedSnapshot }
         return recaps.last()
     }
 
@@ -326,7 +328,11 @@ class MultiProgramJourneyTest {
             assertEquals(1, upperALog.prCount)
 
             awaitCondition {
-                systemVm.uiState.value.analytics.sessionsThisWeek == sessionsBeforeSwitch + 1
+                val state = systemVm.uiState.value
+                state.analytics.sessionsThisWeek == sessionsBeforeSwitch + 1 &&
+                    state.personalRecords.groups.flatMap { it.records }
+                        .firstOrNull { it.exerciseId == "incline_press_db" }
+                        ?.bestWeightKg == 36.0
             }
             val afterArchive = systemVm.uiState.value
             assertEquals(5, afterArchive.analytics.streakWeeks)
