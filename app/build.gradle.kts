@@ -68,6 +68,12 @@ android {
     compileSdk = 36
 
     val appIdProp = findProperty("ppluApplicationId") as? String
+    val appVersionNameProp = (findProperty("ppluVersionName") as? String)?.trim()
+        ?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("Propriété ppluVersionName manquante dans gradle.properties.")
+    require(Regex("""^\d+\.\d+\.\d+$""").matches(appVersionNameProp)) {
+        "ppluVersionName invalide ('$appVersionNameProp') : format SemVer attendu (ex. 3.1.0)."
+    }
     val ciEnv = System.getenv("GITHUB_RUN_NUMBER")
     val ciRunNumber = ciEnv?.toIntOrNull() ?: 1
 
@@ -76,7 +82,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = maxOf(300, 300 + ciRunNumber)
-        versionName = "3.0.$ciRunNumber"
+        versionName = appVersionNameProp
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

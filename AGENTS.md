@@ -11,6 +11,11 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
 - **Validation avant action & Git** : toujours proposer un plan concret et attendre le feu vert de l'utilisateur avant d'agir ; dès que l'utilisateur valide le plan ou la modification, exécuter, vérifier (tests et compilation) et pousser directement sur Git dans la foulée sans redemander confirmation (sauf instruction contraire).
 - **Tests & vérification systématiques** : toujours lancer les tests et vérifier que le projet compile proprement avant de conclure ou de pousser sur Git.
 - **Maintien à jour du `README.md`** : à chaque changement fonctionnel ou d'architecture notable, mettre à jour `README.md` proprement — actualiser ce qui change et ajouter ce qui manque, tout en restant concis et sans surcharger le document.
+- **Versionnement SemVer (`ppluVersionName` dans `gradle.properties`)** : avant tout push modifiant l'application (`app/`, `domain/`, build ou comportement utilisateur) destiné à être publié, incrémenter `ppluVersionName` au format `MAJEUR.MINEUR.CORRECTIF` (et annoncer la nouvelle version dans le plan) :
+  - **`+0.0.1` (`PATCH`)** : correctif de bug, ajustement visuel mineur ou optimisation.
+  - **`+0.1.0` (`MINOR`)** : nouvelle fonctionnalité ou évolution visible pour l'utilisateur.
+  - **`+1.0.0` (`MAJOR`)** : uniquement sur demande explicite de l'utilisateur.
+  - Ne **pas** incrémenter pour de la documentation seule (`README.md`, `AGENTS.md`), des fixes CI/tests sans impact utilisateur ou des lots intermédiaires non terminés (la CI ne publie une Release GitHub que si le tag `v<ppluVersionName>` n'existe pas encore).
 - **Alimentation continue des règles** : lorsque l'utilisateur formule une nouvelle préférence, contrainte produit ou règle durable pour ce projet, l'ajouter directement dans ce fichier `AGENTS.md` pour qu'elle s'applique aux prochaines conversations.
 
 ---
@@ -37,7 +42,7 @@ Ce fichier est lu automatiquement par Antigravity au début de chaque conversati
     - Interface : thème sombre Obsidian, barre de navigation bas adaptative N séances (standard ≤ 4 séances, défilable ≥ 5 séances avec `SYSTÈME` épinglé) et reprise intelligente par programme, carte « Programme d'entraînement » dans Système → Réglages, saisies avec *debounce* 250 ms et protection du focus, `RecapStoryBottomSheet` et tableau de bord Activité & Régularité (28j, volume réel 7j vs cible du programme actif).
 - **CI/CD & Signature (`.github/workflows/build-android.yml`)** :
   - Signature Release exclusivement via secrets GitHub (`PPLU_KEYSTORE_BASE64`, `PPLU_STORE_PASSWORD`, `PPLU_KEY_ALIAS`, `PPLU_KEY_PASSWORD`) avec `PPLU_REQUIRE_RELEASE_SIGNING=true` en CI, ou fichier local `keystore.properties` ignoré par Git (aucun mot de passe ni keystore versionné).
-  - `versionCode = maxOf(300, 300 + ciRunNumber)`, `versionName = "3.0.$ciRunNumber"`, GitHub Release `v3.0.<run>` compatible Obtainium avec `generate_release_notes: true`.
+  - `versionCode = maxOf(300, 300 + ciRunNumber)`, `versionName` lu depuis `ppluVersionName` dans `gradle.properties` (format SemVer strict `MAJEUR.MINEUR.CORRECTIF`), GitHub Release `v<ppluVersionName>` / `pplu-native-v<ppluVersionName>.apk` compatible Obtainium (`generate_release_notes: true`), publiée uniquement si le tag `v<ppluVersionName>` n'existe pas encore.
   - Timeouts tests configurés (3 min `:domain`, 5 min `:app` ; `Timeout.seconds(30)` sur les tests ViewModel).
 - **Compilation & tests sous Windows** :
   - Le `java` global du `PATH` étant Java 8, définir `$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"` avant Gradle :

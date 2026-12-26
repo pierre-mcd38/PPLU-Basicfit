@@ -36,7 +36,7 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 
 ## 📲 Installation
 
-1. Téléchargez **`pplu-native-v3.0.X.apk`** depuis les [**Releases GitHub**](https://github.com/pierre-mcd38/PPLU-Basicfit/releases/latest) (ou configurez **Obtainium** sur ce dépôt).
+1. Téléchargez **`pplu-native-vX.Y.Z.apk`** depuis les [**Releases GitHub**](https://github.com/pierre-mcd38/PPLU-Basicfit/releases/latest) (ou configurez **Obtainium** sur ce dépôt).
 2. Installez l'APK (`com.basicfit.pplu.kt`) : l'application fonctionne immédiatement hors-ligne.
 
 ---
