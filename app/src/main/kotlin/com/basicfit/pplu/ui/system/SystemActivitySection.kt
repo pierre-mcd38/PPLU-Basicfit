@@ -155,7 +155,7 @@ internal fun SystemActivitySection(
             analytics = analytics,
             selectedEpochDay = selectedEpochDay,
             onSelectDay = { day ->
-                selectedEpochDay = if (selectedEpochDay == day) null else day
+                selectedEpochDay = toggleSelectedEpochDay(selectedEpochDay, day)
             },
             onOpenSessionDetail = onOpenSessionDetail,
             onShareRecapClick = onShareRecapClick,
@@ -169,11 +169,7 @@ internal fun SystemActivitySection(
                 color = ObsidianColors.TextMuted
             )
         } else {
-            val displayedLogs = if (showAllSessionLogs) {
-                analytics.recentLogs
-            } else {
-                analytics.recentLogs.take(8)
-            }
+            val displayedLogs = selectDisplayedSessionLogs(analytics.recentLogs, showAllSessionLogs)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 displayedLogs.forEach { log ->
                     SessionLogRow(

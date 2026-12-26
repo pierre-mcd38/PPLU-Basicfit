@@ -27,7 +27,6 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.basicfit.pplu.MainActivity
 import com.basicfit.pplu.R
-import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
 import com.basicfit.pplu.ui.theme.ObsidianColors
 
@@ -40,12 +39,8 @@ internal fun StandardCardLayout(
     summary: WidgetDashboardSummary
 ) {
     val tokens = resolveVisualTokens(summary)
+    val texts = buildWidgetTexts(summary)
     val ctaIntent = MainActivity.createOpenWorkoutIntent(context, summary.nextWorkoutIdx)
-    val weekLabel = if (summary.streakWeeks > 1) {
-        "${summary.streakWeeks} semaines"
-    } else {
-        "${summary.streakWeeks} semaine"
-    }
 
     Box(
         modifier = GlanceModifier
@@ -70,7 +65,7 @@ internal fun StandardCardLayout(
                 Spacer(modifier = GlanceModifier.width(8.dp))
                 Column(modifier = GlanceModifier.defaultWeight()) {
                     Text(
-                        text = weekLabel,
+                        text = texts.streakStandard,
                         style = TextStyle(
                             color = ColorProvider(tokens.streakAccent),
                             fontSize = 16.sp,
@@ -95,7 +90,7 @@ internal fun StandardCardLayout(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "${summary.sessionsThisWeek}/${summary.weeklySessionsTarget.coerceAtLeast(1)}",
+                        text = texts.weeklyRatio,
                         style = TextStyle(
                             color = ColorProvider(ObsidianColors.TextPrimary),
                             fontSize = 11.sp,
@@ -143,16 +138,8 @@ internal fun LargeDashboardLayout(
     summary: WidgetDashboardSummary
 ) {
     val tokens = resolveVisualTokens(summary)
+    val texts = buildWidgetTexts(summary)
     val ctaIntent = MainActivity.createOpenWorkoutIntent(context, summary.nextWorkoutIdx)
-    val tonnageLabel = MetricFormatters.formatTonnage(summary.volume7DaysKg)
-    val ctaEyebrow = if (summary.isSessionInProgress) "Séance en cours" else "Prochaine séance"
-    val ctaDetail = if (summary.isSessionInProgress) {
-        "${summary.nextWorkoutShortTab} • ${summary.inProgressDoneSets}/${summary.inProgressTotalSets} séries"
-    } else if (summary.nextWorkoutSubTab.isNotBlank()) {
-        "${summary.nextWorkoutShortTab} • ${summary.nextWorkoutSubTab}"
-    } else {
-        summary.nextWorkoutShortTab
-    }
 
     Box(
         modifier = GlanceModifier
@@ -177,7 +164,7 @@ internal fun LargeDashboardLayout(
                 Spacer(modifier = GlanceModifier.width(8.dp))
                 Column(modifier = GlanceModifier.defaultWeight()) {
                     Text(
-                        text = "${summary.streakWeeks} sem. de série",
+                        text = texts.streakLarge,
                         style = TextStyle(
                             color = ColorProvider(tokens.streakAccent),
                             fontSize = 18.sp,
@@ -212,7 +199,7 @@ internal fun LargeDashboardLayout(
                             maxLines = 1
                         )
                         Text(
-                            text = tonnageLabel,
+                            text = texts.tonnage7d,
                             style = TextStyle(
                                 color = ColorProvider(ObsidianColors.PrimaryLight),
                                 fontSize = 12.sp,
@@ -247,7 +234,7 @@ internal fun LargeDashboardLayout(
                 ) {
                     Column(modifier = GlanceModifier.defaultWeight()) {
                         Text(
-                            text = ctaEyebrow,
+                            text = texts.largeCtaEyebrow,
                             style = TextStyle(
                                 color = ColorProvider(tokens.ctaTextColor),
                                 fontSize = 10.sp,
@@ -256,7 +243,7 @@ internal fun LargeDashboardLayout(
                             maxLines = 1
                         )
                         Text(
-                            text = ctaDetail,
+                            text = texts.largeCtaDetail,
                             style = TextStyle(
                                 color = ColorProvider(tokens.ctaTextColor),
                                 fontSize = 13.sp,

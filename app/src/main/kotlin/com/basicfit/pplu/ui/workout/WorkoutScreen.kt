@@ -128,11 +128,8 @@ fun WorkoutScreen(
             val rec = remember(state.snapshot, wIdx, origIdx, vIdx, ex.numSets) {
                 SetValidationEngine.normalizeRecord(state.snapshot.recordFor(wIdx, origIdx, vIdx), ex.numSets)
             }
-            val variantHasHistory = remember(state.snapshot, wIdx, origIdx, ex) {
-                ex.variants.indices.map { idx ->
-                    val vRec = state.snapshot.recordFor(wIdx, origIdx, idx)
-                    vRec.history.isNotEmpty() || vRec.lastSets.any { it.kg.isNotBlank() || it.reps.isNotBlank() }
-                }
+            val variantHasHistory = remember(state.snapshot, wIdx, origIdx, ex.variants.size) {
+                computeVariantHasHistory(state.snapshot, wIdx, origIdx, ex.variants.size)
             }
 
             val cardActions = remember(viewModel, wIdx, origIdx, posIdx, vIdx) {

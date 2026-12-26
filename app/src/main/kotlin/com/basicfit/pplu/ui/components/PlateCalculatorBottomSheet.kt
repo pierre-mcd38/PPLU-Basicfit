@@ -60,7 +60,6 @@ import com.basicfit.pplu.domain.logic.PlateCalculator
 import com.basicfit.pplu.domain.model.ExerciseVariant
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
-import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -89,13 +88,12 @@ fun PlateCalculatorBottomSheet(
     }
 
     fun stepTargetWeight(delta: Double) {
-        val next = (targetTotalKg + delta).coerceAtLeast(0.0)
-        targetWeightText = PlateCalculator.formatPreciseWeight(next)
+        targetWeightText = stepPlateTargetWeight(targetWeightText, delta)
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
     fun updateBarWeight(nextKg: Double) {
-        val clamped = nextKg.coerceIn(0.0, 100.0)
+        val clamped = clampPlateBarWeight(nextKg)
         barWeightKg = clamped
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         onBarWeightChanged(barCategory, clamped)
@@ -268,7 +266,7 @@ fun PlateCalculatorBottomSheet(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         PlateCalculator.BAR_PRESETS_KG.forEach { (presetKg, label) ->
-                            val isSelected = abs(barWeightKg - presetKg) < 0.05
+                            val isSelected = isBarPresetSelected(barWeightKg, presetKg)
                             TouchTargetBox(
                                 contentDescription = "$label ${PlateCalculator.formatPreciseWeight(presetKg)} kilogrammes",
                                 role = Role.RadioButton,

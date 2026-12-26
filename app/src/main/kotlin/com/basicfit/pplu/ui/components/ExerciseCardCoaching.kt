@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.Role
@@ -70,11 +69,17 @@ internal fun ExerciseCoachingSection(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (state.lastSummary.isNotEmpty()) {
-                val ratioTag = if (pulley.isPulley) " • ${pulley.lastRatio}:1" else ""
-                val feelingTag = normRecord.lastFeeling?.let { " • ${feelingLabel(it)}" }.orEmpty()
+            val (lastLine, hasHistory) = formatCoachingLastLine(
+                lastSummary = state.lastSummary,
+                lastDate = normRecord.lastDate,
+                isPulley = pulley.isPulley,
+                lastRatio = pulley.lastRatio,
+                lastFeeling = normRecord.lastFeeling,
+                selectedVariantIdx = state.selectedVariantIdx
+            )
+            if (hasHistory) {
                 Text(
-                    text = "Dernière (${normRecord.lastDate ?: "Arch."}$ratioTag$feelingTag) : ${state.lastSummary}",
+                    text = lastLine,
                     style = TabularNumericStyle.copy(
                         fontSize = 12.sp,
                         color = ObsidianColors.TextSecondary,
@@ -92,9 +97,8 @@ internal fun ExerciseCoachingSection(
                     )
                 }
             } else {
-                val vLbl = if (state.selectedVariantIdx == 0) "Principal" else "V${state.selectedVariantIdx}"
                 Text(
-                    text = "Aucune séance archivée ($vLbl)",
+                    text = lastLine,
                     style = MaterialTheme.typography.bodySmall,
                     color = ObsidianColors.TextMuted
                 )
@@ -366,22 +370,4 @@ internal fun EffortFeelingRow(
             }
         }
     }
-}
-
-internal fun feelingLabel(feeling: EffortFeeling): String = when (feeling) {
-    EffortFeeling.EASY -> "Facile"
-    EffortFeeling.TARGET -> "Cible"
-    EffortFeeling.FAILURE -> "Échec"
-}
-
-internal fun feelingAccentColor(feeling: EffortFeeling): Color = when (feeling) {
-    EffortFeeling.EASY -> ObsidianColors.SuccessLight
-    EffortFeeling.TARGET -> ObsidianColors.PrimaryLight
-    EffortFeeling.FAILURE -> ObsidianColors.Danger
-}
-
-internal fun feelingContainerColor(feeling: EffortFeeling): Color = when (feeling) {
-    EffortFeeling.EASY -> ObsidianColors.SuccessContainer
-    EffortFeeling.TARGET -> ObsidianColors.PrimaryContainer
-    EffortFeeling.FAILURE -> ObsidianColors.DangerContainer
 }

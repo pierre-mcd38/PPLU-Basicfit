@@ -44,7 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.model.DeloadConfig
-import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ExerciseDefinition
 import com.basicfit.pplu.domain.model.ExerciseVariant
 import com.basicfit.pplu.ui.theme.ObsidianColors
@@ -67,7 +66,7 @@ internal fun ExerciseSpecChipsRow(
     onOpenPlateCalculator: () -> Unit,
     onSetPulleyRatio: (Int) -> Unit
 ) {
-    val isSetsDeload = deloadConfig.enabled && deloadConfig.mode == DeloadMode.SETS_MINUS_1 && activeNumSets < exercise.numSets
+    val (setsLabel, isSetsDeload) = formatSetsSpecChipLabel(exercise, activeNumSets, deloadConfig)
     val restLabel = exercise.effectiveRest(variant)
 
     FlowRow(
@@ -77,7 +76,7 @@ internal fun ExerciseSpecChipsRow(
     ) {
         Box(modifier = Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
             SpecTagChip(
-                text = if (isSetsDeload) "${activeNumSets}×${exercise.repMin}-${exercise.repMax} (Deload)" else exercise.sets,
+                text = setsLabel,
                 color = if (isSetsDeload) ObsidianColors.WarningLight else ObsidianColors.TextPrimary,
                 containerColor = if (isSetsDeload) ObsidianColors.WarningContainer else ObsidianColors.SurfaceVariant
             )

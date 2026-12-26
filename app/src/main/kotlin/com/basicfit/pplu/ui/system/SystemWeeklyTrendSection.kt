@@ -31,28 +31,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.WeeklyTrendBucket
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
-import java.util.Locale
-import kotlin.math.roundToInt
-
-private enum class WeeklyTrendMetric {
-    SESSIONS,
-    VOLUME
-}
 
 @Composable
 internal fun SystemWeeklyTrendSection(
     weeklyTrend: List<WeeklyTrendBucket>
 ) {
     var selectedMetric by remember { mutableStateOf(WeeklyTrendMetric.SESSIONS) }
-    val hasAnyActivity = weeklyTrend.any { it.sessionsCount > 0 || it.totalVolumeKg > 0.0 }
+    val uiModel = remember(weeklyTrend, selectedMetric) {
+        buildWeeklyTrendUiModel(weeklyTrend, selectedMetric)
+    }
 
     SystemSectionCard(
         title = "Tendance 8 semaines",
-        badge = if (selectedMetric == WeeklyTrendMetric.SESSIONS) "Séances / sem." else "Tonnage / sem.",
+        badge = uiModel.badge,
         badgeColor = ObsidianColors.PrimaryLight,
         badgeBg = ObsidianColors.PrimaryContainer
     ) {
@@ -97,39 +91,20 @@ internal fun SystemWeeklyTrendSection(
             }
         }
 
-        if (!hasAnyActivity) {
+        if (!uiModel.hasAnyActivity) {
             Text(
                 text = "Archive tes premières séances pour suivre l'évolution hebdomadaire de ta régularité et de ton tonnage.",
                 style = MaterialTheme.typography.bodySmall,
                 color = ObsidianColors.TextMuted
             )
         } else {
-            val values = weeklyTrend.map { bucket ->
-                if (selectedMetric == WeeklyTrendMetric.SESSIONS) {
-                    bucket.sessionsCount.toDouble()
-                } else {
-                    bucket.totalVolumeKg
-                }
-            }
-            val avg = values.average()
-            val avgLabel = if (selectedMetric == WeeklyTrendMetric.SESSIONS) {
-                String.format(Locale.FRANCE, "Moy. %.1f séances/sem.", avg)
-            } else {
-                "Moy. ${MetricFormatters.formatTonnage(avg)}/sem."
-            }
-            val totalLabel = if (selectedMetric == WeeklyTrendMetric.SESSIONS) {
-                "${weeklyTrend.sumOf { it.sessionsCount }} séances sur 8 sem."
-            } else {
-                MetricFormatters.formatTonnage(weeklyTrend.sumOf { it.totalVolumeKg }) + " total"
-            }
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = avgLabel,
+                    text = uiModel.avgLabel,
                     style = TabularNumericStyle.copy(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -137,7 +112,7 @@ internal fun SystemWeeklyTrendSection(
                     )
                 )
                 Text(
-                    text = totalLabel,
+                    text = uiModel.totalLabel,
                     style = TabularNumericStyle.copy(
                         fontSize = 11.5.sp,
                         color = ObsidianColors.TextSecondary
@@ -145,7 +120,6 @@ internal fun SystemWeeklyTrendSection(
                 )
             }
 
-            val maxVal = values.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -155,24 +129,15 @@ internal fun SystemWeeklyTrendSection(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
-                weeklyTrend.forEachIndexed { idx, bucket ->
-                    val rawValue = values[idx]
-                    val ratio = (rawValue / maxVal).toFloat().coerceIn(0f, 1f)
-                    val valueText = when {
-                        rawValue <= 0.0 -> "0"
-                        selectedMetric == WeeklyTrendMetric.SESSIONS -> "${bucket.sessionsCount}"
-                        rawValue >= 1000.0 -> String.format(Locale.FRANCE, "%.1ft", rawValue / 1000.0)
-                        else -> "${rawValue.roundToInt()}"
-                    }
-                    val barHeightDp = if (rawValue <= 0.0) 4.dp else (10f + 54f * ratio).dp
+                uiModel.bars.forEach { bar ->
                     val barColor = when {
-                        rawValue <= 0.0 -> ObsidianColors.SurfaceHighest
-                        bucket.isCurrentWeek -> ObsidianColors.Primary
+                        bar.isZero -> ObsidianColors.SurfaceHighest
+                        bar.isCurrentWeek -> ObsidianColors.Primary
                         else -> ObsidianColors.Primary.copy(alpha = 0.55f)
                     }
                     val valueColor = when {
-                        rawValue <= 0.0 -> ObsidianColors.TextMuted.copy(alpha = 0.6f)
-                        bucket.isCurrentWeek -> ObsidianColors.PrimaryLight
+                        bar.isZero -> ObsidianColors.TextMuted.copy(alpha = 0.6f)
+                        bar.isCurrentWeek -> ObsidianColors.PrimaryLight
                         else -> ObsidianColors.TextSecondary
                     }
 
@@ -182,7 +147,7 @@ internal fun SystemWeeklyTrendSection(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = valueText,
+                            text = bar.valueText,
                             style = TabularNumericStyle.copy(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
@@ -199,17 +164,17 @@ internal fun SystemWeeklyTrendSection(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth(0.65f)
-                                    .height(barHeightDp)
+                                    .height(bar.heightDp.dp)
                                     .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
                                     .background(barColor)
                             )
                         }
                         Text(
-                            text = bucket.weekLabel,
+                            text = bar.weekLabel,
                             style = TabularNumericStyle.copy(
                                 fontSize = 9.5.sp,
-                                fontWeight = if (bucket.isCurrentWeek) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (bucket.isCurrentWeek) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted
+                                fontWeight = if (bar.isCurrentWeek) FontWeight.ExtraBold else FontWeight.Medium,
+                                color = if (bar.isCurrentWeek) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted
                             ),
                             maxLines = 1
                         )

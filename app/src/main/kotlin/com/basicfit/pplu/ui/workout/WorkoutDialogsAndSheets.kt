@@ -138,20 +138,11 @@ internal fun ArchiveSessionConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val deloadNote = if (isDeloadEnabled) {
-        " (archivée en mode Deload sans modifier tes charges de référence)"
-    } else {
-        ""
-    }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = ObsidianColors.Surface,
         title = { Text("Archiver la séance $workoutShortTab ?") },
-        text = {
-            Text(
-                "${preview.filledExercises} exercice(s) saisi(s) (${preview.doneSets} / ${preview.totalSets} séries validées)$deloadNote. Les champs du jour seront enregistrés dans l'historique puis réinitialisés."
-            )
-        },
+        text = { Text(formatArchiveConfirmMessage(preview, isDeloadEnabled)) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text("Archiver", color = ObsidianColors.PrimaryLight, fontWeight = FontWeight.Bold)

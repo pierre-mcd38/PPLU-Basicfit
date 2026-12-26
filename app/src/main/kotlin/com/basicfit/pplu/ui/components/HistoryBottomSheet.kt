@@ -51,7 +51,6 @@ import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +67,9 @@ fun HistoryBottomSheet(
     val isPulley = remember(variant) { PulleyCalculator.isPulleyVariant(variant) }
     val (prSummary, points) = remember(variant, record) {
         SetValidationEngine.computePrAndHistoryPoints(variant, record)
+    }
+    val prBanner = remember(prSummary, points.size) {
+        buildHistoryPrBannerUiModel(prSummary, points.size)
     }
 
     var pendingDeleteIdx by remember { mutableStateOf<Int?>(null) }
@@ -126,7 +128,7 @@ fun HistoryBottomSheet(
                     }
                 }
 
-                if (prSummary.bestWeightKg > 0.0 || (prSummary.isBodyweightMode && prSummary.bestReps > 0)) {
+                if (prBanner.visible) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = ObsidianColors.SurfaceVariant,
@@ -154,11 +156,7 @@ fun HistoryBottomSheet(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = if (prSummary.isBodyweightMode) {
-                                            "Record max : PDC × ${prSummary.bestReps} reps"
-                                        } else {
-                                            "Record max : ${PulleyCalculator.formatWeight(prSummary.bestWeightKg)} kg"
-                                        },
+                                        text = prBanner.recordLabel,
                                         style = TabularNumericStyle.copy(
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
@@ -167,11 +165,7 @@ fun HistoryBottomSheet(
                                     )
                                 }
                                 Text(
-                                    text = if (prSummary.isBodyweightMode) {
-                                        "Poids de corps"
-                                    } else {
-                                        "1RM est. ~${prSummary.bestEstimated1Rm.roundToInt()} kg"
-                                    },
+                                    text = prBanner.secondaryLabel,
                                     style = TabularNumericStyle.copy(
                                         fontSize = 12.sp,
                                         color = ObsidianColors.TextSecondary
@@ -179,8 +173,8 @@ fun HistoryBottomSheet(
                                 )
                             }
 
-                            if (points.size >= 2) {
-                                if (!prSummary.isBodyweightMode) {
+                            if (prBanner.showSparkline) {
+                                if (prBanner.showMetricToggle) {
                                     SparklineMetricToggle(
                                         selected = sparklineMetric,
                                         onSelect = { sparklineMetric = it }
@@ -278,12 +272,7 @@ fun HistoryBottomSheet(
             onDismissRequest = { pendingDeleteIdx = null },
             containerColor = ObsidianColors.Surface,
             title = { Text("Supprimer cette entrée ?") },
-            text = {
-                Text(
-                    if (dateLabel != null) "Supprimer définitivement la séance archivée du $dateLabel ?"
-                    else "Supprimer définitivement cette séance archivée ?"
-                )
-            },
+            text = { Text(formatHistoryDeleteMessage(dateLabel)) },
             confirmButton = {
                 TextButton(
                     onClick = {

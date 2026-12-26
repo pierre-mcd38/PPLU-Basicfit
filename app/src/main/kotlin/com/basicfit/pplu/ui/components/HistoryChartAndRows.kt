@@ -42,18 +42,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.HistoryPoint
-import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
-import kotlin.math.roundToInt
-
-internal enum class SparklineMetric {
-    MAX_WEIGHT,
-    ESTIMATED_1RM
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -63,7 +55,7 @@ internal fun HistoryEntryRow(
     onRestore: (() -> Unit)?,
     onDelete: (() -> Unit)?
 ) {
-    val originShortTab = entry.workoutIdx?.let { PpluProgram.workoutAt(it)?.shortTab }
+    val presentation = buildHistoryEntryPresentation(entry, isPulley)
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
@@ -92,7 +84,7 @@ internal fun HistoryEntryRow(
                             color = ObsidianColors.TextPrimary
                         )
                     )
-                    if (originShortTab != null) {
+                    presentation.originShortTab?.let { originShortTab ->
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = ObsidianColors.PrimaryContainer
@@ -106,10 +98,9 @@ internal fun HistoryEntryRow(
                             )
                         }
                     }
-                    if (isPulley) {
-                        val r = PulleyCalculator.normalizeRatio(entry.pulleyRatio)
+                    presentation.pulleyRatioLabel?.let { ratioLabel ->
                         Text(
-                            text = "$r:1",
+                            text = ratioLabel,
                             style = TabularNumericStyle.copy(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -147,7 +138,7 @@ internal fun HistoryEntryRow(
                     }
                 }
                 Text(
-                    text = PulleyCalculator.formatSetsSummary(entry.sets),
+                    text = presentation.setsSummary,
                     style = TabularNumericStyle.copy(
                         fontSize = 12.5.sp,
                         color = ObsidianColors.TextSecondary
@@ -277,13 +268,7 @@ internal fun EvolutionSparkline(
         ObsidianColors.Primary.copy(alpha = 0.25f)
     }
     val dotColor = ObsidianColors.Success
-    val values = points.map { point ->
-        when {
-            isBodyweightMode -> point.maxReps.toDouble()
-            metric == SparklineMetric.ESTIMATED_1RM -> point.bestEstimated1Rm
-            else -> point.maxKgNormalized
-        }
-    }
+    val values = extractSparklineValues(points, isBodyweightMode, metric)
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Canvas(
@@ -360,14 +345,4 @@ internal fun EvolutionSparkline(
             )
         }
     }
-}
-
-private fun formatSparklinePointLabel(
-    point: HistoryPoint,
-    isBodyweightMode: Boolean,
-    metric: SparklineMetric
-): String = when {
-    isBodyweightMode -> "${point.dateLabel} • ${point.maxReps} reps"
-    metric == SparklineMetric.ESTIMATED_1RM -> "${point.dateLabel} • ~${point.bestEstimated1Rm.roundToInt()} kg 1RM"
-    else -> "${point.dateLabel} • ${PulleyCalculator.formatWeight(point.maxKgNormalized)} kg"
 }

@@ -26,19 +26,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.logic.PlateCalculator
 import com.basicfit.pplu.domain.logic.PlateCalculationResult
 import com.basicfit.pplu.ui.theme.ObsidianColors
-import com.basicfit.pplu.ui.theme.PlateColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -113,7 +110,7 @@ internal fun PlateResultCard(result: PlateCalculationResult) {
                     )
 
                     result.platesPerSide.forEach { stack ->
-                        val style = plateVisualStyle(stack.plateKg)
+                        val style = resolvePlateVisualStyle(stack.plateKg)
                         repeat(stack.countPerSide) {
                             Box(
                                 modifier = Modifier
@@ -131,7 +128,7 @@ internal fun PlateResultCard(result: PlateCalculationResult) {
                                 Text(
                                     text = PlateCalculator.formatPreciseWeight(stack.plateKg),
                                     style = TabularNumericStyle.copy(
-                                        fontSize = if (stack.plateKg >= 10.0) 10.sp else 8.5.sp,
+                                        fontSize = style.fontSizeSp.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = style.textColor
                                     ),
@@ -155,7 +152,7 @@ internal fun PlateResultCard(result: PlateCalculationResult) {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     result.platesPerSide.forEach { stack ->
-                        val style = plateVisualStyle(stack.plateKg)
+                        val style = resolvePlateVisualStyle(stack.plateKg)
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = ObsidianColors.Background.copy(alpha = 0.75f),
@@ -185,9 +182,9 @@ internal fun PlateResultCard(result: PlateCalculationResult) {
                     }
                 }
 
-                if (result.remainderTotalKg >= 0.01) {
+                formatPlateRemainderWarning(result.remainderTotalKg)?.let { warning ->
                     Text(
-                        text = "Charge exacte non atteignable • manque ${PlateCalculator.formatPreciseWeight(result.remainderTotalKg)} kg au total (plus petit disque : 1,25 kg/côté)",
+                        text = warning,
                         style = MaterialTheme.typography.labelSmall,
                         color = ObsidianColors.WarningLight
                     )
@@ -233,21 +230,4 @@ internal fun PlateAdjustButton(
             )
         }
     }
-}
-
-private data class PlateVisualStyle(
-    val color: Color,
-    val textColor: Color,
-    val width: Dp,
-    val height: Dp
-)
-
-private fun plateVisualStyle(plateKg: Double): PlateVisualStyle = when {
-    plateKg >= 24.5 -> PlateVisualStyle(PlateColors.Plate25, PlateColors.OnDarkPlate, 28.dp, 62.dp)
-    plateKg >= 19.5 -> PlateVisualStyle(PlateColors.Plate20, PlateColors.OnDarkPlate, 26.dp, 58.dp)
-    plateKg >= 14.5 -> PlateVisualStyle(PlateColors.Plate15, PlateColors.OnLightPlate, 24.dp, 52.dp)
-    plateKg >= 9.5 -> PlateVisualStyle(PlateColors.Plate10, PlateColors.OnDarkPlate, 22.dp, 46.dp)
-    plateKg >= 4.5 -> PlateVisualStyle(PlateColors.Plate5, PlateColors.OnLightPlate, 20.dp, 38.dp)
-    plateKg >= 2.0 -> PlateVisualStyle(PlateColors.Plate2_5, PlateColors.OnDarkPlate, 22.dp, 32.dp)
-    else -> PlateVisualStyle(PlateColors.Plate1_25, PlateColors.OnLightPlate, 24.dp, 26.dp)
 }

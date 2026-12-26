@@ -569,4 +569,67 @@ class SetValidationEngineTest {
         assertTrue(advice is ProgressionAdvice.UpWeight)
         assertTrue((advice as ProgressionAdvice.UpWeight).text.contains("34.5"))
     }
+
+    @Test
+    fun applyProgressionTargetHandlesMaintainDeloadAndOutOfRangeSetIndex() {
+        val ex = PpluProgram.exerciseAt(0, 0)!!
+        val v = ex.variants[0]
+        val rec = ExerciseRecord(
+            lastSets = listOf(
+                ArchivedSetEntry("80", "8"),
+                ArchivedSetEntry("80", "7"),
+                ArchivedSetEntry("80", "6")
+            )
+        )
+
+        val invalidToggle = SetValidationEngine.toggleSetDone(ex, v, rec, 99)
+        assertFalse(invalidToggle.nowDone)
+        assertFalse(invalidToggle.shouldStartRestTimer)
+
+        val (maintainRec, _) = SetValidationEngine.applyProgressionTarget(
+            ex,
+            v,
+            rec,
+            ProgressionAdvice.Maintain(text = "Maintenir", targetKg = 80.0, targetReps = 8)
+        )
+        assertEquals("80", maintainRec.currentSets[0].kg)
+        assertEquals("8", maintainRec.currentSets[0].reps)
+
+        val (maintainFallback, _) = SetValidationEngine.applyProgressionTarget(
+            ex,
+            v,
+            ExerciseRecord(),
+            ProgressionAdvice.Maintain(targetKg = null, targetReps = null, text = "Maintenir")
+        )
+        assertEquals(ex.repMin.toString(), maintainFallback.currentSets[0].reps)
+
+        val (deloadRec, _) = SetValidationEngine.applyProgressionTarget(
+            ex,
+            v,
+            rec,
+            ProgressionAdvice.Deload(targetKg = 67.5, reducedSets = null, mode = DeloadMode.LOAD_MINUS_15, text = "Deload")
+        )
+        assertEquals("67.5", deloadRec.currentSets[0].kg)
+        assertEquals("8", deloadRec.currentSets[0].reps)
+
+        val noHistoryPrefill = SetValidationEngine.prefillFromLastSession(ex, v, ExerciseRecord())
+        assertFalse(noHistoryPrefill.second)
+        assertTrue(noHistoryPrefill.first.currentSets.all { it.kg.isEmpty() })
+
+        val badHistoryRestore = SetValidationEngine.restoreHistoryEntry(ex, v, rec, 99)
+        assertFalse(badHistoryRestore.second)
+
+        val pulleyEx = PpluProgram.exerciseAt(1, 0)!!
+        val pulleyV = pulleyEx.variants[2]
+        val recWithHist = ExerciseRecord(
+            pulleyRatio = 2,
+            history = listOf(
+                HistoryEntry("01/12/26", listOf(ArchivedSetEntry("25", "10")), pulleyRatio = 1)
+            )
+        )
+        val (restored, converted) = SetValidationEngine.restoreHistoryEntry(pulleyEx, pulleyV, recWithHist, 0)
+        assertTrue(converted)
+        assertEquals("50", restored.currentSets[0].kg)
+        assertEquals("10", restored.currentSets[0].reps)
+    }
 }

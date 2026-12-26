@@ -39,11 +39,11 @@ open class PpluStreakWidget : GlanceAppWidget() {
                 )
             }
             val size = LocalSize.current
-            when {
-                size.height < 105.dp -> ExpressBarLayout(context = context, summary = summary)
-                size.width < 205.dp -> SquareFlameLayout(context = context, summary = summary)
-                size.height < 195.dp -> StandardCardLayout(context = context, summary = summary)
-                else -> LargeDashboardLayout(context = context, summary = summary)
+            when (resolveWidgetSizeBucket(size.width.value, size.height.value)) {
+                WidgetSizeBucket.EXPRESS -> ExpressBarLayout(context = context, summary = summary)
+                WidgetSizeBucket.SQUARE -> SquareFlameLayout(context = context, summary = summary)
+                WidgetSizeBucket.STANDARD -> StandardCardLayout(context = context, summary = summary)
+                WidgetSizeBucket.LARGE -> LargeDashboardLayout(context = context, summary = summary)
             }
         }
     }

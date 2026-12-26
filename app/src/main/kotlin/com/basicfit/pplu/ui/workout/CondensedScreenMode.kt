@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,12 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.basicfit.pplu.domain.logic.PulleyCalculator
-import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.DeloadConfig
-import com.basicfit.pplu.domain.model.DeloadMode
-import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 
@@ -42,8 +38,7 @@ fun CondensedScreenMode(
     modifier: Modifier = Modifier,
     deloadConfig: DeloadConfig = DeloadConfig()
 ) {
-    val workout = PpluProgram.workoutAt(workoutIdx) ?: return
-    val order = snapshot.exerciseOrder[workoutIdx.toString()] ?: PpluProgram.defaultOrder(workoutIdx)
+    val model = buildCondensedScreenUiModel(snapshot, workoutIdx, deloadConfig) ?: return
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -58,19 +53,18 @@ fun CondensedScreenMode(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = workout.title,
+                    text = model.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = ObsidianColors.PrimaryLight
                 )
                 Text(
-                    text = workout.subtitle,
+                    text = model.subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = ObsidianColors.TextSecondary
                 )
-                if (deloadConfig.enabled) {
-                    val modeTxt = if (deloadConfig.mode == DeloadMode.LOAD_MINUS_15) "-15 % charge" else "-1 série"
+                model.deloadBannerText?.let { banner ->
                     Text(
-                        text = "Semaine Deload active ($modeTxt)",
+                        text = banner,
                         style = MaterialTheme.typography.labelSmall,
                         color = ObsidianColors.WarningLight,
                         fontWeight = FontWeight.Bold
@@ -79,41 +73,14 @@ fun CondensedScreenMode(
             }
         }
 
-        itemsIndexed(
-            items = order,
-            key = { _, origIdx -> "condensed-$workoutIdx-$origIdx" }
-        ) { posIdx, origIdx ->
-            val ex = workout.exercises[origIdx]
-            val vIdx = snapshot.selectedVariants["${workoutIdx}_$origIdx"] ?: 0
-            val variant = ex.variants.getOrNull(vIdx) ?: ex.variants.first()
-            val rec = SetValidationEngine.normalizeRecord(snapshot.recordFor(workoutIdx, origIdx, vIdx), ex.numSets)
-
-            val isPulley = PulleyCalculator.isPulleyVariant(variant)
-            val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(rec.pulleyRatio) else 1
-            val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(rec.lastPulleyRatio) else 1
-
-            val curStr = PulleyCalculator.formatCurrentSetsSummary(rec.currentSets)
-            val lastStr = PulleyCalculator.formatSetsSummary(rec.lastSets)
-            val perfText: String
-            val perfColor = when {
-                curStr.isNotEmpty() -> {
-                    perfText = "Aujourd'hui : $curStr"
-                    ObsidianColors.SuccessLight
-                }
-                lastStr.isNotEmpty() -> {
-                    if (isPulley && curRatio != lastRatio) {
-                        val conv = PulleyCalculator.formatConvertedSetsSummary(rec.lastSets, lastRatio, curRatio)
-                        perfText = "Équiv. $curRatio:1 ($lastRatio:1→$curRatio:1) : $conv"
-                    } else {
-                        val ratioTag = if (isPulley) " • $lastRatio:1" else ""
-                        perfText = "Dernière (${rec.lastDate ?: "Arch."}$ratioTag) : $lastStr"
-                    }
-                    ObsidianColors.TextSecondary
-                }
-                else -> {
-                    perfText = "Aucune série enregistrée"
-                    ObsidianColors.TextMuted
-                }
+        items(
+            items = model.items,
+            key = { item -> "condensed-$workoutIdx-${item.origIdx}" }
+        ) { item ->
+            val perfColor = when (item.perfTone) {
+                CondensedPerfTone.TODAY -> ObsidianColors.SuccessLight
+                CondensedPerfTone.HISTORY -> ObsidianColors.TextSecondary
+                CondensedPerfTone.EMPTY -> ObsidianColors.TextMuted
             }
 
             Surface(
@@ -140,7 +107,7 @@ fun CondensedScreenMode(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "${posIdx + 1}",
+                                text = "${item.posNumber}",
                                 style = TabularNumericStyle.copy(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
@@ -149,21 +116,15 @@ fun CondensedScreenMode(
                             )
                         }
                         Text(
-                            text = variant.name,
+                            text = item.variantName,
                             style = MaterialTheme.typography.titleSmall,
                             color = ObsidianColors.TextPrimary,
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        val activeSets = SetValidationEngine.effectiveNumSets(ex, deloadConfig)
-                        val setsTxt = if (deloadConfig.enabled && deloadConfig.mode == DeloadMode.SETS_MINUS_1 && activeSets < ex.numSets) {
-                            "${activeSets}×${ex.repMin}-${ex.repMax}"
-                        } else {
-                            ex.sets
-                        }
                         Text(
-                            text = "$setsTxt • ${ex.effectiveRest(variant)}",
+                            text = item.setsAndRestLabel,
                             style = TabularNumericStyle.copy(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -173,7 +134,7 @@ fun CondensedScreenMode(
                     }
 
                     Text(
-                        text = "Prise : ${variant.grip}",
+                        text = item.gripLabel,
                         style = MaterialTheme.typography.bodySmall,
                         color = ObsidianColors.TextSecondary,
                         maxLines = 1,
@@ -181,7 +142,7 @@ fun CondensedScreenMode(
                     )
 
                     Text(
-                        text = perfText,
+                        text = item.perfText,
                         style = TabularNumericStyle.copy(
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -189,9 +150,9 @@ fun CondensedScreenMode(
                         )
                     )
 
-                    if (rec.note.isNotBlank()) {
+                    item.noteLabel?.let { note ->
                         Text(
-                            text = "Réglage : ${rec.note.trim()}",
+                            text = note,
                             style = MaterialTheme.typography.labelSmall,
                             color = ObsidianColors.TextSecondary
                         )

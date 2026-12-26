@@ -31,8 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.basicfit.pplu.domain.logic.PlateCalculator
-import com.basicfit.pplu.domain.logic.ProgressionEngine
 import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.ArchivedSetEntry
@@ -53,57 +51,33 @@ fun ExerciseCard(
     val exercise = state.exercise
     val selectedVariantIdx = state.selectedVariantIdx
     val deloadConfig = state.deloadConfig
-    val variant = exercise.variants.getOrNull(selectedVariantIdx) ?: exercise.variants.first()
 
-    val normRecord = remember(state.record, exercise.numSets) {
-        SetValidationEngine.normalizeRecord(state.record, exercise.numSets)
+    val computed = remember(state.exercise, state.selectedVariantIdx, state.record, state.deloadConfig) {
+        computeExerciseCardState(state)
     }
-    val isPulley = remember(variant) { PulleyCalculator.isPulleyVariant(variant) }
-    val isPlateCompatible = remember(variant) { PlateCalculator.isPlateCompatibleVariant(variant) }
-    val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(normRecord.pulleyRatio) else 1
-    val lastRatio = if (isPulley) PulleyCalculator.normalizeRatio(normRecord.lastPulleyRatio) else 1
-    val isConverted = isPulley && curRatio != lastRatio
-    val activeNumSets = remember(exercise, deloadConfig) {
-        SetValidationEngine.effectiveNumSets(exercise, deloadConfig)
-    }
-
-    val lastSummary = remember(normRecord.lastSets) {
-        PulleyCalculator.formatSetsSummary(normRecord.lastSets)
-    }
-    val convertedSummary = remember(normRecord.lastSets, lastRatio, curRatio, isConverted) {
-        if (isConverted) {
-            PulleyCalculator.formatConvertedSetsSummary(normRecord.lastSets, lastRatio, curRatio)
-        } else {
-            lastSummary
-        }
-    }
-    val progAdvice = remember(exercise, variant, normRecord, deloadConfig) {
-        ProgressionEngine.getAdvice(exercise, variant, normRecord, deloadConfig)
-    }
-    val stagnationStatus = remember(variant, normRecord) {
-        ProgressionEngine.detectStagnation(variant, normRecord)
-    }
-    val hasCurData = remember(normRecord.currentSets) {
-        SetValidationEngine.hasAnyCurrentSetData(normRecord.currentSets)
-    }
-    val prSummary = remember(variant, normRecord) {
-        SetValidationEngine.computePrAndHistoryPoints(variant, normRecord).first
-    }
-    val doneSetsCount = remember(normRecord.currentSets, activeNumSets) {
-        normRecord.currentSets.take(activeNumSets).count { it.done }
-    }
-    val isExerciseCompleted = activeNumSets > 0 && doneSetsCount >= activeNumSets
+    val variant = computed.variant
+    val normRecord = computed.normRecord
+    val isPulley = computed.isPulley
+    val isPlateCompatible = computed.isPlateCompatible
+    val curRatio = computed.curRatio
+    val lastRatio = computed.lastRatio
+    val isConverted = computed.isConverted
+    val activeNumSets = computed.activeNumSets
+    val lastSummary = computed.lastSummary
+    val convertedSummary = computed.convertedSummary
+    val progAdvice = computed.progAdvice
+    val stagnationStatus = computed.stagnationStatus
+    val hasCurData = computed.hasCurData
+    val prSummary = computed.prSummary
+    val doneSetsCount = computed.doneSetsCount
+    val isExerciseCompleted = computed.isCompleted
 
     var bioExpanded by remember(pos.workoutIdx, pos.origIdx, selectedVariantIdx) { mutableStateOf(false) }
     var isCollapsed by remember(pos.workoutIdx, pos.origIdx) { mutableStateOf(isExerciseCompleted) }
     var wasCompleted by remember(pos.workoutIdx, pos.origIdx) { mutableStateOf(isExerciseCompleted) }
 
     LaunchedEffect(isExerciseCompleted) {
-        if (isExerciseCompleted && !wasCompleted) {
-            isCollapsed = true
-        } else if (!isExerciseCompleted && wasCompleted) {
-            isCollapsed = false
-        }
+        isCollapsed = resolveNextCollapsedState(isExerciseCompleted, wasCompleted, isCollapsed)
         wasCompleted = isExerciseCompleted
     }
 
@@ -229,14 +203,12 @@ fun ExerciseCard(
                             lastSet.kg
                         }
                         val placeholders = SetValidationEngine.resolveSetPlaceholders(variant, normRecord, sIdx)
-                        val lastHint = when {
-                            PulleyCalculator.isBodyweightSet(dispLastKg, lastSet.reps) -> "PDC×${lastSet.reps.trim()}"
-                            dispLastKg.isNotEmpty() || lastSet.reps.isNotEmpty() -> {
-                                val prefix = if (isConverted && lastSet.kg.isNotEmpty()) "≈" else ""
-                                "$prefix${dispLastKg.ifEmpty { "0" }}×${lastSet.reps.ifEmpty { "0" }}"
-                            }
-                            else -> null
-                        }
+                        val lastHint = formatSetLastHint(
+                            dispLastKg = dispLastKg,
+                            lastReps = lastSet.reps,
+                            isConverted = isConverted,
+                            hasOriginalKg = lastSet.kg.isNotEmpty()
+                        )
 
                         SetInputRow(
                             state = SetInputRowState(
@@ -288,12 +260,7 @@ private fun CollapsedExerciseSummaryBar(
     feeling: EffortFeeling?,
     onExpand: () -> Unit
 ) {
-    val setsSummary = PulleyCalculator.formatCurrentSetsSummary(currentSets)
-    val summaryText = if (setsSummary.isNotEmpty()) {
-        setsSummary
-    } else {
-        "$doneSetsCount / $activeNumSets séries validées"
-    }
+    val summaryText = formatCollapsedSummaryText(doneSetsCount, activeNumSets, currentSets)
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = ObsidianColors.SuccessContainer.copy(alpha = 0.55f),

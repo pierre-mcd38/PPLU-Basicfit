@@ -80,5 +80,13 @@ class PulleyCalculatorTest {
             CurrentSetEntry("0", "14", true)
         )
         assertEquals("S1: PDC×15 • S2: PDC×14", PulleyCalculator.formatCurrentSetsSummary(current))
+
+        assertEquals(1, PulleyCalculator.normalizeRatio(null))
+        assertEquals(2, PulleyCalculator.normalizeRatio(2))
+        assertEquals("20", PulleyCalculator.convertPulleyWeight("20", 1, 1))
+        assertEquals("10", PulleyCalculator.formatWeight(10.0))
+        assertEquals("12.5", PulleyCalculator.formatWeight(12.5))
+        assertEquals("S1: 20kg×10", PulleyCalculator.formatConvertedSetsSummary(listOf(ArchivedSetEntry("10", "10")), 1, 2))
+        assertEquals(0, PulleyCalculator.applyPulleyRatioChange(ExerciseRecord(pulleyRatio = 2), 2).second)
     }
 }

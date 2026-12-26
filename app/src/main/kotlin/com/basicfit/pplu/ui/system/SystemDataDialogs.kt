@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
@@ -98,11 +97,10 @@ internal fun ImportConfirmationDialog(
     var selectedMode by remember(prepared) { mutableStateOf(ImportMode.REPLACE) }
     val preview = prepared.preview
     val dateStr = remember(preview.updatedAt) {
-        if (preview.updatedAt > 0L) {
-            MetricFormatters.formatDateTime(preview.updatedAt)
-        } else {
-            "Non horodatée"
-        }
+        formatImportPreviewDate(preview.updatedAt)
+    }
+    val migrationBanner = remember(preview) {
+        formatImportMigrationBanner(preview, BackupSnapshot.CURRENT_SCHEMA_VERSION)
     }
 
     AlertDialog(
@@ -111,14 +109,14 @@ internal fun ImportConfirmationDialog(
         title = { Text("Aperçu de la sauvegarde") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (preview.migratedFromV5) {
+                migrationBanner?.let { banner ->
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = ObsidianColors.WarningContainer,
                         border = BorderStroke(1.dp, ObsidianColors.Warning.copy(alpha = 0.45f))
                     ) {
                         Text(
-                            text = "Sauvegarde v${preview.sourceVersion} détectée : migration automatique v${preview.sourceVersion} → v${BackupSnapshot.CURRENT_SCHEMA_VERSION} appliquée.",
+                            text = banner,
                             style = MaterialTheme.typography.labelSmall,
                             color = ObsidianColors.WarningLight,
                             modifier = Modifier.padding(10.dp)

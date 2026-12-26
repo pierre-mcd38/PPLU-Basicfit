@@ -1,11 +1,23 @@
 package com.basicfit.pplu.platform
 
+import android.content.Context
+import android.content.Intent
+import androidx.glance.appwidget.SizeMode
+import androidx.test.core.app.ApplicationProvider
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
+import com.basicfit.pplu.platform.widget.PpluExpressWidget
+import com.basicfit.pplu.platform.widget.PpluStreakWidget
+import com.basicfit.pplu.platform.widget.WidgetRefreshBroadcastReceiver
 import com.basicfit.pplu.platform.widget.WidgetStateCodec
+import com.basicfit.pplu.platform.widget.WidgetSummaryLoader
+import com.basicfit.pplu.platform.widget.WidgetUpdater
 import com.basicfit.pplu.platform.widget.selectLatestSummary
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -134,5 +146,27 @@ class WidgetStateAndRefreshTest {
         val decodedLegacy = WidgetStateCodec.decode(legacyWithoutProgramId)
         assertEquals("ppl_u", decodedLegacy?.activeProgramId)
         assertEquals(1, decodedLegacy?.nextWorkoutIdx)
+    }
+
+    @Test
+    fun widgetLoaderUpdaterReceiverAndConfigsWorkWithoutCrashing() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val streakWidget = PpluStreakWidget()
+        val expressWidget = PpluExpressWidget()
+        assertTrue(streakWidget.sizeMode is SizeMode.Responsive)
+        assertNotNull(expressWidget.stateDefinition)
+
+        val loaded = WidgetSummaryLoader.load(ctx)
+        assertNotNull(loaded.nextWorkoutShortTab)
+
+        // With no widgets pinned, refreshAll returns safely without error
+        WidgetUpdater.refreshAll(ctx)
+
+        val receiver = WidgetRefreshBroadcastReceiver()
+        receiver.onReceive(ctx, null)
+        receiver.onReceive(ctx, Intent("unsupported.action"))
+        receiver.onReceive(ctx, Intent(Intent.ACTION_TIME_CHANGED))
+        receiver.onReceive(ctx, Intent(Intent.ACTION_TIMEZONE_CHANGED))
+        receiver.onReceive(ctx, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
     }
 }

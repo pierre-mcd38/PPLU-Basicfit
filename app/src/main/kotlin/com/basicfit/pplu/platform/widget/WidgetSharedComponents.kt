@@ -25,13 +25,12 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.basicfit.pplu.MainActivity
 import com.basicfit.pplu.R
-import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
-import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.theme.ObsidianColors
 
 @Composable
 internal fun WidgetWeekdaysStrip(summary: WidgetDashboardSummary) {
+    val weekdays = buildWidgetWeekdays(summary)
     Box(
         modifier = GlanceModifier
             .fillMaxWidth()
@@ -42,25 +41,15 @@ internal fun WidgetWeekdaysStrip(summary: WidgetDashboardSummary) {
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val dayLabels = listOf("L", "M", "M", "J", "V", "S", "D")
-            dayLabels.forEachIndexed { idx, dayLbl ->
-                val dayIso = idx + 1
-                val trained = dayIso in summary.trainedWeekdaysThisWeek
-                val isToday = dayIso == summary.todayDayOfWeekIso
-                val circleBg = when {
-                    trained -> R.drawable.widget_day_done
-                    isToday -> R.drawable.widget_day_today
-                    else -> R.drawable.widget_day_idle
-                }
-                val labelColor = if (isToday) ObsidianColors.TextPrimary else ObsidianColors.TextMuted
+            weekdays.forEach { day ->
                 Column(
                     modifier = GlanceModifier.defaultWeight(),
                     horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                 ) {
                     Text(
-                        text = dayLbl,
+                        text = day.label,
                         style = TextStyle(
-                            color = ColorProvider(labelColor),
+                            color = ColorProvider(day.labelColor),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         ),
@@ -70,11 +59,11 @@ internal fun WidgetWeekdaysStrip(summary: WidgetDashboardSummary) {
                     Box(
                         modifier = GlanceModifier
                             .size(26.dp)
-                            .background(ImageProvider(circleBg)),
+                            .background(ImageProvider(day.circleBgRes)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (trained) "✓" else "",
+                            text = day.checkMark,
                             style = TextStyle(
                                 color = ColorProvider(ObsidianColors.Background),
                                 fontSize = 12.sp,
@@ -94,47 +83,31 @@ internal fun WorkoutPillsRow(
     context: Context,
     summary: WidgetDashboardSummary
 ) {
-    val activeProgram = TrainingProgram.fromId(summary.activeProgramId)
-    val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
+    val pills = buildWidgetWorkoutPills(summary)
     Row(
         modifier = GlanceModifier.fillMaxWidth(),
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
-        programIndices.forEachIndexed { pos, globalIdx ->
-            val workout = PpluProgram.workoutAt(globalIdx) ?: return@forEachIndexed
-            val isDone = globalIdx in summary.completedWorkoutIndicesThisWeek
-            val isNext = globalIdx == summary.nextWorkoutIdx
-            val pillBg = when {
-                isDone -> R.drawable.widget_pill_done
-                isNext -> R.drawable.widget_pill_next
-                else -> R.drawable.widget_pill_idle
-            }
-            val pillColor = when {
-                isDone -> ObsidianColors.SuccessLight
-                isNext -> ObsidianColors.PrimaryLight
-                else -> ObsidianColors.TextMuted
-            }
-            val pillLabel = workout.displayWidgetLabel()
-            val pillText = if (isDone) "✓ $pillLabel" else pillLabel
+        pills.forEachIndexed { pos, pill ->
             Box(
                 modifier = GlanceModifier
                     .defaultWeight()
-                    .background(ImageProvider(pillBg))
-                    .clickable(actionStartActivity(MainActivity.createOpenWorkoutIntent(context, globalIdx)))
+                    .background(ImageProvider(pill.bgRes))
+                    .clickable(actionStartActivity(MainActivity.createOpenWorkoutIntent(context, pill.globalIdx)))
                     .padding(vertical = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = pillText,
+                    text = pill.standardText,
                     style = TextStyle(
-                        color = ColorProvider(pillColor),
-                        fontSize = if (programIndices.size >= 5) 9.sp else 10.sp,
+                        color = ColorProvider(pill.textColor),
+                        fontSize = pill.standardFontSp.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     maxLines = 1
                 )
             }
-            if (pos < programIndices.lastIndex) {
+            if (pos < pills.lastIndex) {
                 Spacer(modifier = GlanceModifier.width(5.dp))
             }
         }

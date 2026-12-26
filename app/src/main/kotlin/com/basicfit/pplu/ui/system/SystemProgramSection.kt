@@ -102,7 +102,7 @@ internal fun SystemTrainingProgramSection(
                                 )
                             ) {
                                 Text(
-                                    text = if (isSelected) "Actif • ${workouts.size} j" else "${workouts.size} jours",
+                                    text = formatProgramDaysBadge(workouts.size, isSelected),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isSelected) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary,

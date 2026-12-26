@@ -27,9 +27,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.basicfit.pplu.MainActivity
 import com.basicfit.pplu.R
-import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
-import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.theme.ObsidianColors
 
 /**
@@ -41,6 +39,8 @@ internal fun ExpressBarLayout(
     summary: WidgetDashboardSummary
 ) {
     val tokens = resolveVisualTokens(summary)
+    val texts = buildWidgetTexts(summary)
+    val pills = buildWidgetWorkoutPills(summary)
     val ctaIntent = MainActivity.createOpenWorkoutIntent(context, summary.nextWorkoutIdx)
 
     Box(
@@ -63,7 +63,7 @@ internal fun ExpressBarLayout(
             Spacer(modifier = GlanceModifier.width(6.dp))
             Column {
                 Text(
-                    text = "${summary.streakWeeks} sem.",
+                    text = texts.streakCompact,
                     style = TextStyle(
                         color = ColorProvider(tokens.streakAccent),
                         fontSize = 14.sp,
@@ -72,7 +72,7 @@ internal fun ExpressBarLayout(
                     maxLines = 1
                 )
                 Text(
-                    text = "${summary.sessionsThisWeek}/${summary.weeklySessionsTarget.coerceAtLeast(1)} sem.",
+                    text = texts.weeklyRatioCompact,
                     style = TextStyle(
                         color = ColorProvider(tokens.statusColor),
                         fontSize = 10.sp,
@@ -88,42 +88,26 @@ internal fun ExpressBarLayout(
                 modifier = GlanceModifier.defaultWeight(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val activeProgram = TrainingProgram.fromId(summary.activeProgramId)
-                val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
-                programIndices.forEachIndexed { pos, globalIdx ->
-                    val workout = PpluProgram.workoutAt(globalIdx) ?: return@forEachIndexed
-                    val code = workout.compactCode.ifBlank { workout.shortTab.take(2) }
-                    val isDone = globalIdx in summary.completedWorkoutIndicesThisWeek
-                    val isNext = globalIdx == summary.nextWorkoutIdx
-                    val pillBg = when {
-                        isDone -> R.drawable.widget_pill_done
-                        isNext -> R.drawable.widget_pill_next
-                        else -> R.drawable.widget_pill_idle
-                    }
-                    val pillColor = when {
-                        isDone -> ObsidianColors.SuccessLight
-                        isNext -> ObsidianColors.PrimaryLight
-                        else -> ObsidianColors.TextMuted
-                    }
+                pills.forEachIndexed { pos, pill ->
                     Box(
                         modifier = GlanceModifier
                             .defaultWeight()
-                            .background(ImageProvider(pillBg))
-                            .clickable(actionStartActivity(MainActivity.createOpenWorkoutIntent(context, globalIdx)))
+                            .background(ImageProvider(pill.bgRes))
+                            .clickable(actionStartActivity(MainActivity.createOpenWorkoutIntent(context, pill.globalIdx)))
                             .padding(vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = code,
+                            text = pill.compactCode,
                             style = TextStyle(
-                                color = ColorProvider(pillColor),
-                                fontSize = if (code.length > 1) 9.sp else 10.sp,
+                                color = ColorProvider(pill.textColor),
+                                fontSize = pill.compactFontSp.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             maxLines = 1
                         )
                     }
-                    if (pos < programIndices.lastIndex) {
+                    if (pos < pills.lastIndex) {
                         Spacer(modifier = GlanceModifier.width(4.dp))
                     }
                 }
@@ -161,6 +145,7 @@ internal fun SquareFlameLayout(
     summary: WidgetDashboardSummary
 ) {
     val tokens = resolveVisualTokens(summary)
+    val texts = buildWidgetTexts(summary)
     val ctaIntent = MainActivity.createOpenWorkoutIntent(context, summary.nextWorkoutIdx)
 
     Box(
@@ -178,9 +163,8 @@ internal fun SquareFlameLayout(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val activeProgram = TrainingProgram.fromId(summary.activeProgramId)
                 Text(
-                    text = activeProgram.shortBadge,
+                    text = texts.programBadge,
                     style = TextStyle(
                         color = ColorProvider(ObsidianColors.TextSecondary),
                         fontSize = 11.sp,
@@ -196,7 +180,7 @@ internal fun SquareFlameLayout(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "${summary.sessionsThisWeek}/${summary.weeklySessionsTarget.coerceAtLeast(1)}",
+                        text = texts.weeklyRatio,
                         style = TextStyle(
                             color = ColorProvider(ObsidianColors.TextPrimary),
                             fontSize = 10.sp,

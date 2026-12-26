@@ -37,11 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.AnalyticsDashboard
 import com.basicfit.pplu.domain.model.CalendarDayStatus
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
-import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.components.TouchTargetBox
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
@@ -221,12 +219,8 @@ private fun SelectedCalendarDayCard(
             }
 
             logs.forEach { log ->
-                val workoutLabel = PpluProgram.workoutAt(log.workoutIdx)?.shortTab ?: "SÉANCE"
-                val metaParts = buildList {
-                    add("${log.completedSets}/${log.totalSets} séries")
-                    log.durationMin?.takeIf { it > 0 }?.let { add("$it min") }
-                    if (log.totalVolumeKg > 0.0) add(MetricFormatters.formatTonnage(log.totalVolumeKg))
-                }.joinToString(" • ")
+                val workoutLabel = resolveWorkoutShortLabel(log.workoutIdx)
+                val metaParts = formatSessionLogMeta(log, ignoreNonPositiveDuration = true)
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -307,12 +301,8 @@ internal fun SessionLogRow(
     onShareRecapClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
-    val workoutLabel = PpluProgram.workoutAt(log.workoutIdx)?.shortTab ?: "SÉANCE"
-    val metaParts = buildList {
-        add("${log.completedSets}/${log.totalSets} séries")
-        log.durationMin?.let { add("$it min") }
-        if (log.totalVolumeKg > 0.0) add(MetricFormatters.formatTonnage(log.totalVolumeKg))
-    }.joinToString(" • ")
+    val workoutLabel = resolveWorkoutShortLabel(log.workoutIdx)
+    val metaParts = formatSessionLogMeta(log, ignoreNonPositiveDuration = false)
 
     Surface(
         shape = RoundedCornerShape(14.dp),

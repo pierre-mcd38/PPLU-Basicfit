@@ -507,4 +507,71 @@ class SystemViewModelTest {
             )
         )
     )
+
+    @Test
+    fun systemActionsCoverDismissSafeMergeNoOpProgramBackupExportImportAndStatus() = runBlocking {
+        val messages = CopyOnWriteArrayList<UiSnackbarMessage>()
+        val msgJob = collectScope.launch { viewModel.messages.collect { messages.add(it) } }
+        try {
+            viewModel.refreshNotificationStatus(context)
+            assertEquals(35, viewModel.uiState.value.notifStatus.sdkInt)
+            viewModel.refreshHealthConnectStatus()
+            viewModel.exportLatestSessionToHealthConnect() // no manager -> no-op
+            viewModel.setHealthConnectAutoExportEnabled(true)
+            awaitCondition { viewModel.uiState.value.healthConnectSettings.autoExportEnabled }
+            viewModel.onHealthConnectPermissionsResult(emptySet())
+            awaitCondition { messages.any { it.message.contains("refusée") } }
+
+            // No-op when selecting already active program
+            viewModel.setActiveProgram(TrainingProgram.PPL_U)
+            mainDispatcher.scheduler.runCurrent()
+            assertTrue(syncedShortcutsPrograms.isEmpty())
+
+            // Confirm import with no pending import -> no-op
+            viewModel.confirmPendingImport(ImportMode.REPLACE)
+
+            // Prepare & dismiss import
+            val json = """{"version": 9, "updatedAt": 2000, "exercisePerformances": {}, "sessionDrafts": {}}"""
+            viewModel.prepareImportFromRawText(json)
+            awaitCondition { viewModel.uiState.value.pendingImport != null }
+            viewModel.dismissPendingImport()
+            assertNull(viewModel.uiState.value.pendingImport)
+
+            // Prepare & confirm SAFE_MERGE
+            viewModel.prepareImportFromRawText(json)
+            awaitCondition { viewModel.uiState.value.pendingImport != null }
+            viewModel.confirmPendingImport(ImportMode.SAFE_MERGE)
+            awaitCondition {
+                viewModel.uiState.value.pendingImport == null &&
+                    messages.any { it.message.contains("fusionnée") }
+            }
+
+            // Export & import via temp file URI
+            val tempFile = java.io.File(context.cacheDir, "sysvm_roundtrip.json")
+            val uri = android.net.Uri.fromFile(tempFile)
+            val exportOk = AtomicInteger(0)
+            viewModel.exportJsonToUri(context, uri) { exportOk.incrementAndGet() }
+            awaitCondition { exportOk.get() == 1 }
+            assertTrue(tempFile.exists())
+
+            viewModel.prepareImportFromUri(context, uri)
+            awaitCondition { viewModel.uiState.value.pendingImport != null }
+            viewModel.dismissPendingImport()
+            tempFile.delete()
+
+            // Failing import URI
+            val missingUri = android.net.Uri.fromFile(java.io.File(context.cacheDir, "does_not_exist.json"))
+            viewModel.prepareImportFromUri(context, missingUri)
+            awaitCondition { messages.any { it.message.contains("Erreur de lecture") } }
+
+            // Auto backup toggles
+            viewModel.setAutoBackupEnabled(false)
+            awaitCondition { messages.any { it.message.contains("mise en pause") } }
+            viewModel.setAutoBackupEnabled(true)
+            awaitCondition { messages.any { it.message.contains("activée après chaque séance") } }
+            viewModel.triggerAutoBackupNow()
+        } finally {
+            msgJob.cancel()
+        }
+    }
 }

@@ -102,15 +102,14 @@ fun PpluAppRoot(
         if (target.first != handledDeepLinkId) {
             handledDeepLinkId = target.first
             initializedTab = true
-            isSystemTabSelected = false
             val latestIndices = PpluProgram.workoutIndicesFor(
                 container.preferencesStore.activeProgram.first()
             )
-            val mappedPos = latestIndices.indexOf(target.second).takeIf { it >= 0 }
-                ?: target.second.coerceIn(0, latestIndices.lastIndex)
-            activeWorkoutTabIdx = mappedPos
-            workoutVm.selectWorkout(latestIndices[mappedPos])
-            workoutVm.persistSelectedTab(mappedPos)
+            val resolved = resolveDeepLinkTab(target.second, latestIndices)
+            isSystemTabSelected = resolved.isSystemTab
+            activeWorkoutTabIdx = resolved.workoutTabIdx
+            workoutVm.selectWorkout(resolved.globalWorkoutIdx)
+            workoutVm.persistSelectedTab(resolved.workoutTabIdx)
         }
     }
 
@@ -118,12 +117,11 @@ fun PpluAppRoot(
         if (!initializedTab && deepLinkTarget == null) {
             val initialTab = workoutVm.resolveInitialTab()
             val latestProgramIndices = PpluProgram.workoutIndicesFor(workoutVm.uiState.value.activeProgram)
-            if (initialTab >= latestProgramIndices.size) {
-                isSystemTabSelected = true
-            } else {
-                isSystemTabSelected = false
-                activeWorkoutTabIdx = initialTab.coerceIn(0, latestProgramIndices.lastIndex)
-                workoutVm.selectWorkout(latestProgramIndices[activeWorkoutTabIdx])
+            val resolved = resolveInitialNavigationTab(initialTab, latestProgramIndices)
+            isSystemTabSelected = resolved.isSystemTab
+            if (!resolved.isSystemTab) {
+                activeWorkoutTabIdx = resolved.workoutTabIdx
+                workoutVm.selectWorkout(resolved.globalWorkoutIdx)
             }
             initializedTab = true
         }
@@ -195,7 +193,7 @@ fun PpluAppRoot(
         },
         topBar = {
             PpluTopAppBar(
-                title = if (!isSystemTabSelected) programWorkouts[safeWorkoutTabIdx].shortTab else "SYSTÈME",
+                title = resolveTopBarTitle(isSystemTabSelected, programWorkouts, safeWorkoutTabIdx),
                 isSystemTabSelected = isSystemTabSelected,
                 keepScreenOn = workoutState.keepScreenOn,
                 isScreenMode = workoutState.isScreenMode,
@@ -280,7 +278,7 @@ private fun FloatingTimerBarHost(
 
     LaunchedEffect(timerState.finishedEventId) {
         val id = timerState.finishedEventId
-        if (id > 0L && id != lastFinishedTimerId) {
+        if (shouldEmitTimerFinishedSnackbar(id, lastFinishedTimerId)) {
             lastFinishedTimerId = id
             snackbarHostState.showSnackbar("Temps de repos terminé")
         }

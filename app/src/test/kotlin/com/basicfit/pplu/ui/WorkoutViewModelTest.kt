@@ -11,9 +11,12 @@ import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
+import com.basicfit.pplu.domain.logic.EquipmentBarCategory
+import kotlinx.coroutines.flow.first
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.ui.components.UiSnackbarMessage
@@ -476,6 +479,102 @@ class WorkoutViewModelTest {
                 status.deloadSessionsCount == 4 &&
                 status.cycleSessionsThreshold == 4 &&
                 status.shouldSuggestExit
+        }
+    }
+
+    @Test
+    fun workoutEditorActionsCoverPlateBarPrefillHistoryFeelingResetTimerAndEmptyArchive() = runBlocking {
+        val messages = CopyOnWriteArrayList<UiSnackbarMessage>()
+        val historyMessages = CopyOnWriteArrayList<UiSnackbarMessage>()
+        val msgJob = collectScope.launch { viewModel.messages.collect { messages.add(it) } }
+        val histJob = collectScope.launch { viewModel.historySheetMessages.collect { historyMessages.add(it) } }
+        try {
+            // Persist tab & empty archive warning
+            viewModel.persistSelectedTab(2)
+            awaitCondition { runBlocking { preferencesStore.lastTabIndex.first() } == 2 }
+            assertEquals(0, viewModel.getArchivePreview(0).filledExercises)
+            viewModel.archiveSession(0)
+            awaitCondition { messages.any { it.message.contains("Saisissez au moins une série") } }
+
+            // Plate bar weight preference
+            viewModel.exerciseEditor.setPlateBarWeight(EquipmentBarCategory.BARBELL, 15.0)
+            awaitCondition { viewModel.uiState.value.plateBarWeights[EquipmentBarCategory.BARBELL] == 15.0 }
+
+            // Apply weight to open sets
+            viewModel.exerciseEditor.applyWeightToOpenSets(0, 0, 0, "65")
+            awaitCondition { viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg == "65" }
+
+            // Feeling update
+            viewModel.exerciseEditor.setCurrentFeeling(0, 0, 0, EffortFeeling.TARGET)
+            awaitCondition { viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentFeeling == EffortFeeling.TARGET }
+
+            // Prefill when no previous data exists
+            viewModel.exerciseEditor.prefillFromLastSession(0, 1, 0)
+            awaitCondition { messages.any { it.message.contains("Aucune séance précédente") } }
+
+            // Reset session timer
+            viewModel.resetSessionTimer(0)
+            awaitCondition { messages.any { it.message.contains("Durée de séance réinitialisée") } }
+
+            // Seed history on pulley exercise (0, 3, 0) with 1:1 then switch to 2:1
+            val seedJson = """
+                {
+                  "version": 8,
+                  "updatedAt": 1000,
+                  "records": {
+                    "0_3_0": {
+                      "lastSets": [{"kg": "10", "reps": "12"}, {"kg": "10", "reps": "12"}, {"kg": "10", "reps": "12"}],
+                      "lastDate": "01/12/26",
+                      "pulleyRatio": 1,
+                      "lastPulleyRatio": 1,
+                      "history": [{"date": "01/12/26", "sets": [{"kg": "10", "reps": "12"}], "pulleyRatio": 1}]
+                    }
+                  }
+                }
+            """.trimIndent()
+            repository.importPreparedBackup(BackupMigrator.parseAndPrepareImport(seedJson).getOrThrow(), ImportMode.REPLACE)
+            awaitCondition { viewModel.uiState.value.snapshot.recordFor(0, 3, 0).history.size == 1 }
+
+            viewModel.exerciseEditor.setPulleyRatio(0, 3, 0, 2)
+            awaitCondition { viewModel.uiState.value.snapshot.recordFor(0, 3, 0).pulleyRatio == 2 }
+
+            // Prefill converts 1:1 -> 2:1
+            viewModel.exerciseEditor.prefillFromLastSession(0, 3, 0)
+            awaitCondition {
+                viewModel.uiState.value.snapshot.recordFor(0, 3, 0).currentSets.getOrNull(0)?.kg == "20" &&
+                    messages.any { it.message.contains("converties") }
+            }
+
+            // Restore history entry converts 1:1 -> 2:1
+            viewModel.exerciseEditor.restoreHistoryEntry(0, 3, 0, 0)
+            awaitCondition { messages.any { it.message.contains("Séance du 01/12/26 copiée") } }
+
+            // Delete history entry + Undo
+            viewModel.exerciseEditor.deleteHistoryEntry(0, 3, 0, 0)
+            awaitCondition {
+                viewModel.uiState.value.snapshot.recordFor(0, 3, 0).history.isEmpty() &&
+                    historyMessages.any { it.actionLabel == "Annuler" }
+            }
+            historyMessages.last { it.actionLabel == "Annuler" }.onAction?.invoke()
+            awaitCondition { viewModel.uiState.value.snapshot.recordFor(0, 3, 0).history.size == 1 }
+
+            // Complete all sets then try applyWeightToOpenSets & applyProgressionTarget -> no-op feedback
+            for (i in 0 until 3) {
+                viewModel.exerciseEditor.toggleSetDone(0, 3, 0, i)
+            }
+            awaitCondition {
+                viewModel.uiState.value.snapshot.recordFor(0, 3, 0).currentSets.take(3).all { it.done }
+            }
+            viewModel.exerciseEditor.applyWeightToOpenSets(0, 3, 0, "30")
+            awaitCondition { messages.any { it.message.contains("déjà validées") } }
+            viewModel.exerciseEditor.applyProgressionTarget(0, 3, 0)
+            awaitCondition { messages.any { it.message.contains("objectif indisponible") } }
+
+            // Leave a pending debounced edit to exercise flushOnCleared in tearDown
+            viewModel.exerciseEditor.updateNote(0, 3, 0, "Note pending")
+        } finally {
+            msgJob.cancel()
+            histJob.cancel()
         }
     }
 }

@@ -39,13 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.DeloadCompletionStatus
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.WorkoutPlan
-import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.components.TouchTargetBox
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
@@ -185,7 +183,7 @@ internal fun WorkoutHeroCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${state.sessionStats.doneSets} / ${state.sessionStats.totalSets} séries (${state.sessionStats.pct} %)",
+                        text = formatSessionProgressLabel(state.sessionStats),
                         style = TabularNumericStyle.copy(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
@@ -235,7 +233,7 @@ internal fun WorkoutHeroCard(
                 }
 
                 LinearProgressIndicator(
-                    progress = { (state.sessionStats.pct / 100f).coerceIn(0f, 1f) },
+                    progress = { computeSessionProgressFraction(state.sessionStats) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(7.dp)
@@ -291,43 +289,27 @@ private fun WorkoutQuickJumpBar(
     deloadConfig: DeloadConfig,
     onJumpToExercise: (Int) -> Unit
 ) {
-    val workout = PpluProgram.workoutAt(workoutIdx) ?: return
+    val items = buildQuickJumpItems(workoutIdx, order, snapshot, deloadConfig)
+    if (items.isEmpty()) return
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        order.forEachIndexed { posIdx, origIdx ->
-            val ex = workout.exercises[origIdx]
-            val vIdx = snapshot.selectedVariants["${workoutIdx}_$origIdx"] ?: 0
-            val rec = SetValidationEngine.normalizeRecord(
-                snapshot.recordFor(workoutIdx, origIdx, vIdx),
-                ex.numSets
-            )
-            val activeSets = SetValidationEngine.effectiveNumSets(ex, deloadConfig)
-            val doneSets = rec.currentSets.take(activeSets).count { it.done }
-            val hasData = SetValidationEngine.hasAnyCurrentSetData(rec.currentSets.take(activeSets))
-            val isCompleted = activeSets > 0 && doneSets >= activeSets
-            val isInProgress = !isCompleted && (doneSets > 0 || hasData)
-
-            val bg = when {
-                isCompleted -> ObsidianColors.SuccessContainer
-                isInProgress -> ObsidianColors.PrimaryContainer
-                else -> ObsidianColors.SurfaceVariant.copy(alpha = 0.7f)
+        items.forEach { item ->
+            val bg = when (item.status) {
+                QuickJumpStatus.COMPLETED -> ObsidianColors.SuccessContainer
+                QuickJumpStatus.IN_PROGRESS -> ObsidianColors.PrimaryContainer
+                QuickJumpStatus.IDLE -> ObsidianColors.SurfaceVariant.copy(alpha = 0.7f)
             }
-            val border = when {
-                isCompleted -> ObsidianColors.Success.copy(alpha = 0.55f)
-                isInProgress -> ObsidianColors.Primary.copy(alpha = 0.55f)
-                else -> ObsidianColors.OutlineSubtle
+            val border = when (item.status) {
+                QuickJumpStatus.COMPLETED -> ObsidianColors.Success.copy(alpha = 0.55f)
+                QuickJumpStatus.IN_PROGRESS -> ObsidianColors.Primary.copy(alpha = 0.55f)
+                QuickJumpStatus.IDLE -> ObsidianColors.OutlineSubtle
             }
-            val contentColor = when {
-                isCompleted -> ObsidianColors.SuccessLight
-                isInProgress -> ObsidianColors.PrimaryLight
-                else -> ObsidianColors.TextSecondary
-            }
-            val desc = when {
-                isCompleted -> "Aller à l'exercice ${posIdx + 1}, terminé"
-                isInProgress -> "Aller à l'exercice ${posIdx + 1}, en cours ($doneSets sur $activeSets séries)"
-                else -> "Aller à l'exercice ${posIdx + 1}"
+            val contentColor = when (item.status) {
+                QuickJumpStatus.COMPLETED -> ObsidianColors.SuccessLight
+                QuickJumpStatus.IN_PROGRESS -> ObsidianColors.PrimaryLight
+                QuickJumpStatus.IDLE -> ObsidianColors.TextSecondary
             }
 
             Box(
@@ -336,9 +318,9 @@ private fun WorkoutQuickJumpBar(
                     .height(48.dp)
                     .semantics {
                         role = Role.Button
-                        contentDescription = desc
+                        contentDescription = item.contentDescription
                     }
-                    .clickable { onJumpToExercise(posIdx) },
+                    .clickable { onJumpToExercise(item.posIdx) },
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
@@ -351,7 +333,7 @@ private fun WorkoutQuickJumpBar(
                         .height(34.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (isCompleted) {
+                        if (item.status == QuickJumpStatus.COMPLETED) {
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
@@ -360,7 +342,7 @@ private fun WorkoutQuickJumpBar(
                             )
                         } else {
                             Text(
-                                text = "${posIdx + 1}",
+                                text = "${item.posIdx + 1}",
                                 style = TabularNumericStyle.copy(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -382,6 +364,7 @@ private fun DeloadActiveBanner(
     onChangeMode: (DeloadMode) -> Unit,
     onDisable: () -> Unit
 ) {
+    val model = buildDeloadBannerUiModel(deloadConfig, deloadCompletion)
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = ObsidianColors.WarningContainer,
@@ -409,13 +392,8 @@ private fun DeloadActiveBanner(
                         tint = ObsidianColors.WarningLight,
                         modifier = Modifier.size(16.dp)
                     )
-                    val deloadTitle = if (!deloadCompletion.shouldSuggestExit && deloadConfig.activatedAtMs != null) {
-                        "Semaine Deload active • ${deloadCompletion.deloadSessionsCount}/${deloadCompletion.cycleSessionsThreshold}"
-                    } else {
-                        "Semaine Deload active"
-                    }
                     Text(
-                        text = deloadTitle,
+                        text = model.title,
                         style = MaterialTheme.typography.labelLarge,
                         color = ObsidianColors.WarningLight,
                         fontWeight = FontWeight.ExtraBold,
@@ -423,7 +401,7 @@ private fun DeloadActiveBanner(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (!deloadCompletion.shouldSuggestExit) {
+                if (model.showQuickDisable) {
                     TouchTargetBox(
                         contentDescription = "Terminer la semaine Deload",
                         onClick = onDisable
@@ -445,12 +423,7 @@ private fun DeloadActiveBanner(
                 }
             }
 
-            if (deloadCompletion.shouldSuggestExit) {
-                val reason = if (deloadCompletion.deloadSessionsCount >= deloadCompletion.cycleSessionsThreshold) {
-                    "${deloadCompletion.deloadSessionsCount} séances Deload"
-                } else {
-                    "${deloadCompletion.elapsedDays} j"
-                }
+            if (model.showExitSuggestion && model.exitBannerText != null) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = ObsidianColors.SuccessContainer.copy(alpha = 0.75f),
@@ -460,7 +433,7 @@ private fun DeloadActiveBanner(
                         .heightIn(min = 48.dp)
                         .semantics {
                             role = Role.Button
-                            contentDescription = "Cycle Deload terminé ($reason), reprendre en mode normal"
+                            contentDescription = "Cycle Deload terminé (${model.exitReasonLabel}), reprendre en mode normal"
                         }
                         .clickable(onClick = onDisable)
                 ) {
@@ -472,7 +445,7 @@ private fun DeloadActiveBanner(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Cycle Deload terminé ($reason) — Reprendre normal ?",
+                            text = model.exitBannerText,
                             style = MaterialTheme.typography.labelSmall,
                             color = ObsidianColors.SuccessLight,
                             fontWeight = FontWeight.SemiBold,

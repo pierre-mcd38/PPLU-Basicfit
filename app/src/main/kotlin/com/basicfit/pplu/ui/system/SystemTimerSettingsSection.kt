@@ -63,6 +63,7 @@ internal fun SystemTimerAndCoachingSection(
 ) {
     val haptics = LocalHapticFeedback.current
     val alerts = state.timerAlerts
+    val presentation = buildTimerAlertPresentation(alerts, state.notifStatus)
 
     SystemSectionCard(
         title = "Chrono, Écran & Samsung Now Bar",
@@ -248,22 +249,9 @@ internal fun SystemTimerAndCoachingSection(
                 )
             }
 
-            val alertSummaryHint = when {
-                !alerts.soundEnabled && !alerts.vibrationEnabled && !alerts.doneNotificationEnabled ->
-                    "Aucune alerte en fin de repos (chrono dans l'app uniquement)"
-                !alerts.soundEnabled && !alerts.vibrationEnabled && alerts.doneNotificationEnabled ->
-                    "Mode silencieux (notification visuelle seule)"
-                !alerts.doneNotificationEnabled && !alerts.liveNotificationEnabled ->
-                    "Notifications coupées (son et/ou vibration conservés)"
-                !alerts.liveNotificationEnabled ->
-                    "Chrono en direct masqué (écran verrouillé / Now Bar)"
-                !alerts.doneNotificationEnabled ->
-                    "Notification « Temps de repos terminé » masquée"
-                else -> null
-            }
-            if (alertSummaryHint != null) {
+            presentation.summaryHint?.let { hint ->
                 Text(
-                    text = alertSummaryHint,
+                    text = hint,
                     style = MaterialTheme.typography.labelSmall,
                     color = ObsidianColors.TextMuted
                 )
@@ -306,25 +294,11 @@ internal fun SystemTimerAndCoachingSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val notifOk = state.notifStatus.notificationsEnabled
-            StatusBadge(
-                text = if (notifOk) "Notifications autorisées" else "Notifications désactivées",
-                ok = notifOk
-            )
-            if (!alerts.liveNotificationEnabled) {
-                StatusBadge(text = "Chrono en direct coupé dans l'app", ok = false)
-            } else if (state.notifStatus.sdkInt >= 36) {
-                val promotedOk = state.notifStatus.canPostPromoted
-                StatusBadge(
-                    text = if (promotedOk) "Now Bar / Live Updates actif" else "Now Bar à activer (Samsung)",
-                    ok = promotedOk
-                )
-            } else {
-                StatusBadge(text = "Notification écran verrouillé active", ok = true)
-            }
+            StatusBadge(text = presentation.notifBadgeText, ok = presentation.notifBadgeOk)
+            StatusBadge(text = presentation.liveBadgeText, ok = presentation.liveBadgeOk)
         }
 
-        if (!state.notifStatus.notificationsEnabled) {
+        if (presentation.showNotifPermissionCta) {
             SystemActionButton(
                 icon = Icons.Rounded.NotificationsActive,
                 label = "Autoriser les Notifications",

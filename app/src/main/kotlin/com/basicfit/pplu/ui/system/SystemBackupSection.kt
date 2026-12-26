@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.ui.theme.ObsidianColors
 
@@ -43,21 +42,17 @@ internal fun SystemBackupSection(
     onSelectAutoBackupFolderClick: () -> Unit,
     onTriggerAutoBackupClick: () -> Unit
 ) {
+    val presentation = remember(state.lastUpdatedAt, state.totalRecords, state.totalHistoryEntries, state.autoBackup) {
+        buildBackupStatusPresentation(state)
+    }
     SystemSectionCard(
         title = "Sauvegarde Room & JSON",
         badge = "100% Hors-ligne",
         badgeColor = ObsidianColors.TextSecondary,
         badgeBg = ObsidianColors.SurfaceVariant
     ) {
-        val updatedLabel = remember(state.lastUpdatedAt) {
-            if (state.lastUpdatedAt > 0L) {
-                MetricFormatters.formatDateTime(state.lastUpdatedAt)
-            } else {
-                "Aucune modification enregistrée"
-            }
-        }
         Text(
-            text = "Base SQLite locale (${state.totalRecords} variante(s) • ${state.totalHistoryEntries} séance(s) archivée(s)). Dernière mise à jour : $updatedLabel.",
+            text = presentation.dbSummaryText,
             style = MaterialTheme.typography.bodySmall,
             color = ObsidianColors.TextSecondary
         )
@@ -144,7 +139,7 @@ internal fun SystemBackupSection(
                 }
                 Switch(
                     checked = state.autoBackup.enabled,
-                    enabled = !state.autoBackup.treeUri.isNullOrBlank(),
+                    enabled = presentation.canToggleAutoBackup,
                     onCheckedChange = onSetAutoBackupEnabled,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = ObsidianColors.OnAccent,
@@ -153,29 +148,13 @@ internal fun SystemBackupSection(
                 )
             }
 
-            val folderLabel = state.autoBackup.folderLabel
-            if (!folderLabel.isNullOrBlank()) {
-                val lastAutoLabel = remember(state.autoBackup.lastSuccessAtMs) {
-                    if (state.autoBackup.lastSuccessAtMs > 0L) {
-                        MetricFormatters.formatDateTime(state.autoBackup.lastSuccessAtMs)
-                    } else {
-                        "En attente d'archivage"
-                    }
-                }
-                Text(
-                    text = "Dossier : $folderLabel • Dernière auto : $lastAutoLabel",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ObsidianColors.TextSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else {
-                Text(
-                    text = "Aucun dossier sélectionné (ex. Documents/PPLU ou dossier synchronisé).",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ObsidianColors.TextMuted
-                )
-            }
+            Text(
+                text = presentation.autoBackupStatusText,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (presentation.showTestButton) ObsidianColors.TextSecondary else ObsidianColors.TextMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
 
             state.autoBackup.lastError?.takeIf { it.isNotBlank() }?.let { err ->
                 Text(
@@ -191,13 +170,13 @@ internal fun SystemBackupSection(
             ) {
                 SystemActionButton(
                     icon = Icons.Rounded.FolderOpen,
-                    label = if (folderLabel.isNullOrBlank()) "Choisir dossier" else "Changer dossier",
+                    label = presentation.folderButtonLabel,
                     containerColor = ObsidianColors.PrimaryContainer,
                     contentColor = ObsidianColors.PrimaryLight,
                     onClick = onSelectAutoBackupFolderClick,
                     modifier = Modifier.weight(1f)
                 )
-                if (!state.autoBackup.treeUri.isNullOrBlank()) {
+                if (presentation.showTestButton) {
                     SystemActionButton(
                         icon = Icons.Rounded.Backup,
                         label = if (state.isAutoBackupRunning) "En cours..." else "Tester",

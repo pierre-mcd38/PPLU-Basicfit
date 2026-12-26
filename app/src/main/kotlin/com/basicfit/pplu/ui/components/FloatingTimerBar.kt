@@ -52,7 +52,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.platform.timer.RestTimerState
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
@@ -67,7 +66,8 @@ fun FloatingTimerBar(
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalHapticFeedback.current
-    val isActive = timerState.isRunning || timerState.isPaused
+    val uiModel = buildFloatingTimerUiModel(timerState)
+    val isActive = uiModel.isActive
     var presetsExpanded by remember { mutableStateOf(false) }
 
     val borderColor by animateColorAsState(
@@ -92,7 +92,7 @@ fun FloatingTimerBar(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            TimerProgressTrack(timerState = timerState, isActive = isActive)
+            TimerProgressTrack(timerState = timerState, progress = uiModel.progressFraction)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -143,7 +143,7 @@ fun FloatingTimerBar(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isActive) RestTimerService.formatMMSS(timerState.remainingSec) else "00:00",
+                            text = uiModel.timeText,
                             style = TabularNumericStyle.copy(
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -153,11 +153,7 @@ fun FloatingTimerBar(
                             softWrap = false
                         )
                         Text(
-                            text = when {
-                                timerState.isRunning -> "Repos actif"
-                                timerState.isPaused -> "Repos en pause"
-                                else -> "Chrono repos"
-                            },
+                            text = uiModel.statusLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = ObsidianColors.TextSecondary,
                             maxLines = 1,
@@ -199,7 +195,7 @@ fun FloatingTimerBar(
                         ) {
                             Icon(
                                 imageVector = if (timerState.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (timerState.isRunning) "Mettre en pause" else "Démarrer le repos",
+                                contentDescription = uiModel.toggleDescription,
                                 tint = ObsidianColors.OnAccent,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -246,12 +242,7 @@ fun FloatingTimerBar(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf(
-                        "1m30" to 90,
-                        "2m00" to 120,
-                        "2m30" to 150,
-                        "3m00" to 180
-                    ).forEach { (label, secs) ->
+                    TIMER_PRESETS.forEach { (label, secs) ->
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
@@ -290,11 +281,9 @@ fun FloatingTimerBar(
 @Composable
 private fun TimerProgressTrack(
     timerState: RestTimerState,
-    isActive: Boolean
+    progress: Float?
 ) {
-    if (isActive && timerState.totalSec > 0) {
-        val progress = ((timerState.totalSec - timerState.remainingSec).toFloat() / timerState.totalSec.toFloat())
-            .coerceIn(0f, 1f)
+    if (progress != null) {
         LinearProgressIndicator(
             progress = { progress },
             modifier = Modifier

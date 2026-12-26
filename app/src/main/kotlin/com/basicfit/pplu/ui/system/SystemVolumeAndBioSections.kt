@@ -41,17 +41,16 @@ internal fun SystemWeeklyVolumeSection(
         badgeBg = ObsidianColors.PrimaryContainer
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            weeklyVolume.forEach { vol ->
-                val ratio = (vol.actualSets.toFloat() / vol.targetSets.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-                val barColor = when {
-                    vol.actualSets >= vol.targetSets -> ObsidianColors.Success
-                    vol.actualSets > 0 -> ObsidianColors.Primary
-                    else -> ObsidianColors.TextMuted.copy(alpha = 0.45f)
+            buildWeeklyVolumeItems(weeklyVolume).forEach { vol ->
+                val barColor = when (vol.tier) {
+                    VolumeProgressTier.REACHED -> ObsidianColors.Success
+                    VolumeProgressTier.PARTIAL -> ObsidianColors.Primary
+                    VolumeProgressTier.EMPTY -> ObsidianColors.TextMuted.copy(alpha = 0.45f)
                 }
-                val countColor = when {
-                    vol.actualSets >= vol.targetSets -> ObsidianColors.SuccessLight
-                    vol.actualSets > 0 -> ObsidianColors.PrimaryLight
-                    else -> ObsidianColors.TextSecondary
+                val countColor = when (vol.tier) {
+                    VolumeProgressTier.REACHED -> ObsidianColors.SuccessLight
+                    VolumeProgressTier.PARTIAL -> ObsidianColors.PrimaryLight
+                    VolumeProgressTier.EMPTY -> ObsidianColors.TextSecondary
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
@@ -66,7 +65,7 @@ internal fun SystemWeeklyVolumeSection(
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
                         Text(
-                            text = "${vol.actualSets} / ${vol.targetSets} séries",
+                            text = vol.countLabel,
                             style = TabularNumericStyle.copy(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
@@ -75,7 +74,7 @@ internal fun SystemWeeklyVolumeSection(
                         )
                     }
                     LinearProgressIndicator(
-                        progress = { ratio },
+                        progress = { vol.ratio },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(5.dp)

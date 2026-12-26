@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.platform.shortcut.AppShortcutUpdater
 import com.basicfit.pplu.ui.navigation.PpluAppRoot
+import com.basicfit.pplu.ui.navigation.extractWorkoutIdxFromIntent
 import com.basicfit.pplu.ui.theme.PpluTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -86,13 +87,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        private fun extractWorkoutIdx(intent: Intent?): Int? {
-            if (intent == null) return null
-            if (intent.action != ACTION_OPEN_WORKOUT && !intent.hasExtra(EXTRA_WORKOUT_IDX)) return null
-            val rawInt = intent.getIntExtra(EXTRA_WORKOUT_IDX, -1)
-            if (rawInt in PpluProgram.allWorkouts.indices) return rawInt
-            val rawStr = intent.getStringExtra(EXTRA_WORKOUT_IDX)?.trim()?.toIntOrNull()
-            return rawStr?.takeIf { it in PpluProgram.allWorkouts.indices }
-        }
+        private fun extractWorkoutIdx(intent: Intent?): Int? = extractWorkoutIdxFromIntent(intent)
     }
 }

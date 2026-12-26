@@ -43,9 +43,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
-import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.platform.share.StoryCardRenderer
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import kotlinx.coroutines.Dispatchers
@@ -64,26 +62,14 @@ fun RecapStoryBottomSheet(
     val scope = rememberCoroutineScope()
     var isSharing by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val workoutShortTab = PpluProgram.workoutAt(log.workoutIdx)?.shortTab ?: "SÉANCE"
-    val logProgram = PpluProgram.programForWorkoutIdx(log.workoutIdx)
+    val uiModel = remember(log, isJustArchived) {
+        buildRecapSheetUiModel(log, isJustArchived)
+    }
 
     val previewBitmap by produceState<ImageBitmap?>(initialValue = null, log, streakWeeks) {
         value = withContext(Dispatchers.Default) {
             StoryCardRenderer.renderPostSessionRecapBitmap(log, streakWeeks).asImageBitmap()
         }
-    }
-
-    val summarySubtitle = remember(log, logProgram) {
-        val parts = buildList {
-            add(logProgram.shortBadge)
-            log.durationMin?.takeIf { it > 0 }?.let { add("$it min") }
-            if (log.totalVolumeKg > 0.0) {
-                add(MetricFormatters.formatTonnage(log.totalVolumeKg))
-            }
-            add("${log.completedSets}/${log.totalSets} séries")
-            if (log.prCount > 0) add("${log.prCount} PR")
-        }
-        parts.joinToString(" • ")
     }
 
     ModalBottomSheet(
@@ -101,13 +87,13 @@ fun RecapStoryBottomSheet(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (isJustArchived) "Séance $workoutShortTab archivée !" else "Recap $workoutShortTab • ${log.dateLabel}",
+                    text = uiModel.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = ObsidianColors.TextPrimary
                 )
                 Text(
-                    text = summarySubtitle,
+                    text = uiModel.subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = ObsidianColors.TextSecondary
                 )

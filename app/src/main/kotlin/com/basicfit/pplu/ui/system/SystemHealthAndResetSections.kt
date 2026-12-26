@@ -25,8 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.basicfit.pplu.domain.logic.MetricFormatters
-import com.basicfit.pplu.platform.health.HealthConnectAvailability
 import com.basicfit.pplu.ui.theme.ObsidianColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -38,10 +36,8 @@ internal fun SystemHealthConnectSection(
     onExportLatestClick: () -> Unit,
     onOpenSettingsOrInstall: () -> Unit
 ) {
-    val hcStatus = state.healthConnectStatus
     val hcSettings = state.healthConnectSettings
-    val isAvailable = hcStatus.availability == HealthConnectAvailability.AVAILABLE
-    val isUpdateRequired = hcStatus.availability == HealthConnectAvailability.UPDATE_REQUIRED
+    val presentation = buildHealthConnectPresentation(state.healthConnectStatus, hcSettings)
 
     SystemSectionCard(
         title = "Health Connect",
@@ -59,23 +55,13 @@ internal fun SystemHealthConnectSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            StatusBadge(
-                text = when (hcStatus.availability) {
-                    HealthConnectAvailability.AVAILABLE -> "Health Connect disponible"
-                    HealthConnectAvailability.UPDATE_REQUIRED -> "Installation / MàJ requise"
-                    HealthConnectAvailability.UNAVAILABLE -> "Indisponible sur cet appareil"
-                },
-                ok = isAvailable
-            )
-            if (isAvailable) {
-                StatusBadge(
-                    text = if (hcStatus.hasWritePermission) "Écriture autorisée" else "Permission requise",
-                    ok = hcStatus.hasWritePermission
-                )
+            StatusBadge(text = presentation.availabilityText, ok = presentation.availabilityOk)
+            if (presentation.showWriteBadge) {
+                StatusBadge(text = presentation.writeBadgeText, ok = presentation.writeBadgeOk)
             }
         }
 
-        if (isAvailable && hcStatus.hasWritePermission) {
+        if (presentation.showAutoExportToggle) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -109,12 +95,9 @@ internal fun SystemHealthConnectSection(
             }
         }
 
-        if (hcSettings.lastExportAtMs > 0L) {
-            val lastExportLabel = remember(hcSettings.lastExportAtMs) {
-                MetricFormatters.formatDateTime(hcSettings.lastExportAtMs)
-            }
+        presentation.lastExportLabel?.let { lastExportLabel ->
             Text(
-                text = "Dernier export Health Connect : $lastExportLabel",
+                text = lastExportLabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = ObsidianColors.TextSecondary
             )
@@ -128,8 +111,8 @@ internal fun SystemHealthConnectSection(
             )
         }
 
-        when {
-            isAvailable && !hcStatus.hasWritePermission -> {
+        when (presentation.actionMode) {
+            HealthConnectActionMode.CONNECT -> {
                 SystemActionButton(
                     icon = Icons.Rounded.HealthAndSafety,
                     label = "Connecter Health Connect",
@@ -139,7 +122,7 @@ internal fun SystemHealthConnectSection(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            isAvailable && hcStatus.hasWritePermission -> {
+            HealthConnectActionMode.EXPORT_AND_SETTINGS -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -162,7 +145,7 @@ internal fun SystemHealthConnectSection(
                     )
                 }
             }
-            isUpdateRequired -> {
+            HealthConnectActionMode.INSTALL_OR_UPDATE -> {
                 SystemActionButton(
                     icon = Icons.Rounded.HealthAndSafety,
                     label = "Installer / Mettre à jour Health Connect",
@@ -172,6 +155,7 @@ internal fun SystemHealthConnectSection(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            HealthConnectActionMode.NONE -> Unit
         }
     }
 }

@@ -4,7 +4,13 @@ import com.basicfit.pplu.R
 import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
+import com.basicfit.pplu.platform.widget.WidgetPillStatus
+import com.basicfit.pplu.platform.widget.WidgetSizeBucket
+import com.basicfit.pplu.platform.widget.buildWidgetTexts
+import com.basicfit.pplu.platform.widget.buildWidgetWeekdays
+import com.basicfit.pplu.platform.widget.buildWidgetWorkoutPills
 import com.basicfit.pplu.platform.widget.resolveVisualTokens
+import com.basicfit.pplu.platform.widget.resolveWidgetSizeBucket
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -119,5 +125,69 @@ class WidgetPresentationTest {
         assertEquals("845 kg", MetricFormatters.formatTonnage(845.4))
         val tons = MetricFormatters.formatTonnage(12450.0)
         assertTrue("Expected 12,5 t or 12,4 t, got $tons", tons == "12,5 t" || tons == "12,4 t")
+    }
+
+    @Test
+    fun widgetSizeBucketsPillsWeekdaysAndTextsCoverAllFormatsAndPrograms() {
+        assertEquals(WidgetSizeBucket.EXPRESS, resolveWidgetSizeBucket(240f, 56f))
+        assertEquals(WidgetSizeBucket.EXPRESS, resolveWidgetSizeBucket(240f, 104f))
+        assertEquals(WidgetSizeBucket.SQUARE, resolveWidgetSizeBucket(204f, 105f))
+        assertEquals(WidgetSizeBucket.STANDARD, resolveWidgetSizeBucket(205f, 194f))
+        assertEquals(WidgetSizeBucket.LARGE, resolveWidgetSizeBucket(205f, 195f))
+
+        val ppluSummary = summary(StreakStatus.SECURED_THIS_WEEK)
+        val ppluPills = buildWidgetWorkoutPills(ppluSummary)
+        assertEquals(4, ppluPills.size)
+        assertEquals(WidgetPillStatus.DONE, ppluPills[0].status)
+        assertTrue(ppluPills[0].standardText.startsWith("✓ "))
+        assertEquals(WidgetPillStatus.NEXT, ppluPills[1].status)
+        assertEquals(WidgetPillStatus.IDLE, ppluPills[2].status)
+
+        val weekdays = buildWidgetWeekdays(ppluSummary)
+        assertEquals(7, weekdays.size)
+        assertTrue(weekdays[0].trained)
+        assertEquals("✓", weekdays[0].checkMark)
+        assertEquals(R.drawable.widget_day_done, weekdays[0].circleBgRes)
+        assertTrue(weekdays[4].isToday)
+        assertEquals(R.drawable.widget_day_today, weekdays[4].circleBgRes)
+        assertEquals(R.drawable.widget_day_idle, weekdays[6].circleBgRes)
+        assertEquals("", weekdays[6].checkMark)
+
+        val ppluTexts = buildWidgetTexts(ppluSummary)
+        assertEquals("PPL + U", ppluTexts.programBadge)
+        assertEquals("3 sem.", ppluTexts.streakCompact)
+        assertEquals("3 semaines", ppluTexts.streakStandard)
+        assertEquals("3 sem. de série", ppluTexts.streakLarge)
+        assertEquals("2/4", ppluTexts.weeklyRatio)
+        assertEquals("2/4 sem.", ppluTexts.weeklyRatioCompact)
+        assertEquals("Prochaine séance", ppluTexts.largeCtaEyebrow)
+        assertEquals("PULL • Épaisseur & Largeur", ppluTexts.largeCtaDetail)
+
+        val ululActive = ppluSummary.copy(
+            activeProgramId = "ul_ul",
+            nextWorkoutIdx = 5,
+            nextWorkoutShortTab = "LOWER A",
+            nextWorkoutSubTab = "",
+            streakWeeks = 1,
+            isSessionInProgress = true,
+            inProgressDoneSets = 8,
+            inProgressTotalSets = 18,
+            completedWorkoutIndicesThisWeek = setOf(4),
+            weeklySessionsTarget = 0
+        )
+        val ululPills = buildWidgetWorkoutPills(ululActive)
+        assertEquals(4, ululPills.size)
+        assertEquals(WidgetPillStatus.DONE, ululPills[0].status)
+        assertEquals(WidgetPillStatus.NEXT, ululPills[1].status)
+
+        val ululTexts = buildWidgetTexts(ululActive)
+        assertEquals("UL + UL", ululTexts.programBadge)
+        assertEquals("1 semaine", ululTexts.streakStandard)
+        assertEquals("2/1", ululTexts.weeklyRatio)
+        assertEquals("Séance en cours", ululTexts.largeCtaEyebrow)
+        assertEquals("LOWER A • 8/18 séries", ululTexts.largeCtaDetail)
+
+        val noSubTab = ululActive.copy(isSessionInProgress = false, nextWorkoutSubTab = "")
+        assertEquals("LOWER A", buildWidgetTexts(noSubTab).largeCtaDetail)
     }
 }

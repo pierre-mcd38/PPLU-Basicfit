@@ -41,13 +41,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.model.PersonalRecordsSummary
 import com.basicfit.pplu.domain.model.VariantPersonalRecord
 import com.basicfit.pplu.ui.components.TouchTargetBox
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,9 +56,7 @@ internal fun PersonalRecordsBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedWorkoutIdx by remember { mutableStateOf<Int?>(null) }
-    val effectiveSelectedWorkoutIdx = selectedWorkoutIdx?.takeIf { idx ->
-        summary.groups.any { it.workoutIdx == idx }
-    }
+    val (effectiveSelectedWorkoutIdx, displayedGroups) = resolveFilteredPrGroups(summary, selectedWorkoutIdx)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -128,12 +124,6 @@ internal fun PersonalRecordsBottomSheet(
                     }
                 }
 
-                val displayedGroups = if (effectiveSelectedWorkoutIdx == null) {
-                    summary.groups
-                } else {
-                    summary.groups.filter { it.workoutIdx == effectiveSelectedWorkoutIdx }
-                }
-
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -193,20 +183,7 @@ private fun PersonalRecordCard(
     record: VariantPersonalRecord,
     onClick: () -> Unit
 ) {
-    val primaryRecord = if (record.isBodyweightMode) {
-        "PDC × ${record.bestReps} reps"
-    } else {
-        "${PulleyCalculator.formatWeight(record.bestWeightKg)} kg"
-    }
-    val secondaryRecord = if (record.isBodyweightMode) {
-        "Poids de corps"
-    } else {
-        "1RM ~${record.bestEstimated1Rm.roundToInt()} kg"
-    }
-    val metaLine = buildString {
-        append("${record.sessionsCount} séance(s)")
-        record.bestWeightDate?.takeIf { it.isNotBlank() }?.let { append(" • PR le $it") }
-    }
+    val uiModel = buildPersonalRecordCardUiModel(record)
 
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -239,16 +216,16 @@ private fun PersonalRecordCard(
                         color = ObsidianColors.TextPrimary,
                         fontWeight = FontWeight.Bold
                     )
-                    if (record.variantIdx > 0) {
+                    uiModel.variantBadge?.let { badge ->
                         DetailTagPill(
-                            text = "V${record.variantIdx}",
+                            text = badge,
                             textColor = ObsidianColors.PrimaryLight,
                             bgColor = ObsidianColors.PrimaryContainer
                         )
                     }
-                    if (record.isPulley && record.pulleyRatio != null) {
+                    uiModel.pulleyBadge?.let { badge ->
                         DetailTagPill(
-                            text = "${record.pulleyRatio}:1",
+                            text = badge,
                             textColor = ObsidianColors.TextSecondary,
                             bgColor = ObsidianColors.Background.copy(alpha = 0.6f)
                         )
@@ -272,7 +249,7 @@ private fun PersonalRecordCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = primaryRecord,
+                    text = uiModel.primaryRecord,
                     style = TabularNumericStyle.copy(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -280,7 +257,7 @@ private fun PersonalRecordCard(
                     )
                 )
                 Text(
-                    text = secondaryRecord,
+                    text = uiModel.secondaryRecord,
                     style = TabularNumericStyle.copy(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -289,7 +266,7 @@ private fun PersonalRecordCard(
                 )
             }
             Text(
-                text = metaLine,
+                text = uiModel.metaLine,
                 style = TabularNumericStyle.copy(
                     fontSize = 11.sp,
                     color = ObsidianColors.TextSecondary

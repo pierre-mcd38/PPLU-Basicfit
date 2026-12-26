@@ -84,11 +84,7 @@ internal fun PpluTopAppBar(
                 IconButton(onClick = onToggleKeepScreenOn) {
                     Icon(
                         imageVector = if (keepScreenOn) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                        contentDescription = if (keepScreenOn) {
-                            "Désactiver le maintien d'écran"
-                        } else {
-                            "Activer le maintien d'écran"
-                        },
+                        contentDescription = resolveKeepScreenOnDescription(keepScreenOn),
                         tint = if (keepScreenOn) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
                     )
                 }
@@ -99,11 +95,7 @@ internal fun PpluTopAppBar(
                 IconButton(onClick = onToggleScreenMode) {
                     Icon(
                         imageVector = if (isScreenMode) Icons.Rounded.ViewAgenda else Icons.Rounded.AutoAwesomeMotion,
-                        contentDescription = if (isScreenMode) {
-                            "Quitter le mode Screen"
-                        } else {
-                            "Activer le mode Screen"
-                        },
+                        contentDescription = resolveScreenModeDescription(isScreenMode),
                         tint = if (isScreenMode) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
                     )
                 }
@@ -139,7 +131,7 @@ internal fun ProgramBottomNavigationBar(
         color = ObsidianColors.Surface,
         border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
     ) {
-        if (programWorkouts.size <= 4) {
+        if (resolveNavigationLayoutMode(programWorkouts.size) == NavigationLayoutMode.STANDARD) {
             NavigationBar(
                 containerColor = ObsidianColors.Surface,
                 tonalElevation = 0.dp
@@ -158,7 +150,7 @@ internal fun ProgramBottomNavigationBar(
                         label = {
                             Text(
                                 text = w.shortTab,
-                                fontSize = if (w.shortTab.length > 6) 9.5.sp else 10.5.sp,
+                                fontSize = resolveNavTabFontSizeSp(w.shortTab).sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 softWrap = false,

@@ -84,11 +84,16 @@ fun StoryPreviewBottomSheet(
     var isSharing by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val latestLogForWorkout = remember(snapshot.sessionLogs, selectedWorkoutIdx) {
-        snapshot.sessionLogs
-            .filter { it.workoutIdx == selectedWorkoutIdx }
-            .maxByOrNull { it.completedAtMs }
+    val uiModel = remember(snapshot, activeProgram, selectedWorkoutIdx, isRecapMode, isSharing) {
+        buildStoryPreviewUiModel(
+            snapshot = snapshot,
+            activeProgram = activeProgram,
+            selectedWorkoutIdx = selectedWorkoutIdx,
+            isRecapMode = isRecapMode,
+            isSharing = isSharing
+        )
     }
+    val latestLogForWorkout = uiModel.latestLogForWorkout
 
     val previewBitmap by produceState<ImageBitmap?>(
         initialValue = null,
@@ -123,11 +128,7 @@ fun StoryPreviewBottomSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (isRecapMode) {
-                    "Recap ${activeProgram.displayName} (9:16)"
-                } else {
-                    "Fiche Story ${activeProgram.displayName} (9:16)"
-                },
+                text = uiModel.sheetTitle,
                 style = MaterialTheme.typography.titleMedium,
                 color = ObsidianColors.TextPrimary
             )
@@ -168,7 +169,7 @@ fun StoryPreviewBottomSheet(
                 }
             }
 
-            val tabsScrollModifier = if (programIndices.size > 4) {
+            val tabsScrollModifier = if (uiModel.useScrollableTabs) {
                 Modifier.horizontalScroll(rememberScrollState())
             } else {
                 Modifier
@@ -236,7 +237,7 @@ fun StoryPreviewBottomSheet(
                         )
                     } else if (isRecapMode && latestLogForWorkout == null) {
                         Text(
-                            text = "Aucune séance ${PpluProgram.workoutAt(selectedWorkoutIdx)?.shortTab ?: "SÉANCE"} archivée pour générer un recap.",
+                            text = uiModel.emptyRecapMessage,
                             style = MaterialTheme.typography.bodySmall,
                             color = ObsidianColors.TextMuted,
                             modifier = Modifier.padding(36.dp)
@@ -286,7 +287,7 @@ fun StoryPreviewBottomSheet(
                             }
                         }
                     },
-                    enabled = !isSharing && (!isRecapMode || latestLogForWorkout != null),
+                    enabled = uiModel.canSharePrimary,
                     modifier = Modifier.weight(1f).height(48.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -301,7 +302,7 @@ fun StoryPreviewBottomSheet(
                     )
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(
-                        if (isRecapMode) "Partager Recap" else "Partager PNG",
+                        uiModel.primaryShareLabel,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -341,7 +342,7 @@ fun StoryPreviewBottomSheet(
                     )
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(
-                        "Pack ${programIndices.size} PNG",
+                        uiModel.packShareLabel,
                         color = ObsidianColors.TextPrimary,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
