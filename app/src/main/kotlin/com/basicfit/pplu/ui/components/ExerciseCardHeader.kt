@@ -71,11 +71,11 @@ internal fun ExerciseCardHeader(
     onToggleCollapse: () -> Unit,
     onMoveOrder: (Int) -> Unit
 ) {
-    val badgeBg = if (isCompleted) ObsidianColors.SuccessContainer else ObsidianColors.PrimaryContainer
+    val badgeBg = if (isCompleted) ObsidianColors.SuccessContainer else ObsidianColors.SurfaceVariant
     val badgeBorder = if (isCompleted) {
         ObsidianColors.Success.copy(alpha = 0.6f)
     } else {
-        ObsidianColors.Primary.copy(alpha = 0.45f)
+        ObsidianColors.OutlineSubtle
     }
 
     Column(
@@ -119,7 +119,7 @@ internal fun ExerciseCardHeader(
                         Text(
                             text = "${posIdx + 1}",
                             style = TabularNumericStyle.copy(
-                                color = ObsidianColors.PrimaryLight,
+                                color = ObsidianColors.TextPrimary,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp
                             )

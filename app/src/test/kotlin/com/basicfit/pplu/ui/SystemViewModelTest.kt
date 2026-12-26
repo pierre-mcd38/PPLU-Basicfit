@@ -562,7 +562,7 @@ class SystemViewModelTest {
             // Failing import URI
             val missingUri = android.net.Uri.fromFile(java.io.File(context.cacheDir, "does_not_exist.json"))
             viewModel.prepareImportFromUri(context, missingUri)
-            awaitCondition { messages.any { it.message.contains("Erreur de lecture") } }
+            awaitCondition { messages.any { it.message.contains("Impossible de lire") } }
 
             // Auto backup toggles
             viewModel.setAutoBackupEnabled(false)

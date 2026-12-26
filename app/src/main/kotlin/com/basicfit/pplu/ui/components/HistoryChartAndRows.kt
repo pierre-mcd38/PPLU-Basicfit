@@ -79,7 +79,7 @@ internal fun HistoryEntryRow(
                     Text(
                         text = entry.date,
                         style = TabularNumericStyle.copy(
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = ObsidianColors.TextPrimary
                         )
@@ -140,7 +140,7 @@ internal fun HistoryEntryRow(
                 Text(
                     text = presentation.setsSummary,
                     style = TabularNumericStyle.copy(
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         color = ObsidianColors.TextSecondary
                     )
                 )

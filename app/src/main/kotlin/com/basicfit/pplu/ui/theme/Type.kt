@@ -13,8 +13,8 @@ val PpluTypography = Typography(
         letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = (-0.3).sp
     ),
@@ -30,8 +30,8 @@ val PpluTypography = Typography(
         fontWeight = FontWeight.SemiBold
     ),
     bodyMedium = TextStyle(
-        fontSize = 13.5.sp,
-        lineHeight = 19.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         fontWeight = FontWeight.Normal
     ),
     bodySmall = TextStyle(
@@ -40,8 +40,8 @@ val PpluTypography = Typography(
         fontWeight = FontWeight.Normal
     ),
     labelLarge = TextStyle(
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
         fontWeight = FontWeight.SemiBold
     ),
     labelMedium = TextStyle(

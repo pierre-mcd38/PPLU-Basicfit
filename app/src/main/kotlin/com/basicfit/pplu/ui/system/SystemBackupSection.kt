@@ -46,7 +46,7 @@ internal fun SystemBackupSection(
         buildBackupStatusPresentation(state)
     }
     SystemSectionCard(
-        title = "Sauvegarde Room & JSON",
+        title = "Sauvegarde & Restauration",
         badge = "100% Hors-ligne",
         badgeColor = ObsidianColors.TextSecondary,
         badgeBg = ObsidianColors.SurfaceVariant
@@ -63,7 +63,7 @@ internal fun SystemBackupSection(
         ) {
             SystemActionButton(
                 icon = Icons.Rounded.SaveAs,
-                label = "Enregistrer .JSON",
+                label = "Enregistrer",
                 containerColor = ObsidianColors.PrimaryContainer,
                 contentColor = ObsidianColors.PrimaryLight,
                 onClick = onExportJsonClick,
@@ -71,7 +71,7 @@ internal fun SystemBackupSection(
             )
             SystemActionButton(
                 icon = Icons.Rounded.FileDownload,
-                label = "Importer .JSON",
+                label = "Importer",
                 containerColor = ObsidianColors.SurfaceVariant,
                 contentColor = ObsidianColors.TextPrimary,
                 onClick = onImportJsonClick,
@@ -81,7 +81,7 @@ internal fun SystemBackupSection(
 
         SystemActionButton(
             icon = Icons.Rounded.Share,
-            label = "Partager .JSON",
+            label = "Partager",
             containerColor = ObsidianColors.PrimaryContainer,
             contentColor = ObsidianColors.PrimaryLight,
             onClick = onShareJsonClick,
@@ -99,7 +99,7 @@ internal fun SystemBackupSection(
             ) {
                 SystemActionButton(
                     icon = Icons.Rounded.ContentCopy,
-                    label = "Copier JSON",
+                    label = "Copier",
                     containerColor = ObsidianColors.SurfaceVariant,
                     contentColor = ObsidianColors.TextPrimary,
                     onClick = onCopyJsonClick,
@@ -107,7 +107,7 @@ internal fun SystemBackupSection(
                 )
                 SystemActionButton(
                     icon = Icons.Rounded.ContentPaste,
-                    label = "Coller JSON",
+                    label = "Coller",
                     containerColor = ObsidianColors.SurfaceVariant,
                     contentColor = ObsidianColors.TextPrimary,
                     onClick = onOpenPasteDialogClick,

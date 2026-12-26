@@ -343,7 +343,7 @@ fun PlateCalculatorBottomSheet(
                                             Text(
                                                 text = "${PlateCalculator.formatPreciseWeight(presetKg)} kg • $label",
                                                 style = TabularNumericStyle.copy(
-                                                    fontSize = 11.5.sp,
+                                                    fontSize = 12.sp,
                                                     fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                                     color = if (isSelected) ObsidianColors.OnAccent else ObsidianColors.TextSecondary
                                                 ),
@@ -381,7 +381,7 @@ fun PlateCalculatorBottomSheet(
                                             Text(
                                                 text = lbl,
                                                 style = TabularNumericStyle.copy(
-                                                    fontSize = 11.5.sp,
+                                                    fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = if (delta > 0) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary,
                                                     textAlign = TextAlign.Center

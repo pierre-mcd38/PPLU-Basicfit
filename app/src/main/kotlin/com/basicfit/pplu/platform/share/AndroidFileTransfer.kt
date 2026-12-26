@@ -45,7 +45,7 @@ object AndroidFileTransfer {
         context.contentResolver.openOutputStream(uri)?.use { stream ->
             stream.write(content.toByteArray(Charsets.UTF_8))
             stream.flush()
-        } ?: error("Impossible d'ouvrir le flux d'écriture")
+        } ?: error("Impossible d'enregistrer dans ce fichier.")
     }
 
     fun readTextFromUri(context: Context, uri: Uri): Result<String> = runCatching {

@@ -150,13 +150,13 @@ object BackupMigrator {
     fun parseAndPrepareImport(rawInput: String): Result<PreparedImport> {
         val candidate = extractJsonCandidate(rawInput)
         if (candidate.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Fichier ou code JSON vide"))
+            return Result.failure(IllegalArgumentException("Le fichier ou texte de sauvegarde est vide."))
         }
 
         return runCatching {
             val rootElement = compactJson.parseToJsonElement(candidate)
             val obj = rootElement as? JsonObject
-                ?: throw IllegalArgumentException("Format de sauvegarde invalide")
+                ?: throw IllegalArgumentException("Ce fichier ne semble pas être une sauvegarde PPLU valide.")
 
             require(
                 obj.containsKey("records") ||
@@ -164,7 +164,7 @@ object BackupMigrator {
                     obj.containsKey("sessionDrafts") ||
                     obj.containsKey("selectedVariants")
             ) {
-                "Format de sauvegarde invalide : clés de données absentes"
+                "Cette sauvegarde est incomplète ou non reconnue."
             }
 
             val parsed = compactJson.decodeFromString<BackupSnapshot>(candidate)

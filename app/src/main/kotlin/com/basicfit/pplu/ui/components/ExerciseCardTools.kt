@@ -259,7 +259,7 @@ private fun PulleyRatioSelector(
                     Text(
                         text = "$ratio:1",
                         style = TabularNumericStyle.copy(
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (active) ObsidianColors.OnAccent else ObsidianColors.TextSecondary
                         )

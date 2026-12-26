@@ -37,19 +37,19 @@ internal fun SystemWeeklyVolumeSection(
     SystemSectionCard(
         title = "Volume Hebdomadaire Scientifique",
         badge = "7j • ${activeProgram.shortBadge}",
-        badgeColor = ObsidianColors.PrimaryLight,
-        badgeBg = ObsidianColors.PrimaryContainer
+        badgeColor = ObsidianColors.TextSecondary,
+        badgeBg = ObsidianColors.SurfaceVariant
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             buildWeeklyVolumeItems(weeklyVolume).forEach { vol ->
                 val barColor = when (vol.tier) {
                     VolumeProgressTier.REACHED -> ObsidianColors.Success
-                    VolumeProgressTier.PARTIAL -> ObsidianColors.Primary
+                    VolumeProgressTier.PARTIAL -> ObsidianColors.TextPrimary
                     VolumeProgressTier.EMPTY -> ObsidianColors.TextMuted.copy(alpha = 0.45f)
                 }
                 val countColor = when (vol.tier) {
                     VolumeProgressTier.REACHED -> ObsidianColors.SuccessLight
-                    VolumeProgressTier.PARTIAL -> ObsidianColors.PrimaryLight
+                    VolumeProgressTier.PARTIAL -> ObsidianColors.TextPrimary
                     VolumeProgressTier.EMPTY -> ObsidianColors.TextSecondary
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -116,7 +116,7 @@ internal fun SystemBiomechanicsSection() {
                     Icon(
                         imageVector = Icons.Rounded.Shield,
                         contentDescription = null,
-                        tint = ObsidianColors.PrimaryLight,
+                        tint = ObsidianColors.TextSecondary,
                         modifier = Modifier.size(16.dp).padding(top = 2.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

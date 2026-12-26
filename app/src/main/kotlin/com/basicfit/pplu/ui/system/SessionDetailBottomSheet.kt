@@ -100,7 +100,7 @@ internal fun SessionDetailBottomSheet(
                     Text(
                         text = log.dateLabel,
                         style = TabularNumericStyle.copy(
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             color = ObsidianColors.TextSecondary
                         )
                     )
@@ -279,7 +279,7 @@ private fun MuscleBreakdownRow(group: SessionMuscleBreakdown) {
             Text(
                 text = "${group.setsCount} séries (cible ${group.weeklyTargetSets}/sem.)",
                 style = TabularNumericStyle.copy(
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     color = ObsidianColors.PrimaryLight,
                     fontWeight = FontWeight.Bold
                 )

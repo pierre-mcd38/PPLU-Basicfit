@@ -66,8 +66,8 @@ internal fun ExerciseCoachingSection(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             val hasHistory = state.lastSummary.isNotEmpty()
             val lastHeader = formatCoachingLastHeader(
@@ -107,7 +107,7 @@ internal fun ExerciseCoachingSection(
                                     Text(
                                         text = chip,
                                         style = TabularNumericStyle.copy(
-                                            fontSize = 11.5.sp,
+                                            fontSize = 12.sp,
                                             color = ObsidianColors.TextPrimary,
                                             fontWeight = FontWeight.SemiBold
                                         ),
@@ -128,7 +128,7 @@ internal fun ExerciseCoachingSection(
                         Text(
                             text = "Équivalent ${pulley.curRatio}:1",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = ObsidianColors.PrimaryLight,
+                                color = ObsidianColors.TextSecondary,
                                 fontWeight = FontWeight.Bold
                             )
                         )
@@ -140,14 +140,14 @@ internal fun ExerciseCoachingSection(
                                 convertedChips.forEach { chip ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = ObsidianColors.PrimaryContainer,
-                                        border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.35f))
+                                        color = ObsidianColors.SurfaceHighest,
+                                        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
                                     ) {
                                         Text(
                                             text = chip,
                                             style = TabularNumericStyle.copy(
-                                                fontSize = 11.5.sp,
-                                                color = ObsidianColors.PrimaryLight,
+                                                fontSize = 12.sp,
+                                                color = ObsidianColors.TextPrimary,
                                                 fontWeight = FontWeight.Bold
                                             ),
                                             maxLines = 1,

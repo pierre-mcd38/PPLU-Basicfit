@@ -77,7 +77,7 @@ internal fun PasteJsonDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Colle ton JSON v5 à v9 (ou l'ancien HTML auto-porteur).",
+                    text = "Colle ici le texte de ta sauvegarde PPLU.",
                     style = MaterialTheme.typography.bodySmall,
                     color = ObsidianColors.TextSecondary
                 )
@@ -223,7 +223,7 @@ internal fun ImportConfirmationDialog(
                         Text(
                             "Programme : ${preview.activeProgram.displayName}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = ObsidianColors.PrimaryLight,
+                            color = ObsidianColors.TextPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -255,7 +255,7 @@ internal fun ImportConfirmationDialog(
                     ImportModeOptionRow(
                         selected = selectedMode == ImportMode.REPLACE,
                         title = "Remplacer toute la base (recommandé)",
-                        subtitle = "Restaure exactement le contenu du fichier dans Room.",
+                        subtitle = "Restaure exactement le contenu de la sauvegarde.",
                         onClick = { selectedMode = ImportMode.REPLACE }
                     )
                     ImportModeOptionRow(

@@ -1,7 +1,9 @@
 package com.basicfit.pplu.ui.system
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,8 +20,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -28,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.program.PpluProgram
+import com.basicfit.pplu.ui.components.pressScale
 import com.basicfit.pplu.ui.theme.ObsidianColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -39,13 +45,15 @@ internal fun SystemTrainingProgramSection(
     SystemSectionCard(
         title = "Programme d'entraînement",
         badge = activeProgram.shortBadge,
-        badgeColor = ObsidianColors.PrimaryLight,
-        badgeBg = ObsidianColors.PrimaryContainer
+        badgeColor = ObsidianColors.TextSecondary,
+        badgeBg = ObsidianColors.SurfaceVariant
     ) {
+        val haptics = LocalHapticFeedback.current
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TrainingProgram.entries.forEach { program ->
                 val isSelected = program == activeProgram
                 val workouts = PpluProgram.workoutsFor(program)
+                val cardInteraction = remember(program) { MutableInteractionSource() }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = if (isSelected) ObsidianColors.PrimaryContainer else ObsidianColors.SurfaceVariant.copy(alpha = 0.65f),
@@ -55,12 +63,19 @@ internal fun SystemTrainingProgramSection(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .pressScale(cardInteraction)
                         .semantics {
                             role = Role.RadioButton
                             selected = isSelected
                         }
-                        .clickable {
-                            if (!isSelected) onSelectProgram(program)
+                        .clickable(
+                            interactionSource = cardInteraction,
+                            indication = LocalIndication.current
+                        ) {
+                            if (!isSelected) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectProgram(program)
+                            }
                         }
                 ) {
                     Column(

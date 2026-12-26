@@ -30,18 +30,20 @@ class AutoBackupManager(
             ?: return@withContext if (onlyIfEnabled) {
                 Result.success(0L)
             } else {
-                Result.failure(IllegalStateException("Aucun dossier d'auto-sauvegarde configuré"))
+                Result.failure(IllegalStateException("Choisis d'abord un dossier de sauvegarde automatique."))
             }
 
         val treeUri = runCatching { rawTreeUri.toUri() }.getOrNull()
-            ?: return@withContext Result.failure(IllegalArgumentException("URI de dossier invalide"))
+            ?: return@withContext Result.failure(
+                IllegalArgumentException("Le dossier de sauvegarde n'est plus accessible. Choisis-le à nouveau.")
+            )
 
         val resolver = context.contentResolver
         val hasWritePerm = resolver.persistedUriPermissions.any { perm ->
             perm.uri == treeUri && perm.isWritePermission
         }
         if (!hasWritePerm) {
-            val msg = "Accès au dossier révoqué — sélectionne à nouveau le dossier"
+            val msg = "L'accès au dossier a été révoqué. Sélectionne-le à nouveau."
             preferencesStore.recordAutoBackupError(msg)
             return@withContext Result.failure(SecurityException(msg))
         }
@@ -61,7 +63,7 @@ class AutoBackupManager(
                 parentDocUri,
                 "application/json",
                 AUTO_BACKUP_FILENAME
-            ) ?: error("Impossible de créer $AUTO_BACKUP_FILENAME dans le dossier")
+            ) ?: error("Impossible de créer le fichier de sauvegarde dans ce dossier.")
 
             writeUtf8(resolver, targetDocUri, json)
             System.currentTimeMillis()
@@ -70,7 +72,9 @@ class AutoBackupManager(
         writeResult.onSuccess { ts ->
             preferencesStore.recordAutoBackupSuccess(ts)
         }.onFailure { err ->
-            preferencesStore.recordAutoBackupError(err.message ?: "Échec écriture auto-sauvegarde")
+            preferencesStore.recordAutoBackupError(
+                err.message ?: "Impossible d'enregistrer la sauvegarde automatique."
+            )
         }
 
         writeResult
@@ -107,7 +111,7 @@ class AutoBackupManager(
         val stream = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
             ?: resolver.openOutputStream(uri, "w")
             ?: resolver.openOutputStream(uri)
-            ?: error("Impossible d'ouvrir le flux d'écriture SAF")
+            ?: error("Impossible d'écrire dans le dossier choisi. Sélectionne-le à nouveau.")
         stream.use { out ->
             out.write(bytes)
             out.flush()

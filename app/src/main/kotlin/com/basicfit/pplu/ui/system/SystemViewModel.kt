@@ -223,7 +223,7 @@ class SystemViewModel(
                 res.onSuccess {
                     emitMessage("Séance du ${latest.dateLabel} exportée vers Health Connect")
                 }.onFailure { err ->
-                    emitMessage(err.message ?: "Échec de l'export Health Connect")
+                    emitMessage(formatHealthConnectError(err.message))
                 }
             } finally {
                 healthConnectExportingState.value = false
@@ -329,9 +329,9 @@ class SystemViewModel(
             val result = withContext(Dispatchers.IO) { AndroidFileTransfer.writeTextToUri(context, uri, json) }
             if (result.isSuccess) {
                 onSuccess?.invoke()
-                emitMessage("Sauvegarde JSON enregistrée")
+                emitMessage("Sauvegarde enregistrée")
             } else {
-                emitMessage("Échec de l'enregistrement : ${result.exceptionOrNull()?.message}")
+                emitMessage(FILE_SAVE_ERROR_MESSAGE)
             }
         }
     }
@@ -345,7 +345,7 @@ class SystemViewModel(
             runCatching {
                 AndroidFileTransfer.shareJsonFile(context, json)
             }.onFailure {
-                emitMessage("Impossible d'ouvrir le partage : ${it.message}")
+                emitMessage(FILE_SHARE_ERROR_MESSAGE)
             }
         }
     }
@@ -356,7 +356,7 @@ class SystemViewModel(
             readResult.onSuccess { raw ->
                 prepareImportFromRawText(raw)
             }.onFailure {
-                emitMessage("Erreur de lecture du fichier : ${it.message}")
+                emitMessage(FILE_READ_ERROR_MESSAGE)
             }
         }
     }
@@ -366,7 +366,7 @@ class SystemViewModel(
         parsed.onSuccess { prepared ->
             pendingImportState.value = prepared
         }.onFailure { err ->
-            emitMessage(err.message ?: "Code JSON invalide ou corrompu")
+            emitMessage(formatBackupParseError(err.message))
         }
     }
 
@@ -388,10 +388,10 @@ class SystemViewModel(
             onWidgetRefresh?.invoke()
             emitMessage(
                 if (mode == ImportMode.REPLACE) {
-                    if (prepared.preview.migratedFromV5) "Sauvegarde v${prepared.preview.sourceVersion} migrée vers v${BackupSnapshot.CURRENT_SCHEMA_VERSION} et importée dans Room"
+                    if (prepared.preview.migratedFromV5) "Ancienne sauvegarde mise à jour et importée avec succès"
                     else "Sauvegarde importée avec succès"
                 } else {
-                    "Sauvegarde fusionnée sans écraser les données locales"
+                    "Sauvegarde fusionnée sans écraser tes données"
                 }
             )
         }
@@ -474,7 +474,7 @@ class SystemViewModel(
             res.onSuccess {
                 emitMessage(successMsg)
             }.onFailure { err ->
-                emitMessage(err.message ?: "Échec de l'auto-sauvegarde")
+                emitMessage(formatAutoBackupError(err.message))
             }
         } finally {
             autoBackupRunningState.value = false

@@ -370,7 +370,7 @@ internal fun validatePastedBackupText(rawText: String): PasteJsonValidationState
         },
         onFailure = { error ->
             PasteJsonValidationState.Invalid(
-                errorMessage = error.message?.takeIf { it.isNotBlank() } ?: "Format de sauvegarde invalide"
+                errorMessage = formatBackupParseError(error.message)
             )
         }
     )

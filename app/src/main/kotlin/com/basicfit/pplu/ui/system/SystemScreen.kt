@@ -3,7 +3,9 @@ package com.basicfit.pplu.ui.system
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -51,6 +55,7 @@ import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.health.HealthConnectManager
 import com.basicfit.pplu.platform.share.AndroidFileTransfer
 import com.basicfit.pplu.platform.timer.NotificationPermissions
+import com.basicfit.pplu.ui.components.pressScale
 import com.basicfit.pplu.ui.theme.ObsidianColors
 
 private enum class SystemSubTab {
@@ -125,18 +130,18 @@ fun SystemScreen(
         SystemSubTabBar(
             activeSubTab = activeSubTab,
             onSelectSubTab = { activeSubTab = it },
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
         )
 
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(
-                start = 14.dp,
-                end = 14.dp,
-                top = 4.dp,
+                start = 16.dp,
+                end = 16.dp,
+                top = 6.dp,
                 bottom = bottomInsetPadding.calculateBottomPadding() + 24.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             if (activeSubTab == SystemSubTab.TRACKING) {
                 item(key = "sys-activity") {
@@ -198,7 +203,7 @@ fun SystemScreen(
                             AndroidFileTransfer.copyToClipboard(context, "Sauvegarde PPLU", json)
                             android.widget.Toast.makeText(
                                 context,
-                                "Code JSON copié dans le presse-papiers",
+                                "Sauvegarde copiée dans le presse-papiers",
                                 android.widget.Toast.LENGTH_SHORT
                             ).show()
                         },
@@ -237,7 +242,7 @@ fun SystemScreen(
                 }
                 item(key = "sys-footer") {
                     Text(
-                        text = "PPLU Native v${BuildConfig.VERSION_NAME} • ${BuildConfig.APPLICATION_ID} • Room SQLite",
+                        text = "PPLU Basic-Fit v${BuildConfig.VERSION_NAME} • 100 % hors-ligne",
                         style = MaterialTheme.typography.labelSmall,
                         color = ObsidianColors.TextMuted,
                         modifier = Modifier.padding(horizontal = 4.dp)
@@ -336,16 +341,25 @@ private fun SystemSubTabPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = if (selected) ObsidianColors.PrimaryContainer else Color.Transparent,
         modifier = modifier
             .heightIn(min = 48.dp)
+            .pressScale(interactionSource)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
             }
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current
+            ) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
     ) {
         Row(
             modifier = Modifier.padding(vertical = 8.dp),

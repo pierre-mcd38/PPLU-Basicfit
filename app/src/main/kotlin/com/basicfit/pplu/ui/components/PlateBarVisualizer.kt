@@ -76,7 +76,7 @@ internal fun PlateResultCard(result: PlateCalculationResult) {
                     Text(
                         text = "Total : ${PlateCalculator.formatPreciseWeight(result.achievableTotalKg)} kg",
                         style = TabularNumericStyle.copy(
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = ObsidianColors.TextSecondary
                         )
@@ -223,7 +223,7 @@ internal fun PlateAdjustButton(
             Text(
                 text = label,
                 style = TabularNumericStyle.copy(
-                    fontSize = 13.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (accent) ObsidianColors.PrimaryLight else ObsidianColors.TextPrimary
                 )

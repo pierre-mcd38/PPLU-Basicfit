@@ -116,7 +116,7 @@ fun WarmupBottomSheet(
                             Text(
                                 text = step.load,
                                 style = TabularNumericStyle.copy(
-                                    fontSize = 15.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = ObsidianColors.TextPrimary
                                 )

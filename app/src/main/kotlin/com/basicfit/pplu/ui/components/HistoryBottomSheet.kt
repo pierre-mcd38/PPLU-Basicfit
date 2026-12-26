@@ -158,7 +158,7 @@ fun HistoryBottomSheet(
                                     Text(
                                         text = prBanner.recordLabel,
                                         style = TabularNumericStyle.copy(
-                                            fontSize = 13.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = ObsidianColors.SuccessLight
                                         )

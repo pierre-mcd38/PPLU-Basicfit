@@ -86,8 +86,8 @@ internal fun WorkoutHeroCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -167,13 +167,13 @@ internal fun WorkoutHeroCard(
                                     Icon(
                                         imageVector = Icons.Rounded.PauseCircleOutline,
                                         contentDescription = null,
-                                        tint = ObsidianColors.WarningLight,
+                                        tint = ObsidianColors.TextSecondary,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
                                         text = "Deload",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = ObsidianColors.WarningLight,
+                                        color = ObsidianColors.TextSecondary,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -205,11 +205,10 @@ internal fun WorkoutHeroCard(
                     Text(
                         text = progressUi.label,
                         style = TabularNumericStyle.copy(
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = when (progressUi.tier) {
                                 ProgressMomentumTier.COMPLETE -> ObsidianColors.SuccessLight
-                                ProgressMomentumTier.FINAL_STRETCH -> ObsidianColors.PrimaryLight
                                 else -> ObsidianColors.TextPrimary
                             }
                         )
@@ -239,7 +238,7 @@ internal fun WorkoutHeroCard(
                                     Text(
                                         text = "$elapsed min",
                                         style = TabularNumericStyle.copy(
-                                            fontSize = 11.5.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = ObsidianColors.TextPrimary
                                         )

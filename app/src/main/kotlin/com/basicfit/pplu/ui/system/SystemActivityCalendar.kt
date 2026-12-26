@@ -165,7 +165,7 @@ private fun ActivityCalendarCell(
         Text(
             text = "${day.dayOfMonth}",
             style = TabularNumericStyle.copy(
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 fontWeight = if (trained || day.isToday || isSelected) FontWeight.ExtraBold else FontWeight.Medium,
                 color = textColor
             )
@@ -252,7 +252,7 @@ private fun SelectedCalendarDayCard(
                             Text(
                                 text = metaParts,
                                 style = TabularNumericStyle.copy(
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     color = ObsidianColors.TextSecondary
                                 )
                             )
@@ -333,7 +333,7 @@ internal fun SessionLogRow(
                 Text(
                     text = metaParts,
                     style = TabularNumericStyle.copy(
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         color = ObsidianColors.TextSecondary
                     )
                 )
@@ -432,7 +432,7 @@ private fun SessionMetaBadgeRow(
                     Text(
                         text = "+$prCount PR",
                         style = TabularNumericStyle.copy(
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = ObsidianColors.SuccessLight
                         )

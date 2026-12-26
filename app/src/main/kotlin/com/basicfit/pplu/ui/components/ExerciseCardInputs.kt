@@ -10,9 +10,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -212,7 +214,7 @@ internal fun SetInputRow(
                     Text(
                         text = "S${state.setNumber}",
                         style = TabularNumericStyle.copy(
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = when {
                                 state.isDone -> ObsidianColors.SuccessLight
@@ -227,7 +229,7 @@ internal fun SetInputRow(
                         exit = scaleOut() + fadeOut()
                     ) {
                         val (badgeLabel, badgeTextColor, badgeBg) = when (feedback) {
-                            SetInlineFeedback.INVALID -> Triple("Invalide", ObsidianColors.Danger, ObsidianColors.DangerContainer)
+                            SetInlineFeedback.INVALID -> Triple("À corriger", ObsidianColors.Danger, ObsidianColors.DangerContainer)
                             SetInlineFeedback.PR_HIT -> Triple("PR", ObsidianColors.SuccessLight, ObsidianColors.SuccessContainer)
                             SetInlineFeedback.TARGET_HIT -> Triple("Cible", ObsidianColors.PrimaryLight, ObsidianColors.PrimaryContainer)
                             SetInlineFeedback.NONE -> Triple("", ObsidianColors.TextMuted, ObsidianColors.SurfaceVariant)
@@ -240,8 +242,8 @@ internal fun SetInputRow(
                                 Text(
                                     text = badgeLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.5.sp,
-                                        lineHeight = 11.sp
+                                        fontSize = 11.sp,
+                                        lineHeight = 12.sp
                                     ),
                                     color = badgeTextColor,
                                     fontWeight = FontWeight.ExtraBold,
@@ -311,6 +313,7 @@ internal fun SetInputRow(
             }
         }
 
+        val checkInteraction = remember(identityKey) { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .size(48.dp)
@@ -318,6 +321,7 @@ internal fun SetInputRow(
                     scaleX = checkScale.value
                     scaleY = checkScale.value
                 }
+                .pressScale(checkInteraction, pressedScale = 0.94f)
                 .clip(CircleShape)
                 .background(checkBg)
                 .border(
@@ -330,7 +334,10 @@ internal fun SetInputRow(
                     shape = CircleShape
                 )
                 .semantics { role = Role.Checkbox }
-                .clickable {
+                .clickable(
+                    interactionSource = checkInteraction,
+                    indication = LocalIndication.current
+                ) {
                     focusManager.clearFocus()
                     actions.onToggleDone()
                 },
@@ -378,12 +385,18 @@ private fun StepperNumericInput(
             .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(10.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val decInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .width(buttonWidth)
                 .fillMaxHeight()
+                .pressScale(decInteraction, pressedScale = 0.94f)
                 .semantics { role = Role.Button }
-                .clickable(onClick = onDecrement),
+                .clickable(
+                    interactionSource = decInteraction,
+                    indication = LocalIndication.current,
+                    onClick = onDecrement
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -412,7 +425,7 @@ private fun StepperNumericInput(
             singleLine = true,
             textStyle = TabularNumericStyle.copy(
                 color = ObsidianColors.TextPrimary,
-                fontSize = 14.5.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             ),
@@ -439,7 +452,7 @@ private fun StepperNumericInput(
                                 text = placeholder,
                                 style = TabularNumericStyle.copy(
                                     color = ObsidianColors.TextMuted,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center
                                 ),
@@ -451,8 +464,8 @@ private fun StepperNumericInput(
                     Text(
                         text = unitLabel,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
-                            lineHeight = 10.sp
+                            fontSize = 11.sp,
+                            lineHeight = 12.sp
                         ),
                         color = ObsidianColors.TextMuted,
                         maxLines = 1
@@ -468,12 +481,18 @@ private fun StepperNumericInput(
                 .background(ObsidianColors.OutlineSubtle.copy(alpha = 0.6f))
         )
 
+        val incInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .width(buttonWidth)
                 .fillMaxHeight()
+                .pressScale(incInteraction, pressedScale = 0.94f)
                 .semantics { role = Role.Button }
-                .clickable(onClick = onIncrement),
+                .clickable(
+                    interactionSource = incInteraction,
+                    indication = LocalIndication.current,
+                    onClick = onIncrement
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(

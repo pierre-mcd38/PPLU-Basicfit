@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,7 +36,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +52,7 @@ import com.basicfit.pplu.ui.components.ExerciseCardState
 import com.basicfit.pplu.ui.components.ExerciseCoachingActions
 import com.basicfit.pplu.ui.components.ExerciseNavigationActions
 import com.basicfit.pplu.ui.components.ExerciseSetActions
+import com.basicfit.pplu.ui.components.pressScale
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,6 +68,7 @@ fun WorkoutScreen(
     val workout = PpluProgram.workoutAt(wIdx) ?: return
     val order = state.snapshot.exerciseOrder[wIdx.toString()] ?: PpluProgram.defaultOrder(wIdx)
     val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
@@ -80,9 +85,9 @@ fun WorkoutScreen(
             workoutIdx = wIdx,
             deloadConfig = state.deloadConfig,
             contentPadding = PaddingValues(
-                start = 14.dp,
-                end = 14.dp,
-                top = 8.dp,
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
                 bottom = bottomInsetPadding.calculateBottomPadding() + 16.dp
             ),
             modifier = modifier
@@ -137,12 +142,12 @@ fun WorkoutScreen(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 14.dp,
-                end = 14.dp,
-                top = 8.dp,
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
                 bottom = bottomInsetPadding.calculateBottomPadding() + if (isSessionComplete) 96.dp else 20.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             item(key = "workout-hero-$wIdx") {
                 WorkoutHeroCard(
@@ -262,12 +267,18 @@ fun WorkoutScreen(
                         },
                         label = "footerArchiveContent"
                     )
+                    val footerInteraction = remember { MutableInteractionSource() }
                     Button(
-                        onClick = requestArchive,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            requestArchive()
+                        },
                         enabled = footerArchive.enabled,
+                        interactionSource = footerInteraction,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 52.dp),
+                            .heightIn(min = 52.dp)
+                            .pressScale(footerInteraction),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = footerContainer,
@@ -307,22 +318,31 @@ fun WorkoutScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(
-                    start = 14.dp,
-                    end = 14.dp,
+                    start = 16.dp,
+                    end = 16.dp,
                     bottom = bottomInsetPadding.calculateBottomPadding() + 8.dp
                 )
         ) {
+            val floatingCtaInteraction = remember { MutableInteractionSource() }
             Button(
-                onClick = requestArchive,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    requestArchive()
+                },
+                interactionSource = floatingCtaInteraction,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 54.dp),
+                    .heightIn(min = 54.dp)
+                    .pressScale(floatingCtaInteraction),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ObsidianColors.Success,
                     contentColor = ObsidianColors.Background
                 ),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp)
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = 2.dp,
+                    pressedElevation = 0.dp
+                )
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
@@ -333,7 +353,7 @@ fun WorkoutScreen(
                 Text(
                     text = "Terminer & Archiver ${workout.shortTab}",
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp,
+                    fontSize = 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

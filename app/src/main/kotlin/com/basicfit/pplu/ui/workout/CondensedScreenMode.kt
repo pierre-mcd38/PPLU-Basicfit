@@ -126,7 +126,7 @@ fun CondensedScreenMode(
                         Text(
                             text = item.setsAndRestLabel,
                             style = TabularNumericStyle.copy(
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ObsidianColors.PrimaryLight
                             )
@@ -144,7 +144,7 @@ fun CondensedScreenMode(
                     Text(
                         text = item.perfText,
                         style = TabularNumericStyle.copy(
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = perfColor
                         )

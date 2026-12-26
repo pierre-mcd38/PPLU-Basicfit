@@ -1,8 +1,10 @@
 package com.basicfit.pplu.ui.system
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -32,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.model.WeeklyTrendBucket
+import com.basicfit.pplu.ui.components.pressScale
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 
@@ -47,8 +52,8 @@ internal fun SystemWeeklyTrendSection(
     SystemSectionCard(
         title = "Tendance 8 semaines",
         badge = uiModel.badge,
-        badgeColor = ObsidianColors.PrimaryLight,
-        badgeBg = ObsidianColors.PrimaryContainer
+        badgeColor = ObsidianColors.TextSecondary,
+        badgeBg = ObsidianColors.SurfaceVariant
     ) {
         Surface(
             shape = RoundedCornerShape(10.dp),
@@ -66,17 +71,26 @@ internal fun SystemWeeklyTrendSection(
                     WeeklyTrendMetric.VOLUME to "Tonnage"
                 ).forEach { (metric, label) ->
                     val isSelected = selectedMetric == metric
+                    val tabInteraction = remember { MutableInteractionSource() }
+                    val haptics = LocalHapticFeedback.current
                     Surface(
                         shape = RoundedCornerShape(7.dp),
                         color = if (isSelected) ObsidianColors.PrimaryContainer else Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
+                            .pressScale(tabInteraction)
                             .semantics {
                                 role = Role.Tab
                                 this.selected = isSelected
                             }
-                            .clickable { selectedMetric = metric }
+                            .clickable(
+                                interactionSource = tabInteraction,
+                                indication = LocalIndication.current
+                            ) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedMetric = metric
+                            }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -114,7 +128,7 @@ internal fun SystemWeeklyTrendSection(
                 Text(
                     text = uiModel.totalLabel,
                     style = TabularNumericStyle.copy(
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         color = ObsidianColors.TextSecondary
                     )
                 )
@@ -132,12 +146,12 @@ internal fun SystemWeeklyTrendSection(
                 uiModel.bars.forEach { bar ->
                     val barColor = when {
                         bar.isZero -> ObsidianColors.SurfaceHighest
-                        bar.isCurrentWeek -> ObsidianColors.Primary
-                        else -> ObsidianColors.Primary.copy(alpha = 0.55f)
+                        bar.isCurrentWeek -> ObsidianColors.TextPrimary
+                        else -> ObsidianColors.TextMuted.copy(alpha = 0.45f)
                     }
                     val valueColor = when {
                         bar.isZero -> ObsidianColors.TextMuted.copy(alpha = 0.6f)
-                        bar.isCurrentWeek -> ObsidianColors.PrimaryLight
+                        bar.isCurrentWeek -> ObsidianColors.TextPrimary
                         else -> ObsidianColors.TextSecondary
                     }
 
@@ -149,7 +163,7 @@ internal fun SystemWeeklyTrendSection(
                         Text(
                             text = bar.valueText,
                             style = TabularNumericStyle.copy(
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = valueColor
                             ),
@@ -172,9 +186,9 @@ internal fun SystemWeeklyTrendSection(
                         Text(
                             text = bar.weekLabel,
                             style = TabularNumericStyle.copy(
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = if (bar.isCurrentWeek) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (bar.isCurrentWeek) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted
+                                color = if (bar.isCurrentWeek) ObsidianColors.TextPrimary else ObsidianColors.TextMuted
                             ),
                             maxLines = 1
                         )

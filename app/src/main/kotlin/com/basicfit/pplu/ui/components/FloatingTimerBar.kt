@@ -11,8 +11,10 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,7 +103,7 @@ fun FloatingTimerBar(
         shape = RoundedCornerShape(20.dp),
         color = ObsidianColors.Surface.copy(alpha = 0.96f),
         border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 10.dp
+        shadowElevation = 2.dp
     ) {
         Column(
             modifier = Modifier
@@ -166,7 +168,7 @@ fun FloatingTimerBar(
                             Text(
                                 text = uiModel.timeText,
                                 style = TabularNumericStyle.copy(
-                                    fontSize = 19.sp,
+                                    fontSize = 20.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = ObsidianColors.TextPrimary
                                 ),
@@ -187,7 +189,7 @@ fun FloatingTimerBar(
                                     Text(
                                         text = deltaLabel,
                                         style = TabularNumericStyle.copy(
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = if (isPositive) ObsidianColors.PrimaryLight else ObsidianColors.WarningLight
                                         ),
@@ -222,12 +224,17 @@ fun FloatingTimerBar(
                         onAdjust(-15)
                     }
 
+                    val playPauseInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(48.dp)
+                            .pressScale(playPauseInteraction, pressedScale = 0.94f)
                             .clip(CircleShape)
                             .semantics { role = Role.Button }
-                            .clickable {
+                            .clickable(
+                                interactionSource = playPauseInteraction,
+                                indication = LocalIndication.current
+                            ) {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onTogglePlayPause()
                             },
@@ -367,12 +374,18 @@ private fun TimerIconCircleButton(
     tint: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(48.dp)
+            .pressScale(interactionSource, pressedScale = 0.94f)
             .clip(CircleShape)
             .semantics { role = Role.Button }
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -398,16 +411,22 @@ private fun SmallTimerControlPill(
     contentDescription: String,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .height(48.dp)
             .widthIn(min = 48.dp)
+            .pressScale(interactionSource, pressedScale = 0.95f)
             .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
                 this.contentDescription = contentDescription
             }
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Surface(
@@ -422,7 +441,7 @@ private fun SmallTimerControlPill(
                 Text(
                     text = label,
                     style = TabularNumericStyle.copy(
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = ObsidianColors.TextPrimary
                     ),

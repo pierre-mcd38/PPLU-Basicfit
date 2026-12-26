@@ -151,8 +151,8 @@ fun ExerciseCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             ExerciseCardHeader(
                 posIdx = pos.posIdx,
@@ -415,7 +415,7 @@ private fun PendingCollapsedSummaryBar(
             Text(
                 text = detailText,
                 style = TabularNumericStyle.copy(
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = ObsidianColors.TextSecondary
                 ),
@@ -426,15 +426,15 @@ private fun PendingCollapsedSummaryBar(
             if (doneSetsCount > 0) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = ObsidianColors.PrimaryContainer,
-                    border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.4f))
+                    color = ObsidianColors.SurfaceHighest,
+                    border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
                 ) {
                     Text(
                         text = "$doneSetsCount/$activeNumSets",
                         style = TabularNumericStyle.copy(
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = ObsidianColors.PrimaryLight
+                            color = ObsidianColors.TextPrimary
                         ),
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)

@@ -243,7 +243,7 @@ fun RecapStoryBottomSheet(
                                 Text(
                                     text = pr.bestSetLabel,
                                     style = TabularNumericStyle.copy(
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = ObsidianColors.SuccessLight
                                     ),

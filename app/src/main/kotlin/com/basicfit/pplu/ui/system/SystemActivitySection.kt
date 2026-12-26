@@ -1,9 +1,11 @@
 package com.basicfit.pplu.ui.system
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.model.AnalyticsDashboard
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
+import com.basicfit.pplu.ui.components.pressScale
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 
@@ -57,30 +62,30 @@ internal fun SystemActivitySection(
     SystemSectionCard(
         title = "Activité & Régularité",
         badge = "${analytics.recentLogs.size} archivée(s)",
-        badgeColor = ObsidianColors.PrimaryLight,
-        badgeBg = ObsidianColors.PrimaryContainer
+        badgeColor = ObsidianColors.TextSecondary,
+        badgeBg = ObsidianColors.SurfaceVariant
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 AnalyticsKpiTile(
                     label = "Séances (sem.)",
                     value = "${analytics.sessionsThisWeek}",
-                    accent = ObsidianColors.PrimaryLight,
+                    accent = ObsidianColors.TextPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 AnalyticsKpiTile(
                     label = "Streak",
                     value = "${analytics.streakWeeks} sem.",
-                    accent = if (analytics.streakWeeks > 0) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary,
+                    accent = ObsidianColors.TextPrimary,
                     modifier = Modifier.weight(1f)
                 )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 AnalyticsKpiTile(
                     label = "Durée moy.",
@@ -98,6 +103,8 @@ internal fun SystemActivitySection(
         }
 
         // Accès à la synthèse des Records Personnels (PR)
+        val prInteraction = remember { MutableInteractionSource() }
+        val haptics = LocalHapticFeedback.current
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
@@ -105,8 +112,15 @@ internal fun SystemActivitySection(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
+                .pressScale(prInteraction)
                 .semantics { role = Role.Button }
-                .clickable(onClick = onOpenPersonalRecords)
+                .clickable(
+                    interactionSource = prInteraction,
+                    indication = LocalIndication.current
+                ) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onOpenPersonalRecords()
+                }
         ) {
             Row(
                 modifier = Modifier
@@ -130,14 +144,14 @@ internal fun SystemActivitySection(
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = ObsidianColors.PrimaryContainer
+                    color = ObsidianColors.SurfaceHighest
                 ) {
                     Text(
                         text = "$personalRecordsCount",
                         style = TabularNumericStyle.copy(
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = ObsidianColors.PrimaryLight
+                            color = ObsidianColors.TextPrimary
                         ),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
@@ -221,7 +235,7 @@ private fun AnalyticsKpiTile(
         Text(
             text = value,
             style = TabularNumericStyle.copy(
-                fontSize = 18.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = accent
             ),

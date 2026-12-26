@@ -48,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -70,6 +72,7 @@ internal fun PpluTopAppBar(
     onToggleScreenMode: () -> Unit,
     onOpenStorySheet: () -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
     CenterAlignedTopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = ObsidianColors.Background,
@@ -90,7 +93,10 @@ internal fun PpluTopAppBar(
                 TopBarIconWithTooltip(
                     tooltipText = if (keepScreenOn) "Écran maintenu allumé" else "Écran auto-extinction"
                 ) {
-                    IconButton(onClick = onToggleKeepScreenOn) {
+                    IconButton(onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleKeepScreenOn()
+                    }) {
                         Icon(
                             imageVector = if (keepScreenOn) Icons.Rounded.LightMode else Icons.Rounded.Bedtime,
                             contentDescription = resolveKeepScreenOnDescription(keepScreenOn),
@@ -105,7 +111,10 @@ internal fun PpluTopAppBar(
                 TopBarIconWithTooltip(
                     tooltipText = if (isScreenMode) "Vue détaillée" else "Vue condensée 1 écran"
                 ) {
-                    IconButton(onClick = onToggleScreenMode) {
+                    IconButton(onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleScreenMode()
+                    }) {
                         Icon(
                             imageVector = if (isScreenMode) Icons.Rounded.ViewAgenda else Icons.Rounded.AutoAwesomeMotion,
                             contentDescription = resolveScreenModeDescription(isScreenMode),
@@ -114,7 +123,10 @@ internal fun PpluTopAppBar(
                     }
                 }
                 TopBarIconWithTooltip(tooltipText = "Fiche Story 9:16") {
-                    IconButton(onClick = onOpenStorySheet) {
+                    IconButton(onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenStorySheet()
+                    }) {
                         Icon(
                             imageVector = Icons.Rounded.Image,
                             contentDescription = "Ouvrir la fiche Story 9:16",
@@ -157,6 +169,7 @@ internal fun ProgramBottomNavigationBar(
     onSelectWorkoutTab: (Int) -> Unit,
     onSelectSystemTab: () -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
     val navItemColors = NavigationBarItemDefaults.colors(
         selectedIconColor = ObsidianColors.PrimaryLight,
         selectedTextColor = ObsidianColors.PrimaryLight,
@@ -177,7 +190,10 @@ internal fun ProgramBottomNavigationBar(
                 programWorkouts.forEachIndexed { idx, w ->
                     NavigationBarItem(
                         selected = !isSystemTabSelected && selectedWorkoutTabIdx == idx,
-                        onClick = { onSelectWorkoutTab(idx) },
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectWorkoutTab(idx)
+                        },
                         icon = {
                             NavWorkoutIconWithBadge(
                                 contentDescription = w.shortTab,
@@ -199,7 +215,10 @@ internal fun ProgramBottomNavigationBar(
                 }
                 NavigationBarItem(
                     selected = isSystemTabSelected,
-                    onClick = onSelectSystemTab,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectSystemTab()
+                    },
                     icon = {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
@@ -242,7 +261,10 @@ internal fun ProgramBottomNavigationBar(
                             label = w.shortTab,
                             selected = !isSystemTabSelected && selectedWorkoutTabIdx == idx,
                             isRecommended = idx == recommendedWorkoutTabIdx,
-                            onClick = { onSelectWorkoutTab(idx) }
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectWorkoutTab(idx)
+                            }
                         )
                     }
                 }
@@ -257,7 +279,10 @@ internal fun ProgramBottomNavigationBar(
                     label = "SYSTÈME",
                     selected = isSystemTabSelected,
                     isRecommended = false,
-                    onClick = onSelectSystemTab
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectSystemTab()
+                    }
                 )
             }
         }
