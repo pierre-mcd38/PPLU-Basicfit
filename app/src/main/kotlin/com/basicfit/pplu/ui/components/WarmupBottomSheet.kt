@@ -66,7 +66,7 @@ fun WarmupBottomSheet(
                 Icon(
                     imageVector = Icons.Rounded.LocalFireDepartment,
                     contentDescription = null,
-                    tint = ObsidianColors.WarningLight
+                    tint = ObsidianColors.TextPrimary
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -110,7 +110,7 @@ fun WarmupBottomSheet(
                             Text(
                                 text = step.badge,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = ObsidianColors.PrimaryLight,
+                                color = ObsidianColors.TextSecondary,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(

@@ -111,11 +111,7 @@ fun ExerciseCard(
         wasCompleted = isExerciseCompleted
     }
 
-    val cardBorderColor = if (isExerciseCompleted) {
-        ObsidianColors.Success.copy(alpha = 0.55f)
-    } else {
-        ObsidianColors.OutlineSubtle
-    }
+    val cardBorderColor = ObsidianColors.OutlineSubtle
 
     val coachingState = remember(
         normRecord,
@@ -308,8 +304,8 @@ private fun CollapsedExerciseSummaryBar(
     val chips = formatCurrentSetChips(currentSets)
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = ObsidianColors.SuccessContainer.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.35f)),
+        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.6f),
+        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -332,15 +328,15 @@ private fun CollapsedExerciseSummaryBar(
                     chips.forEach { chip ->
                         Surface(
                             shape = RoundedCornerShape(7.dp),
-                            color = ObsidianColors.Background.copy(alpha = 0.45f),
-                            border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.35f))
+                            color = ObsidianColors.Background.copy(alpha = 0.5f),
+                            border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
                         ) {
                             Text(
                                 text = chip,
                                 style = TabularNumericStyle.copy(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = ObsidianColors.SuccessLight
+                                    color = ObsidianColors.TextSecondary
                                 ),
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -354,7 +350,7 @@ private fun CollapsedExerciseSummaryBar(
                     style = TabularNumericStyle.copy(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = ObsidianColors.SuccessLight
+                        color = ObsidianColors.TextSecondary
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

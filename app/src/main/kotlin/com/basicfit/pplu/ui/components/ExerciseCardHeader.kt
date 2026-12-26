@@ -71,12 +71,8 @@ internal fun ExerciseCardHeader(
     onToggleCollapse: () -> Unit,
     onMoveOrder: (Int) -> Unit
 ) {
-    val badgeBg = if (isCompleted) ObsidianColors.SuccessContainer else ObsidianColors.SurfaceVariant
-    val badgeBorder = if (isCompleted) {
-        ObsidianColors.Success.copy(alpha = 0.6f)
-    } else {
-        ObsidianColors.OutlineSubtle
-    }
+    val badgeBg = ObsidianColors.SurfaceVariant
+    val badgeBorder = ObsidianColors.OutlineSubtle
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -183,7 +179,7 @@ internal fun ExerciseCardHeader(
                 Icon(
                     imageVector = if (isCollapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
                     contentDescription = if (isCollapsed) "Déplier l'exercice" else "Replier l'exercice",
-                    tint = if (isCompleted) ObsidianColors.SuccessLight else ObsidianColors.TextSecondary,
+                    tint = ObsidianColors.TextSecondary,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -348,8 +344,8 @@ internal fun ExerciseVariantSelector(
                                 .size(5.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (selected) ObsidianColors.PrimaryLight
-                                    else ObsidianColors.PrimaryLight.copy(alpha = 0.65f)
+                                    if (selected) ObsidianColors.TextSecondary
+                                    else ObsidianColors.TextMuted
                                 )
                         )
                     }

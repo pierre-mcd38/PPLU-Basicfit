@@ -90,10 +90,10 @@ fun FloatingTimerBar(
     }
 
     val borderColor by animateColorAsState(
-        targetValue = when {
-            timerState.isRunning -> ObsidianColors.Primary.copy(alpha = 0.7f)
-            timerState.isPaused -> ObsidianColors.Warning.copy(alpha = 0.7f)
-            else -> ObsidianColors.OutlineSubtle
+        targetValue = if (timerState.isRunning || timerState.isPaused) {
+            ObsidianColors.TextSecondary.copy(alpha = 0.45f)
+        } else {
+            ObsidianColors.OutlineSubtle
         },
         label = "timerPillBorder"
     )
@@ -139,23 +139,13 @@ fun FloatingTimerBar(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(
-                                when {
-                                    timerState.isRunning -> ObsidianColors.PrimaryContainer
-                                    timerState.isPaused -> ObsidianColors.WarningContainer
-                                    else -> ObsidianColors.SurfaceVariant
-                                }
-                            ),
+                            .background(ObsidianColors.SurfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Timer,
                             contentDescription = null,
-                            tint = when {
-                                timerState.isRunning -> ObsidianColors.PrimaryLight
-                                timerState.isPaused -> ObsidianColors.WarningLight
-                                else -> ObsidianColors.TextSecondary
-                            },
+                            tint = if (isActive) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -181,17 +171,16 @@ fun FloatingTimerBar(
                                 exit = fadeOut() + slideOutVertically { -it / 2 }
                             ) {
                                 val deltaLabel = adjustEvent?.second.orEmpty()
-                                val isPositive = deltaLabel.startsWith("+")
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (isPositive) ObsidianColors.PrimaryContainer else ObsidianColors.WarningContainer
+                                    color = ObsidianColors.SurfaceHighest
                                 ) {
                                     Text(
                                         text = deltaLabel,
                                         style = TabularNumericStyle.copy(
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = if (isPositive) ObsidianColors.PrimaryLight else ObsidianColors.WarningLight
+                                            color = ObsidianColors.TextPrimary
                                         ),
                                         maxLines = 1,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -244,7 +233,7 @@ fun FloatingTimerBar(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(if (timerState.isRunning) ObsidianColors.Warning else ObsidianColors.Primary),
+                                .background(ObsidianColors.Primary),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -270,8 +259,8 @@ fun FloatingTimerBar(
                         TimerIconCircleButton(
                             icon = Icons.Rounded.Close,
                             contentDescription = "Arrêter le repos",
-                            bgColor = ObsidianColors.DangerContainer,
-                            tint = ObsidianColors.Danger,
+                            bgColor = ObsidianColors.SurfaceVariant,
+                            tint = ObsidianColors.TextSecondary,
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onStop()
@@ -322,7 +311,7 @@ fun FloatingTimerBar(
                                     style = TabularNumericStyle.copy(
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = ObsidianColors.PrimaryLight
+                                        color = ObsidianColors.TextPrimary
                                     )
                                 )
                             }
@@ -351,7 +340,7 @@ private fun TimerProgressTrack(
                 .fillMaxWidth()
                 .height(4.dp)
                 .clip(RoundedCornerShape(999.dp)),
-            color = if (timerState.isPaused) ObsidianColors.Warning else ObsidianColors.Primary,
+            color = if (timerState.isPaused) ObsidianColors.TextMuted else ObsidianColors.TextPrimary,
             trackColor = ObsidianColors.SurfaceHighest,
             strokeCap = StrokeCap.Round
         )

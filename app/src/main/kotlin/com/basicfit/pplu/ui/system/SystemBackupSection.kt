@@ -64,8 +64,8 @@ internal fun SystemBackupSection(
             SystemActionButton(
                 icon = Icons.Rounded.SaveAs,
                 label = "Enregistrer",
-                containerColor = ObsidianColors.PrimaryContainer,
-                contentColor = ObsidianColors.PrimaryLight,
+                containerColor = ObsidianColors.Primary,
+                contentColor = ObsidianColors.OnAccent,
                 onClick = onExportJsonClick,
                 modifier = Modifier.weight(1f)
             )
@@ -82,8 +82,8 @@ internal fun SystemBackupSection(
         SystemActionButton(
             icon = Icons.Rounded.Share,
             label = "Partager",
-            containerColor = ObsidianColors.PrimaryContainer,
-            contentColor = ObsidianColors.PrimaryLight,
+            containerColor = ObsidianColors.SurfaceVariant,
+            contentColor = ObsidianColors.TextPrimary,
             onClick = onShareJsonClick,
             modifier = Modifier.fillMaxWidth()
         )
@@ -176,8 +176,8 @@ internal fun SystemBackupSection(
                     SystemActionButton(
                         icon = Icons.Rounded.FolderOpen,
                         label = presentation.folderButtonLabel,
-                        containerColor = ObsidianColors.PrimaryContainer,
-                        contentColor = ObsidianColors.PrimaryLight,
+                        containerColor = ObsidianColors.SurfaceVariant,
+                        contentColor = ObsidianColors.TextPrimary,
                         onClick = onSelectAutoBackupFolderClick,
                         modifier = Modifier.weight(1f)
                     )

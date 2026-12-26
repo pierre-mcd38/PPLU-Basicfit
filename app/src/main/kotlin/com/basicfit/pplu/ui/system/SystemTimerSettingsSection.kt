@@ -68,8 +68,8 @@ internal fun SystemTimerAndCoachingSection(
     SystemSectionCard(
         title = "Chrono, Écran & Samsung Now Bar",
         badge = "Android ${Build.VERSION.SDK_INT}",
-        badgeColor = ObsidianColors.PrimaryLight,
-        badgeBg = ObsidianColors.PrimaryContainer
+        badgeColor = ObsidianColors.TextSecondary,
+        badgeBg = ObsidianColors.SurfaceVariant
     ) {
         Row(
             modifier = Modifier
@@ -147,13 +147,26 @@ internal fun SystemTimerAndCoachingSection(
                     DeloadMode.SETS_MINUS_1 to "-1 série"
                 ).forEach { (mode, label) ->
                     val isSelected = state.deloadConfig.mode == mode
+                    val isDeloadActiveSelected = isSelected && state.deloadConfig.enabled
+                    val deloadChipBg = when {
+                        isDeloadActiveSelected -> ObsidianColors.WarningContainer
+                        isSelected -> ObsidianColors.SurfaceHighest
+                        else -> ObsidianColors.Background.copy(alpha = 0.6f)
+                    }
+                    val deloadChipBorder = when {
+                        isDeloadActiveSelected -> ObsidianColors.Warning
+                        isSelected -> ObsidianColors.TextSecondary.copy(alpha = 0.5f)
+                        else -> ObsidianColors.OutlineSubtle
+                    }
+                    val deloadChipText = when {
+                        isDeloadActiveSelected -> ObsidianColors.WarningLight
+                        isSelected -> ObsidianColors.TextPrimary
+                        else -> ObsidianColors.TextSecondary
+                    }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) ObsidianColors.WarningContainer else ObsidianColors.Background.copy(alpha = 0.6f),
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) ObsidianColors.Warning else ObsidianColors.OutlineSubtle
-                        ),
+                        color = deloadChipBg,
+                        border = BorderStroke(1.dp, deloadChipBorder),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -168,7 +181,7 @@ internal fun SystemTimerAndCoachingSection(
                                 text = label,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isSelected) ObsidianColors.WarningLight else ObsidianColors.TextSecondary
+                                color = deloadChipText
                             )
                         }
                     }
@@ -337,10 +350,10 @@ private fun TimerAlertToggleButton(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (active) ObsidianColors.PrimaryContainer else ObsidianColors.Background.copy(alpha = 0.6f),
+        color = if (active) ObsidianColors.SurfaceHighest else ObsidianColors.Background.copy(alpha = 0.6f),
         border = BorderStroke(
             1.dp,
-            if (active) ObsidianColors.Primary.copy(alpha = 0.6f) else ObsidianColors.OutlineSubtle
+            if (active) ObsidianColors.TextSecondary.copy(alpha = 0.55f) else ObsidianColors.OutlineSubtle
         ),
         modifier = modifier
             .heightIn(min = 52.dp)
@@ -360,7 +373,7 @@ private fun TimerAlertToggleButton(
             Icon(
                 imageVector = icon,
                 contentDescription = "$title $statusLabel",
-                tint = if (active) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
+                tint = if (active) ObsidianColors.TextPrimary else ObsidianColors.TextMuted,
                 modifier = Modifier.size(20.dp)
             )
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -375,7 +388,7 @@ private fun TimerAlertToggleButton(
                 Text(
                     text = statusLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (active) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
+                    color = if (active) ObsidianColors.TextSecondary else ObsidianColors.TextMuted,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

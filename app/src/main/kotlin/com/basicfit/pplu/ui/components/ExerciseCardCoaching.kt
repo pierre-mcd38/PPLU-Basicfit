@@ -175,7 +175,7 @@ internal fun ExerciseCoachingSection(
                     QuickActionChip(
                         icon = Icons.Rounded.Bolt,
                         label = "Pré-remplir",
-                        tint = if (signals.progAdvice != null) ObsidianColors.TextSecondary else ObsidianColors.PrimaryLight,
+                        tint = ObsidianColors.TextPrimary,
                         containerColor = ObsidianColors.SurfaceVariant,
                         onClick = {
                             focusManager.clearFocus()
@@ -201,9 +201,8 @@ internal fun ExerciseCoachingSection(
                     QuickActionChip(
                         icon = Icons.Rounded.DeleteOutline,
                         label = "Vider",
-                        tint = ObsidianColors.Danger,
-                        containerColor = ObsidianColors.DangerContainer.copy(alpha = 0.75f),
-                        borderColor = ObsidianColors.Danger.copy(alpha = 0.35f),
+                        tint = ObsidianColors.TextSecondary,
+                        containerColor = ObsidianColors.SurfaceVariant,
                         onClick = {
                             focusManager.clearFocus()
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -300,16 +299,25 @@ private fun ProgressionAdviceBanner(
     haptics: HapticFeedback,
     onApplyProgressionTarget: () -> Unit
 ) {
-    val adviceColor = when (advice) {
-        is ProgressionAdvice.UpWeight, is ProgressionAdvice.UpReps -> ObsidianColors.PrimaryLight
-        is ProgressionAdvice.Maintain -> ObsidianColors.InfoLight
-        is ProgressionAdvice.Deload -> ObsidianColors.WarningLight
+    val isDeloadAdvice = advice is ProgressionAdvice.Deload
+    val adviceColor = if (isDeloadAdvice) ObsidianColors.WarningLight else ObsidianColors.TextPrimary
+    val adviceBg = if (isDeloadAdvice) ObsidianColors.WarningContainer else ObsidianColors.SurfaceVariant
+    val adviceBorder = if (isDeloadAdvice) {
+        ObsidianColors.Warning.copy(alpha = 0.45f)
+    } else {
+        ObsidianColors.OutlineSubtle
     }
-    val adviceBg = when (advice) {
-        is ProgressionAdvice.UpWeight, is ProgressionAdvice.UpReps -> ObsidianColors.PrimaryContainer
-        is ProgressionAdvice.Maintain -> ObsidianColors.SurfaceVariant
-        is ProgressionAdvice.Deload -> ObsidianColors.WarningContainer
+    val applyPillBg = if (isDeloadAdvice) {
+        ObsidianColors.Warning.copy(alpha = 0.16f)
+    } else {
+        ObsidianColors.PrimaryContainer
     }
+    val applyPillBorder = if (isDeloadAdvice) {
+        ObsidianColors.Warning.copy(alpha = 0.45f)
+    } else {
+        ObsidianColors.Primary.copy(alpha = 0.45f)
+    }
+    val applyPillText = if (isDeloadAdvice) ObsidianColors.WarningLight else ObsidianColors.PrimaryLight
     val adviceIcon = when (advice) {
         is ProgressionAdvice.UpWeight -> Icons.AutoMirrored.Rounded.TrendingUp
         is ProgressionAdvice.UpReps -> Icons.Rounded.TrackChanges
@@ -325,7 +333,7 @@ private fun ProgressionAdviceBanner(
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = adviceBg,
-        border = BorderStroke(1.dp, adviceColor.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, adviceBorder),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -363,13 +371,13 @@ private fun ProgressionAdviceBanner(
             )
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = adviceColor.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, adviceColor.copy(alpha = 0.38f))
+                color = applyPillBg,
+                border = BorderStroke(1.dp, applyPillBorder)
             ) {
                 Text(
                     text = "Appliquer",
                     style = MaterialTheme.typography.labelSmall,
-                    color = adviceColor,
+                    color = applyPillText,
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )

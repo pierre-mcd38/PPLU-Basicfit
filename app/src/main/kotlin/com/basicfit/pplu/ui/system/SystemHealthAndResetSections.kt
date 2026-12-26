@@ -166,12 +166,11 @@ internal fun SystemResetSection(
     SystemSectionCard(
         title = "Réinitialisation",
         badge = "Zone sensible",
-        badgeColor = ObsidianColors.Danger,
-        badgeBg = ObsidianColors.DangerContainer
+        badgeColor = ObsidianColors.TextSecondary,
+        badgeBg = ObsidianColors.SurfaceVariant
     ) {
         CollapsibleSettingsBlock(
-            title = "Afficher l'option de réinitialisation",
-            accentColor = ObsidianColors.Danger
+            title = "Afficher l'option de réinitialisation"
         ) {
             Text(
                 text = "Efface vos données d'entraînement (historique, charges, notes, journal, variantes et ordre personnalisé) et rétablit les réglages de séance par défaut. Le dossier d'auto-sauvegarde et Health Connect restent conservés.",

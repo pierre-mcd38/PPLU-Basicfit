@@ -254,16 +254,16 @@ fun WorkoutScreen(
                     val footerContainer by animateColorAsState(
                         targetValue = when (footerArchive.tier) {
                             ArchiveButtonTier.EMPTY -> ObsidianColors.SurfaceVariant
-                            ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.Primary
-                            ArchiveButtonTier.COMPLETE -> ObsidianColors.Success
+                            ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.SurfaceHighest
+                            ArchiveButtonTier.COMPLETE -> ObsidianColors.Primary
                         },
                         label = "footerArchiveBg"
                     )
                     val footerContent by animateColorAsState(
                         targetValue = when (footerArchive.tier) {
                             ArchiveButtonTier.EMPTY -> ObsidianColors.TextMuted
-                            ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.OnAccent
-                            ArchiveButtonTier.COMPLETE -> ObsidianColors.Background
+                            ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.TextPrimary
+                            ArchiveButtonTier.COMPLETE -> ObsidianColors.OnAccent
                         },
                         label = "footerArchiveContent"
                     )
@@ -286,7 +286,7 @@ fun WorkoutScreen(
                             disabledContainerColor = ObsidianColors.SurfaceVariant,
                             disabledContentColor = ObsidianColors.TextMuted
                         ),
-                        border = if (footerArchive.tier == ArchiveButtonTier.EMPTY) {
+                        border = if (footerArchive.tier == ArchiveButtonTier.EMPTY || footerArchive.tier == ArchiveButtonTier.IN_PROGRESS) {
                             BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
                         } else {
                             null
@@ -336,8 +336,8 @@ fun WorkoutScreen(
                     .pressScale(floatingCtaInteraction),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ObsidianColors.Success,
-                    contentColor = ObsidianColors.Background
+                    containerColor = ObsidianColors.Primary,
+                    contentColor = ObsidianColors.OnAccent
                 ),
                 elevation = ButtonDefaults.buttonElevation(
                     defaultElevation = 2.dp,

@@ -123,7 +123,11 @@ internal fun SystemActionButton(
             containerColor = containerColor,
             contentColor = contentColor
         ),
-        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.28f)),
+        border = when (containerColor) {
+            ObsidianColors.Primary -> null
+            ObsidianColors.SurfaceVariant -> BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+            else -> BorderStroke(1.dp, contentColor.copy(alpha = 0.32f))
+        },
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))

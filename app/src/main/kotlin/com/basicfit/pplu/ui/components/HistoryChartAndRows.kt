@@ -87,12 +87,12 @@ internal fun HistoryEntryRow(
                     presentation.originShortTab?.let { originShortTab ->
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = ObsidianColors.PrimaryContainer
+                            color = ObsidianColors.SurfaceHighest
                         ) {
                             Text(
                                 text = originShortTab,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = ObsidianColors.PrimaryLight,
+                                color = ObsidianColors.TextPrimary,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                             )
@@ -190,7 +190,7 @@ internal fun HistoryEntryRow(
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
                                 contentDescription = "Supprimer l'entrée du ${entry.date}",
-                                tint = ObsidianColors.Danger,
+                                tint = ObsidianColors.TextMuted,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -224,7 +224,7 @@ internal fun SparklineMetricToggle(
                 val isSelected = selected == metric
                 Surface(
                     shape = RoundedCornerShape(7.dp),
-                    color = if (isSelected) ObsidianColors.PrimaryContainer else Color.Transparent,
+                    color = if (isSelected) ObsidianColors.SurfaceHighest else Color.Transparent,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -240,7 +240,7 @@ internal fun SparklineMetricToggle(
                             text = label,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                            color = if (isSelected) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
+                            color = if (isSelected) ObsidianColors.TextPrimary else ObsidianColors.TextMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

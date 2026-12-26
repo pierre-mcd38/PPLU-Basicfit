@@ -78,7 +78,7 @@ internal fun PersonalRecordsBottomSheet(
                 Icon(
                     imageVector = Icons.Rounded.EmojiEvents,
                     contentDescription = null,
-                    tint = ObsidianColors.PrimaryLight
+                    tint = ObsidianColors.TextPrimary
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -141,7 +141,7 @@ internal fun PersonalRecordsBottomSheet(
                                     Text(
                                         text = group.workoutShortTab,
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = ObsidianColors.PrimaryLight,
+                                        color = ObsidianColors.TextSecondary,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                     Text(
@@ -219,8 +219,8 @@ private fun PersonalRecordCard(
                     uiModel.variantBadge?.let { badge ->
                         DetailTagPill(
                             text = badge,
-                            textColor = ObsidianColors.PrimaryLight,
-                            bgColor = ObsidianColors.PrimaryContainer
+                            textColor = ObsidianColors.TextPrimary,
+                            bgColor = ObsidianColors.SurfaceHighest
                         )
                     }
                     uiModel.pulleyBadge?.let { badge ->
@@ -290,16 +290,16 @@ private fun FilterChipPill(
     ) {
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = if (selected) ObsidianColors.PrimaryContainer else ObsidianColors.SurfaceVariant.copy(alpha = 0.6f),
+            color = if (selected) ObsidianColors.SurfaceHighest else ObsidianColors.SurfaceVariant.copy(alpha = 0.6f),
             border = BorderStroke(
                 1.dp,
-                if (selected) ObsidianColors.PrimaryLight else ObsidianColors.OutlineSubtle
+                if (selected) ObsidianColors.TextSecondary.copy(alpha = 0.55f) else ObsidianColors.OutlineSubtle
             )
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary,
+                color = if (selected) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
             )

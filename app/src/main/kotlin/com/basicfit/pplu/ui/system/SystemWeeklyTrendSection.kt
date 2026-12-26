@@ -75,7 +75,7 @@ internal fun SystemWeeklyTrendSection(
                     val haptics = LocalHapticFeedback.current
                     Surface(
                         shape = RoundedCornerShape(7.dp),
-                        color = if (isSelected) ObsidianColors.PrimaryContainer else Color.Transparent,
+                        color = if (isSelected) ObsidianColors.SurfaceHighest else Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -97,7 +97,7 @@ internal fun SystemWeeklyTrendSection(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (isSelected) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted
+                                color = if (isSelected) ObsidianColors.TextPrimary else ObsidianColors.TextMuted
                             )
                         }
                     }

@@ -132,7 +132,7 @@ internal fun SystemActivitySection(
                 Icon(
                     imageVector = Icons.Rounded.EmojiEvents,
                     contentDescription = null,
-                    tint = ObsidianColors.PrimaryLight,
+                    tint = ObsidianColors.TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(

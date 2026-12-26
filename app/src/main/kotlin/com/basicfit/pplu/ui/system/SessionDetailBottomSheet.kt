@@ -78,12 +78,12 @@ internal fun SessionDetailBottomSheet(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = ObsidianColors.PrimaryContainer
+                    color = ObsidianColors.SurfaceHighest
                 ) {
                     Text(
                         text = detail.workoutShortTab,
                         style = MaterialTheme.typography.labelMedium,
-                        color = ObsidianColors.PrimaryLight,
+                        color = ObsidianColors.TextPrimary,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
@@ -139,7 +139,7 @@ internal fun SessionDetailBottomSheet(
                     DetailKpiCard(
                         label = "Séries",
                         value = "${log.completedSets}/${log.totalSets}",
-                        accent = ObsidianColors.PrimaryLight,
+                        accent = ObsidianColors.TextPrimary,
                         modifier = Modifier.weight(1f)
                     )
                     DetailKpiCard(
@@ -280,7 +280,7 @@ private fun MuscleBreakdownRow(group: SessionMuscleBreakdown) {
                 text = "${group.setsCount} séries (cible ${group.weeklyTargetSets}/sem.)",
                 style = TabularNumericStyle.copy(
                     fontSize = 12.sp,
-                    color = ObsidianColors.PrimaryLight,
+                    color = ObsidianColors.TextPrimary,
                     fontWeight = FontWeight.Bold
                 )
             )
@@ -291,7 +291,7 @@ private fun MuscleBreakdownRow(group: SessionMuscleBreakdown) {
                 .fillMaxWidth()
                 .height(4.dp)
                 .clip(RoundedCornerShape(999.dp)),
-            color = ObsidianColors.Primary,
+            color = ObsidianColors.TextPrimary,
             trackColor = ObsidianColors.SurfaceHighest,
             strokeCap = StrokeCap.Round
         )
@@ -325,8 +325,8 @@ private fun SessionExerciseDetailCard(ex: ArchivedSessionExerciseDetail) {
                 if (ex.variantIdx > 0) {
                     DetailTagPill(
                         text = "V${ex.variantIdx}",
-                        textColor = ObsidianColors.PrimaryLight,
-                        bgColor = ObsidianColors.PrimaryContainer
+                        textColor = ObsidianColors.TextPrimary,
+                        bgColor = ObsidianColors.SurfaceHighest
                     )
                 }
                 ex.pulleyRatio?.let { ratio ->

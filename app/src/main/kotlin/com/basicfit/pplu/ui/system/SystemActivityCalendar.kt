@@ -121,21 +121,21 @@ private fun ActivityCalendarCell(
 ) {
     val trained = day.workoutIndices.isNotEmpty()
     val bgColor = when {
-        isSelected -> ObsidianColors.PrimaryContainer
-        trained -> ObsidianColors.SuccessContainer
+        isSelected -> ObsidianColors.Primary
+        trained -> ObsidianColors.SurfaceHighest
         day.isFuture -> ObsidianColors.SurfaceVariant.copy(alpha = 0.25f)
         else -> ObsidianColors.Background.copy(alpha = 0.6f)
     }
     val borderColor = when {
-        isSelected -> ObsidianColors.PrimaryLight
-        day.isToday -> ObsidianColors.PrimaryLight
-        trained -> ObsidianColors.Success.copy(alpha = 0.55f)
+        isSelected -> ObsidianColors.Primary
+        day.isToday -> ObsidianColors.TextPrimary
+        trained -> ObsidianColors.TextSecondary.copy(alpha = 0.5f)
         else -> ObsidianColors.OutlineSubtle.copy(alpha = if (day.isFuture) 0.3f else 0.7f)
     }
     val textColor = when {
-        isSelected -> ObsidianColors.TextPrimary
-        trained -> ObsidianColors.SuccessLight
-        day.isToday -> ObsidianColors.PrimaryLight
+        isSelected -> ObsidianColors.OnAccent
+        trained -> ObsidianColors.TextPrimary
+        day.isToday -> ObsidianColors.TextPrimary
         day.isFuture -> ObsidianColors.TextMuted.copy(alpha = 0.4f)
         else -> ObsidianColors.TextMuted
     }
@@ -183,7 +183,7 @@ private fun SelectedCalendarDayCard(
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = ObsidianColors.Background.copy(alpha = 0.75f),
-        border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
@@ -202,7 +202,7 @@ private fun SelectedCalendarDayCard(
                 Text(
                     text = "Séance(s) du ${logs.first().dateLabel}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = ObsidianColors.PrimaryLight,
+                    color = ObsidianColors.TextPrimary,
                     fontWeight = FontWeight.ExtraBold
                 )
                 IconButton(
@@ -358,7 +358,7 @@ internal fun SessionLogRow(
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
                     contentDescription = "Supprimer cette séance du journal",
-                    tint = ObsidianColors.Danger,
+                    tint = ObsidianColors.TextMuted,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -379,12 +379,12 @@ private fun SessionMetaBadgeRow(
     ) {
         Surface(
             shape = RoundedCornerShape(6.dp),
-            color = ObsidianColors.PrimaryContainer
+            color = ObsidianColors.SurfaceHighest
         ) {
             Text(
                 text = workoutLabel,
                 style = MaterialTheme.typography.labelSmall,
-                color = ObsidianColors.PrimaryLight,
+                color = ObsidianColors.TextPrimary,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
             )
