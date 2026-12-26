@@ -131,6 +131,12 @@ android {
         checkReleaseBuilds = false
         xmlReport = true
         htmlReport = true
+        error += setOf(
+            "UnusedResources",
+            "UnusedIds",
+            "UnusedNamespace",
+            "DuplicateIds"
+        )
     }
 
     testOptions {
@@ -175,7 +181,6 @@ jacoco {
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
-    baseline = file("detekt-baseline.xml")
 }
 
 tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {

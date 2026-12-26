@@ -11,7 +11,6 @@ import com.basicfit.pplu.domain.model.CurrentSetEntry
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.EffortFeeling
-import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.ImportMode
 import kotlinx.coroutines.test.runTest
 import org.junit.After

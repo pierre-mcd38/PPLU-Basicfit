@@ -178,26 +178,8 @@ internal object PpluDatabaseMigration4To5 {
                 "FROM `exercise_record`"
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                val key = RecordKey(cursor.getInt(0), cursor.getInt(1), cursor.getInt(2)).toStorageKey()
-                val currentSets = decodeJsonList<CurrentSetEntry>(cursor.getString(3) ?: "[]")
-                val lastSets = decodeJsonList<ArchivedSetEntry>(cursor.getString(4) ?: "[]")
-                val lastDate = if (cursor.isNull(5)) null else cursor.getString(5)
-                val note = cursor.getString(6) ?: ""
-                val pulleyRatio = if (cursor.isNull(7)) null else cursor.getInt(7)
-                val lastPulleyRatio = if (cursor.isNull(8)) null else cursor.getInt(8)
-                val currentFeeling = if (cursor.isNull(9)) null else EffortFeeling.fromStorage(cursor.getString(9))
-                val lastFeeling = if (cursor.isNull(10)) null else EffortFeeling.fromStorage(cursor.getString(10))
-                result[key] = ExerciseRecord(
-                    currentSets = currentSets,
-                    lastSets = lastSets,
-                    lastDate = lastDate,
-                    note = note,
-                    pulleyRatio = pulleyRatio,
-                    lastPulleyRatio = lastPulleyRatio,
-                    currentFeeling = currentFeeling,
-                    lastFeeling = lastFeeling,
-                    history = historyByKey[key].orEmpty()
-                )
+                val (key, record) = parseLegacyRecordRow(cursor, historyByKey)
+                result[key] = record
             }
         }
         historyByKey.forEach { (key, entries) ->
@@ -206,6 +188,25 @@ internal object PpluDatabaseMigration4To5 {
             }
         }
         return result
+    }
+
+    private fun parseLegacyRecordRow(
+        cursor: android.database.Cursor,
+        historyByKey: Map<String, List<HistoryEntry>>
+    ): Pair<String, ExerciseRecord> {
+        val key = RecordKey(cursor.getInt(0), cursor.getInt(1), cursor.getInt(2)).toStorageKey()
+        val record = ExerciseRecord(
+            currentSets = decodeJsonList<CurrentSetEntry>(cursor.getString(3) ?: "[]"),
+            lastSets = decodeJsonList<ArchivedSetEntry>(cursor.getString(4) ?: "[]"),
+            lastDate = if (cursor.isNull(5)) null else cursor.getString(5),
+            note = cursor.getString(6) ?: "",
+            pulleyRatio = if (cursor.isNull(7)) null else cursor.getInt(7),
+            lastPulleyRatio = if (cursor.isNull(8)) null else cursor.getInt(8),
+            currentFeeling = if (cursor.isNull(9)) null else EffortFeeling.fromStorage(cursor.getString(9)),
+            lastFeeling = if (cursor.isNull(10)) null else EffortFeeling.fromStorage(cursor.getString(10)),
+            history = historyByKey[key].orEmpty()
+        )
+        return key to record
     }
 
     private fun rewriteSelectedVariants(db: SupportSQLiteDatabase, variants: Map<String, Int>) {

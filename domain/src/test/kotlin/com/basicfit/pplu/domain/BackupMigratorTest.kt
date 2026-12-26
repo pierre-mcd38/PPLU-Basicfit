@@ -1,7 +1,6 @@
 package com.basicfit.pplu.domain
 
 import com.basicfit.pplu.domain.logic.BackupMigrator
-import com.basicfit.pplu.domain.model.ImportMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

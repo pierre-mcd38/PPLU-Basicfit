@@ -54,9 +54,9 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 │   └── src/main/kotlin/com/basicfit/pplu/
 │       ├── data/                    # Room v5 (WorkoutConfigDao, SessionLogDao, ExerciseDataDao + PpluLocalStore), DataStore, Repository
 │       ├── platform/                # timer/ (StateMachine, Coordinator, Service + Now Bar), health/ (Health Connect),
-│       │                            # widget/ (Glance 4 formats), share/ (Story, JSON, auto-backup SAF)
-│       └── ui/                      # Écrans Compose 60-30-10 (navigation/, workout/ + WorkoutExerciseEditor, system/, story/, components/, theme/)
-├── config/detekt/                   # Règles qualité Detekt (zéro exception dans les baselines)
+│       │                            # widget/ (Glance 4 formats, WidgetPresentation), share/ (Story, Recap, JSON, auto-backup SAF)
+│       └── ui/                      # Écrans Compose 60-30-10 & *Presentation.kt (navigation/, workout/, system/, story/, components/, theme/)
+├── config/detekt/                   # Règles qualité Detekt strictes (sans baseline)
 └── .github/workflows/
     └── build-android.yml            # CI/CD parallèle (push & PR) : qualité (tests/JaCoCo/Lint/Detekt/Sonar) + APK -> Release auto sur main
 ```

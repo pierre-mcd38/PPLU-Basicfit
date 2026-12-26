@@ -71,47 +71,55 @@ object BackupMigrator {
     fun migrateV8ToV9(snapshot: BackupSnapshot): BackupSnapshot =
         BackupSchemaMigrations.migrateV8ToV9(snapshot)
 
-    fun isValidOrderPermutation(order: List<Int>?, expectedLength: Int): Boolean {
-        if (order == null || order.size != expectedLength) return false
-        val seen = HashSet<Int>(expectedLength)
-        for (value in order) {
-            if (value !in 0 until expectedLength || !seen.add(value)) {
-                return false
-            }
-        }
-        return seen.size == expectedLength
-    }
-
     fun normalize(input: BackupSnapshot): BackupSnapshot {
         val migrated = BackupSchemaMigrations.migrateToLatest(input)
         val cleanedStartTimes = migrated.sessionStartTimes.filterValues { it > 0L }
 
-        val normalizedOrder = linkedMapOf<String, List<Int>>()
+        return migrated.copy(
+            version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
+            selectedVariants = normalizeSelectedVariants(migrated.selectedVariants),
+            sessionStartTimes = cleanedStartTimes,
+            exerciseOrder = normalizeExerciseOrders(migrated.exerciseOrder),
+            exercisePerformances = normalizePerformances(migrated.exercisePerformances),
+            sessionDrafts = normalizeDrafts(migrated.sessionDrafts),
+            records = emptyMap(),
+            sessionLogs = BackupSnapshotMerger.normalizeSessionLogs(migrated.sessionLogs),
+            activeProgram = TrainingProgram.fromId(migrated.activeProgram).id
+        )
+    }
+
+    private fun normalizeExerciseOrders(exerciseOrder: Map<String, List<Int>>): Map<String, List<Int>> {
+        val normalized = linkedMapOf<String, List<Int>>()
         PpluProgram.allWorkouts.forEachIndexed { wIdx, _ ->
             val key = wIdx.toString()
-            val cur = migrated.exerciseOrder[key]
-            normalizedOrder[key] = if (cur != null && PpluProgram.isValidWorkoutOrder(wIdx, cur)) {
+            val cur = exerciseOrder[key]
+            normalized[key] = if (cur != null && PpluProgram.isValidWorkoutOrder(wIdx, cur)) {
                 cur
             } else {
                 PpluProgram.defaultOrder(wIdx)
             }
         }
+        return normalized
+    }
 
-        val normalizedVariants = linkedMapOf<String, Int>()
-        migrated.selectedVariants.forEach { (svKey, vIdx) ->
+    private fun normalizeSelectedVariants(selectedVariants: Map<String, Int>): Map<String, Int> {
+        val normalized = linkedMapOf<String, Int>()
+        selectedVariants.forEach { (svKey, vIdx) ->
             val parts = svKey.split("_")
-            if (parts.size == 2) {
-                val wIdx = parts[0].toIntOrNull()
-                val origIdx = parts[1].toIntOrNull()
-                val ex = if (wIdx != null && origIdx != null) PpluProgram.exerciseAt(wIdx, origIdx) else null
-                if (ex != null) {
-                    normalizedVariants[svKey] = if (vIdx in ex.variants.indices) vIdx else 0
-                }
-            }
+            if (parts.size != 2) return@forEach
+            val wIdx = parts[0].toIntOrNull() ?: return@forEach
+            val origIdx = parts[1].toIntOrNull() ?: return@forEach
+            val ex = PpluProgram.exerciseAt(wIdx, origIdx) ?: return@forEach
+            normalized[svKey] = if (vIdx in ex.variants.indices) vIdx else 0
         }
+        return normalized
+    }
 
-        val normalizedPerformances = linkedMapOf<String, ExercisePerformance>()
-        migrated.exercisePerformances.forEach { (exerciseId, perf) ->
+    private fun normalizePerformances(
+        performances: Map<String, ExercisePerformance>
+    ): Map<String, ExercisePerformance> {
+        val normalized = linkedMapOf<String, ExercisePerformance>()
+        performances.forEach { (exerciseId, perf) ->
             if (!ExercisePerformanceMerger.hasMeaningfulPerformance(perf)) return@forEach
             val numSets = PpluProgram.defaultNumSetsForExerciseId(exerciseId)
             val normalizedRecord = SetValidationEngine.normalizeRecord(
@@ -119,11 +127,14 @@ object BackupMigrator {
                 numSets
             )
             val sortedHistory = ExercisePerformanceMerger.mergeHistoryLists(normalizedRecord.history, emptyList())
-            normalizedPerformances[exerciseId] = normalizedRecord.toPerformance().copy(history = sortedHistory)
+            normalized[exerciseId] = normalizedRecord.toPerformance().copy(history = sortedHistory)
         }
+        return normalized
+    }
 
-        val normalizedDrafts = linkedMapOf<String, WorkoutSlotDraft>()
-        migrated.sessionDrafts.forEach { (slotKey, draft) ->
+    private fun normalizeDrafts(drafts: Map<String, WorkoutSlotDraft>): Map<String, WorkoutSlotDraft> {
+        val normalized = linkedMapOf<String, WorkoutSlotDraft>()
+        drafts.forEach { (slotKey, draft) ->
             if (!ExercisePerformanceMerger.hasMeaningfulDraft(draft)) return@forEach
             val parsedKey = RecordKey.parse(slotKey)
             val numSets = parsedKey?.let { PpluProgram.exerciseAt(it.workoutIdx, it.exerciseOrigIdx)?.numSets } ?: 3
@@ -131,23 +142,9 @@ object BackupMigrator {
                 ExerciseRecord.compose(null, draft),
                 numSets
             )
-            normalizedDrafts[slotKey] = normalizedRecord.toSlotDraft()
+            normalized[slotKey] = normalizedRecord.toSlotDraft()
         }
-
-        val normalizedLogs = BackupSnapshotMerger.normalizeSessionLogs(migrated.sessionLogs)
-        val normalizedProgram = TrainingProgram.fromId(migrated.activeProgram).id
-
-        return migrated.copy(
-            version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
-            selectedVariants = normalizedVariants,
-            sessionStartTimes = cleanedStartTimes,
-            exerciseOrder = normalizedOrder,
-            exercisePerformances = normalizedPerformances,
-            sessionDrafts = normalizedDrafts,
-            records = emptyMap(),
-            sessionLogs = normalizedLogs,
-            activeProgram = normalizedProgram
-        )
+        return normalized
     }
 
     fun parseAndPrepareImport(rawInput: String): Result<PreparedImport> {

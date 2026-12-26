@@ -236,12 +236,6 @@ data class BackupSnapshot(
 ) {
     fun resolvedActiveProgram(): TrainingProgram = TrainingProgram.fromId(activeProgram)
 
-    fun performanceFor(exerciseId: String): ExercisePerformance? =
-        exercisePerformances[exerciseId]
-
-    fun draftFor(key: RecordKey): WorkoutSlotDraft? =
-        sessionDrafts[key.toStorageKey()]
-
     fun recordFor(workoutIdx: Int, origIdx: Int, variantIdx: Int): ExerciseRecord {
         val key = RecordKey(workoutIdx, origIdx, variantIdx)
         val slotKey = key.toStorageKey()

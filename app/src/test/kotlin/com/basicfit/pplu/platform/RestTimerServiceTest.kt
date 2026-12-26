@@ -27,6 +27,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -67,6 +68,10 @@ class RestTimerServiceTest {
         ).create()
         controller.startCommand(0, 1)
     }
+
+    @Suppress("DEPRECATION")
+    private fun scheduledAlarmIntent(alarm: ShadowAlarmManager.ScheduledAlarm): Intent =
+        shadowOf(alarm.operation).savedIntent
 
     private fun sendAction(action: String, extras: Intent.() -> Unit = {}) {
         val intent = Intent(context, RestTimerService::class.java).apply {
@@ -151,7 +156,7 @@ class RestTimerServiceTest {
         val shadowNm = shadowOf(nm)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val finishAlarm = shadowOf(alarmManager).scheduledAlarms
-            .map { shadowOf(it.operation).savedIntent }
+            .map(::scheduledAlarmIntent)
             .firstOrNull { it.action == RestTimerService.ACTION_FINISH }
         assertNotNull(finishAlarm)
 
@@ -397,7 +402,7 @@ class RestTimerServiceTest {
         }
 
         val preAlertIntent = shadowOf(alarmManager).scheduledAlarms
-            .map { shadowOf(it.operation).savedIntent }
+            .map(::scheduledAlarmIntent)
             .firstOrNull { it.action == RestTimerService.ACTION_PRE_ALERT }
         assertNotNull(preAlertIntent)
 
@@ -516,7 +521,7 @@ class RestTimerServiceTest {
         assertNull(shadowNm.getNotification(RestTimerService.ONGOING_NOTIF_ID))
 
         val scheduledActions = shadowOf(alarmManager).scheduledAlarms
-            .map { shadowOf(it.operation).savedIntent.action }
+            .map { scheduledAlarmIntent(it).action }
         assertTrue(RestTimerService.ACTION_FINISH in scheduledActions)
         assertTrue(RestTimerService.ACTION_PRE_ALERT in scheduledActions)
 

@@ -8,6 +8,7 @@ import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.CurrentSetEntry
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.ExerciseDefinition
+import com.basicfit.pplu.domain.model.ExercisePerformance
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.ExerciseVariant
 import com.basicfit.pplu.domain.model.HistoryEntry
@@ -18,6 +19,7 @@ import com.basicfit.pplu.domain.model.SessionStats
 import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutPlan
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
+import com.basicfit.pplu.domain.model.WorkoutSlotDraft
 import com.basicfit.pplu.domain.program.PpluProgram
 import kotlin.math.floor
 import kotlin.math.max
@@ -127,16 +129,63 @@ internal object SessionArchiveEngine {
             ?: return ArchiveSessionResult(snapshot, 0)
 
         val base = if (snapshot.records.isNotEmpty()) BackupMigrator.normalize(snapshot) else snapshot
+        val acc = collectArchivedExercises(workout, base, workoutIdx, todayDateLabel, deload)
+        if (acc.archivedKeys.isEmpty()) {
+            return ArchiveSessionResult(base, 0, null)
+        }
+
+        val createdLog = buildSessionLog(workoutIdx, nowMs, todayDateLabel, base.sessionStartTimes[workoutIdx.toString()], deload, acc)
+        val nextStartTimes = base.sessionStartTimes.toMutableMap().apply { remove(workoutIdx.toString()) }
+        val nextLogs = (listOf(createdLog) + base.sessionLogs)
+            .distinctBy { it.id.ifBlank { "${it.workoutIdx}_${it.completedAtMs}" } }
+            .sortedByDescending { it.completedAtMs }
+
+        return ArchiveSessionResult(
+            updatedSnapshot = base.copy(
+                updatedAt = nowMs,
+                sessionStartTimes = nextStartTimes,
+                exercisePerformances = acc.nextPerformances,
+                sessionDrafts = acc.nextDrafts,
+                records = emptyMap(),
+                sessionLogs = nextLogs
+            ),
+            archivedExercisesCount = acc.archivedKeys.size,
+            createdLog = createdLog,
+            archivedRecordKeys = acc.archivedKeys,
+            archivedExerciseIds = acc.archivedExerciseIds
+        )
+    }
+
+    private data class ArchiveAccumulator(
+        val nextPerformances: Map<String, ExercisePerformance>,
+        val nextDrafts: Map<String, WorkoutSlotDraft>,
+        val archivedKeys: List<RecordKey>,
+        val archivedExerciseIds: List<String>,
+        val completedSets: Int,
+        val totalSets: Int,
+        val totalVolumeKg: Double,
+        val prCount: Int,
+        val setsByVolumeGroup: Map<Int, Int>,
+        val prHighlights: List<SessionPrHighlight>
+    )
+
+    private fun collectArchivedExercises(
+        workout: WorkoutPlan,
+        base: BackupSnapshot,
+        workoutIdx: Int,
+        todayDateLabel: String,
+        deload: DeloadConfig
+    ): ArchiveAccumulator {
         val nextPerformances = base.exercisePerformances.toMutableMap()
         val nextDrafts = base.sessionDrafts.toMutableMap()
         val archivedKeys = mutableListOf<RecordKey>()
         val archivedExerciseIds = mutableListOf<String>()
+        val prHighlights = mutableListOf<SessionPrHighlight>()
+        val setsByVolumeGroup = linkedMapOf<Int, Int>()
         var totalSets = 0
         var completedSets = 0
         var totalVolumeKg = 0.0
         var prCount = 0
-        val prHighlights = mutableListOf<SessionPrHighlight>()
-        val setsByVolumeGroup = linkedMapOf<Int, Int>()
 
         workout.exercises.forEachIndexed { origIdx, ex ->
             val activeNumSets = SetValidationEngine.effectiveNumSets(ex, deload)
@@ -150,61 +199,56 @@ internal object SessionArchiveEngine {
                 ex.numSets
             )
             val outcome = archiveExerciseRecord(ex, workoutIdx, vIdx, rec, activeNumSets, todayDateLabel, deload)
-            if (outcome != null) {
-                nextPerformances[exerciseId] = outcome.updatedRecord.toPerformance()
-                nextDrafts.remove(slotKey)
-                archivedKeys.add(recordKey)
-                archivedExerciseIds.add(exerciseId)
-                completedSets += outcome.filledSets
-                totalVolumeKg += outcome.volumeKg
-                if (outcome.beatPr) prCount++
-                outcome.prHighlight?.let(prHighlights::add)
-                PpluProgram.volumeGroupIndexFor(workoutIdx, origIdx)?.let { groupIdx ->
-                    setsByVolumeGroup[groupIdx] = (setsByVolumeGroup[groupIdx] ?: 0) + outcome.filledSets
-                }
+                ?: return@forEachIndexed
+            nextPerformances[exerciseId] = outcome.updatedRecord.toPerformance()
+            nextDrafts.remove(slotKey)
+            archivedKeys.add(recordKey)
+            archivedExerciseIds.add(exerciseId)
+            completedSets += outcome.filledSets
+            totalVolumeKg += outcome.volumeKg
+            if (outcome.beatPr) prCount++
+            outcome.prHighlight?.let(prHighlights::add)
+            PpluProgram.volumeGroupIndexFor(workoutIdx, origIdx)?.let { groupIdx ->
+                setsByVolumeGroup[groupIdx] = (setsByVolumeGroup[groupIdx] ?: 0) + outcome.filledSets
             }
         }
 
-        if (archivedKeys.isEmpty()) {
-            return ArchiveSessionResult(base, 0, null)
-        }
-
-        val createdLog = WorkoutSessionLog(
-            id = "${workoutIdx}_${nowMs}",
-            workoutIdx = workoutIdx,
-            completedAtMs = nowMs,
-            dateLabel = todayDateLabel,
-            durationMin = computeSessionDurationMin(base.sessionStartTimes[workoutIdx.toString()], nowMs),
+        return ArchiveAccumulator(
+            nextPerformances = nextPerformances,
+            nextDrafts = nextDrafts,
+            archivedKeys = archivedKeys,
+            archivedExerciseIds = archivedExerciseIds,
             completedSets = completedSets,
             totalSets = totalSets,
-            exercisesCount = archivedKeys.size,
-            totalVolumeKg = round(totalVolumeKg * 10.0) / 10.0,
+            totalVolumeKg = totalVolumeKg,
             prCount = prCount,
             setsByVolumeGroup = setsByVolumeGroup,
-            isDeload = deload.enabled,
             prHighlights = prHighlights
         )
-
-        val nextStartTimes = base.sessionStartTimes.toMutableMap().apply { remove(workoutIdx.toString()) }
-        val nextLogs = (listOf(createdLog) + base.sessionLogs)
-            .distinctBy { it.id.ifBlank { "${it.workoutIdx}_${it.completedAtMs}" } }
-            .sortedByDescending { it.completedAtMs }
-
-        return ArchiveSessionResult(
-            updatedSnapshot = base.copy(
-                updatedAt = nowMs,
-                sessionStartTimes = nextStartTimes,
-                exercisePerformances = nextPerformances,
-                sessionDrafts = nextDrafts,
-                records = emptyMap(),
-                sessionLogs = nextLogs
-            ),
-            archivedExercisesCount = archivedKeys.size,
-            createdLog = createdLog,
-            archivedRecordKeys = archivedKeys,
-            archivedExerciseIds = archivedExerciseIds
-        )
     }
+
+    private fun buildSessionLog(
+        workoutIdx: Int,
+        nowMs: Long,
+        todayDateLabel: String,
+        startedAtMs: Long?,
+        deload: DeloadConfig,
+        acc: ArchiveAccumulator
+    ): WorkoutSessionLog = WorkoutSessionLog(
+        id = "${workoutIdx}_${nowMs}",
+        workoutIdx = workoutIdx,
+        completedAtMs = nowMs,
+        dateLabel = todayDateLabel,
+        durationMin = computeSessionDurationMin(startedAtMs, nowMs),
+        completedSets = acc.completedSets,
+        totalSets = acc.totalSets,
+        exercisesCount = acc.archivedKeys.size,
+        totalVolumeKg = round(acc.totalVolumeKg * 10.0) / 10.0,
+        prCount = acc.prCount,
+        setsByVolumeGroup = acc.setsByVolumeGroup,
+        isDeload = deload.enabled,
+        prHighlights = acc.prHighlights
+    )
 
     fun buildSessionDetail(
         snapshot: BackupSnapshot,

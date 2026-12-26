@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -42,69 +43,74 @@ class HealthConnectRationaleActivity : ComponentActivity() {
         )
         setContent {
             PpluTheme {
-                Scaffold(
-                    containerColor = ObsidianColors.Background
-                ) { innerPadding ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                            .padding(20.dp),
-                        contentAlignment = Alignment.Center
+                HealthConnectRationaleContent(onClose = ::finish)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HealthConnectRationaleContent(onClose: () -> Unit) {
+    Scaffold(
+        containerColor = ObsidianColors.Background
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = ObsidianColors.Surface,
+                border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = ObsidianColors.SuccessLight,
+                        modifier = Modifier.size(32.dp)
+                    )
+                    Text(
+                        text = "Confidentialité & Health Connect",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ObsidianColors.TextPrimary
+                    )
+                    Text(
+                        text = "PPLU Basic-Fit fonctionne 100 % hors-ligne sur votre appareil, sans compte ni serveur distant.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ObsidianColors.TextSecondary
+                    )
+                    Text(
+                        text = "La permission d'écriture Health Connect sert uniquement à enregistrer vos séances de musculation archivées (titre, durée, tonnage, nombre de séries) afin qu'elles apparaissent dans Samsung Health ou Google Fit.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ObsidianColors.TextSecondary
+                    )
+                    Text(
+                        text = "Aucune donnée de santé n'est lue, collectée ou partagée avec un tiers.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ObsidianColors.SuccessLight,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Button(
+                        onClick = onClose,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ObsidianColors.Primary,
+                            contentColor = ObsidianColors.OnAccent
+                        )
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = ObsidianColors.Surface,
-                            border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Shield,
-                                    contentDescription = null,
-                                    tint = ObsidianColors.SuccessLight,
-                                    modifier = Modifier.size(32.dp)
-                                )
-                                Text(
-                                    text = "Confidentialité & Health Connect",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = ObsidianColors.TextPrimary
-                                )
-                                Text(
-                                    text = "PPLU Basic-Fit fonctionne 100 % hors-ligne sur votre appareil, sans compte ni serveur distant.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = ObsidianColors.TextSecondary
-                                )
-                                Text(
-                                    text = "La permission d'écriture Health Connect sert uniquement à enregistrer vos séances de musculation archivées (titre, durée, tonnage, nombre de séries) afin qu'elles apparaissent dans Samsung Health ou Google Fit.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = ObsidianColors.TextSecondary
-                                )
-                                Text(
-                                    text = "Aucune donnée de santé n'est lue, collectée ou partagée avec un tiers.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ObsidianColors.SuccessLight,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Button(
-                                    onClick = { finish() },
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = ObsidianColors.Primary,
-                                        contentColor = ObsidianColors.OnAccent
-                                    )
-                                ) {
-                                    Text("Fermer", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
+                        Text("Fermer", fontWeight = FontWeight.Bold)
                     }
                 }
             }
