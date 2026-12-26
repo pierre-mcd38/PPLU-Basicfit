@@ -1,5 +1,8 @@
 package com.basicfit.pplu.domain.model
 
+import com.basicfit.pplu.domain.program.PpluProgram
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -81,11 +84,39 @@ data class HistoryEntry(
     val sets: List<ArchivedSetEntry> = emptyList(),
     val pulleyRatio: Int? = null,
     val feeling: EffortFeeling? = null,
-    val isDeload: Boolean = false
+    val isDeload: Boolean = false,
+    val workoutIdx: Int? = null
 )
 
 /**
- * État complet persisté pour une variante précise `"<wIdx>_<origIdx>_<vIdx>"`.
+ * Performances durables partagées par identifiant canonique d'exercice/variante,
+ * indépendamment de la séance qui utilise cet exercice.
+ */
+@Serializable
+data class ExercisePerformance(
+    val lastSets: List<ArchivedSetEntry> = emptyList(),
+    val lastDate: String? = null,
+    @Serializable(with = FlexibleStringSerializer::class)
+    val note: String = "",
+    val pulleyRatio: Int? = null,
+    val lastPulleyRatio: Int? = null,
+    val lastFeeling: EffortFeeling? = null,
+    val history: List<HistoryEntry> = emptyList()
+)
+
+/**
+ * Brouillon de séance propre à un emplacement précis `"<wIdx>_<origIdx>_<vIdx>"`.
+ */
+@Serializable
+data class WorkoutSlotDraft(
+    val currentSets: List<CurrentSetEntry> = emptyList(),
+    val currentFeeling: EffortFeeling? = null
+)
+
+/**
+ * Vue composite d'un exercice dans une séance, combinant le brouillon local
+ * ([WorkoutSlotDraft]) et les performances durables partagées ([ExercisePerformance]).
+ * Utilisée aussi pour décoder les sauvegardes historiques v5 à v8 (`records`).
  */
 @Serializable
 data class ExerciseRecord(
@@ -99,7 +130,39 @@ data class ExerciseRecord(
     val currentFeeling: EffortFeeling? = null,
     val lastFeeling: EffortFeeling? = null,
     val history: List<HistoryEntry> = emptyList()
-)
+) {
+    fun toPerformance(): ExercisePerformance = ExercisePerformance(
+        lastSets = lastSets,
+        lastDate = lastDate,
+        note = note,
+        pulleyRatio = pulleyRatio,
+        lastPulleyRatio = lastPulleyRatio,
+        lastFeeling = lastFeeling,
+        history = history
+    )
+
+    fun toSlotDraft(): WorkoutSlotDraft = WorkoutSlotDraft(
+        currentSets = currentSets,
+        currentFeeling = currentFeeling
+    )
+
+    companion object {
+        fun compose(
+            performance: ExercisePerformance?,
+            draft: WorkoutSlotDraft?
+        ): ExerciseRecord = ExerciseRecord(
+            currentSets = draft?.currentSets.orEmpty(),
+            lastSets = performance?.lastSets.orEmpty(),
+            lastDate = performance?.lastDate,
+            note = performance?.note.orEmpty(),
+            pulleyRatio = performance?.pulleyRatio,
+            lastPulleyRatio = performance?.lastPulleyRatio,
+            currentFeeling = draft?.currentFeeling,
+            lastFeeling = performance?.lastFeeling,
+            history = performance?.history.orEmpty()
+        )
+    }
+}
 
 /**
  * Clé structurée d'un enregistrement d'exercice.
@@ -153,8 +216,10 @@ data class WorkoutSessionLog(
 )
 
 /**
- * Modèle racine strictement compatible avec le format JSON v8 (et migrations v5/v6/v7) de PPLU Basic-Fit.
+ * Modèle racine au format JSON v9 (performances découplées par identifiant canonique d'exercice
+ * + brouillons propres aux emplacements de séance), 100 % rétrocompatible avec v5/v6/v7/v8.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class BackupSnapshot(
     val version: Int = CURRENT_SCHEMA_VERSION,
@@ -162,11 +227,36 @@ data class BackupSnapshot(
     val selectedVariants: Map<String, Int> = emptyMap(),
     val sessionStartTimes: Map<String, Long> = emptyMap(),
     val exerciseOrder: Map<String, List<Int>> = emptyMap(),
+    val exercisePerformances: Map<String, ExercisePerformance> = emptyMap(),
+    val sessionDrafts: Map<String, WorkoutSlotDraft> = emptyMap(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val records: Map<String, ExerciseRecord> = emptyMap(),
     val sessionLogs: List<WorkoutSessionLog> = emptyList()
 ) {
+    fun performanceFor(exerciseId: String): ExercisePerformance? =
+        exercisePerformances[exerciseId]
+
+    fun draftFor(key: RecordKey): WorkoutSlotDraft? =
+        sessionDrafts[key.toStorageKey()]
+
+    fun recordFor(workoutIdx: Int, origIdx: Int, variantIdx: Int): ExerciseRecord {
+        val key = RecordKey(workoutIdx, origIdx, variantIdx)
+        val slotKey = key.toStorageKey()
+        val canonicalId = PpluProgram.canonicalExerciseIdOrFallback(key)
+        val perf = exercisePerformances[canonicalId]
+        val draft = sessionDrafts[slotKey]
+        return if (perf != null || draft != null) {
+            ExerciseRecord.compose(perf, draft)
+        } else {
+            records[slotKey] ?: ExerciseRecord()
+        }
+    }
+
+    fun recordFor(key: RecordKey): ExerciseRecord =
+        recordFor(key.workoutIdx, key.exerciseOrigIdx, key.variantIdx)
+
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 8
+        const val CURRENT_SCHEMA_VERSION = 9
     }
 }
 

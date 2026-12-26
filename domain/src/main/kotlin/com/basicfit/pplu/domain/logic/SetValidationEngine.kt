@@ -40,7 +40,8 @@ data class ArchiveSessionResult(
     val updatedSnapshot: BackupSnapshot,
     val archivedExercisesCount: Int,
     val createdLog: WorkoutSessionLog? = null,
-    val archivedRecordKeys: List<RecordKey> = emptyList()
+    val archivedRecordKeys: List<RecordKey> = emptyList(),
+    val archivedExerciseIds: List<String> = emptyList()
 )
 
 /**
@@ -339,7 +340,7 @@ object SetValidationEngine {
         workout.exercises.forEachIndexed { origIdx, ex ->
             val vIdx = snapshot.selectedVariants["${workoutIdx}_$origIdx"] ?: 0
             val rec = normalizeRecord(
-                snapshot.records[RecordKey(workoutIdx, origIdx, vIdx).toStorageKey()],
+                snapshot.recordFor(workoutIdx, origIdx, vIdx),
                 ex.numSets
             )
             val activeNumSets = effectiveNumSets(ex, deload)
@@ -386,7 +387,7 @@ object SetValidationEngine {
         workout.exercises.forEachIndexed { origIdx, ex ->
             val vIdx = snapshot.selectedVariants["${workoutIdx}_$origIdx"] ?: 0
             val rec = normalizeRecord(
-                snapshot.records[RecordKey(workoutIdx, origIdx, vIdx).toStorageKey()],
+                snapshot.recordFor(workoutIdx, origIdx, vIdx),
                 ex.numSets
             )
             val activeNumSets = effectiveNumSets(ex, deload)
@@ -422,8 +423,11 @@ object SetValidationEngine {
         val workout = PpluProgram.workouts.getOrNull(workoutIdx)
             ?: return ArchiveSessionResult(snapshot, 0)
 
-        val nextRecords = snapshot.records.toMutableMap()
+        val base = if (snapshot.records.isNotEmpty()) BackupMigrator.normalize(snapshot) else snapshot
+        val nextPerformances = base.exercisePerformances.toMutableMap()
+        val nextDrafts = base.sessionDrafts.toMutableMap()
         val archivedKeys = mutableListOf<RecordKey>()
+        val archivedExerciseIds = mutableListOf<String>()
         var totalSets = 0
         var completedSets = 0
         var totalVolumeKg = 0.0
@@ -434,14 +438,20 @@ object SetValidationEngine {
         workout.exercises.forEachIndexed { origIdx, ex ->
             val activeNumSets = effectiveNumSets(ex, deload)
             totalSets += activeNumSets
-            val vIdx = snapshot.selectedVariants["${workoutIdx}_$origIdx"] ?: 0
+            val vIdx = base.selectedVariants["${workoutIdx}_$origIdx"] ?: 0
             val recordKey = RecordKey(workoutIdx, origIdx, vIdx)
-            val key = recordKey.toStorageKey()
-            val rec = normalizeRecord(nextRecords[key], ex.numSets)
-            val outcome = archiveExerciseRecord(ex, vIdx, rec, activeNumSets, todayDateLabel, deload)
+            val slotKey = recordKey.toStorageKey()
+            val exerciseId = PpluProgram.canonicalExerciseIdOrFallback(recordKey)
+            val rec = normalizeRecord(
+                ExerciseRecord.compose(nextPerformances[exerciseId], nextDrafts[slotKey]),
+                ex.numSets
+            )
+            val outcome = archiveExerciseRecord(ex, workoutIdx, vIdx, rec, activeNumSets, todayDateLabel, deload)
             if (outcome != null) {
-                nextRecords[key] = outcome.updatedRecord
+                nextPerformances[exerciseId] = outcome.updatedRecord.toPerformance()
+                nextDrafts.remove(slotKey)
                 archivedKeys.add(recordKey)
+                archivedExerciseIds.add(exerciseId)
                 completedSets += outcome.filledSets
                 totalVolumeKg += outcome.volumeKg
                 if (outcome.beatPr) prCount++
@@ -453,10 +463,10 @@ object SetValidationEngine {
         }
 
         if (archivedKeys.isEmpty()) {
-            return ArchiveSessionResult(snapshot, 0, null)
+            return ArchiveSessionResult(base, 0, null)
         }
 
-        val durationMin = computeSessionDurationMin(snapshot.sessionStartTimes[workoutIdx.toString()], nowMs)
+        val durationMin = computeSessionDurationMin(base.sessionStartTimes[workoutIdx.toString()], nowMs)
         val createdLog = WorkoutSessionLog(
             id = "${workoutIdx}_${nowMs}",
             workoutIdx = workoutIdx,
@@ -473,21 +483,24 @@ object SetValidationEngine {
             prHighlights = prHighlights
         )
 
-        val nextStartTimes = snapshot.sessionStartTimes.toMutableMap().apply { remove(workoutIdx.toString()) }
-        val nextLogs = (listOf(createdLog) + snapshot.sessionLogs)
+        val nextStartTimes = base.sessionStartTimes.toMutableMap().apply { remove(workoutIdx.toString()) }
+        val nextLogs = (listOf(createdLog) + base.sessionLogs)
             .distinctBy { it.id.ifBlank { "${it.workoutIdx}_${it.completedAtMs}" } }
             .sortedByDescending { it.completedAtMs }
 
         return ArchiveSessionResult(
-            updatedSnapshot = snapshot.copy(
+            updatedSnapshot = base.copy(
                 updatedAt = nowMs,
                 sessionStartTimes = nextStartTimes,
-                records = nextRecords,
+                exercisePerformances = nextPerformances,
+                sessionDrafts = nextDrafts,
+                records = emptyMap(),
                 sessionLogs = nextLogs
             ),
             archivedExercisesCount = archivedKeys.size,
             createdLog = createdLog,
-            archivedRecordKeys = archivedKeys
+            archivedRecordKeys = archivedKeys,
+            archivedExerciseIds = archivedExerciseIds
         )
     }
 
@@ -503,6 +516,7 @@ object SetValidationEngine {
 
     private fun archiveExerciseRecord(
         ex: ExerciseDefinition,
+        workoutIdx: Int,
         vIdx: Int,
         rec: ExerciseRecord,
         activeNumSets: Int,
@@ -532,7 +546,8 @@ object SetValidationEngine {
             sets = archivedSets,
             pulleyRatio = curRatio,
             feeling = rec.currentFeeling,
-            isDeload = deload.enabled
+            isDeload = deload.enabled,
+            workoutIdx = workoutIdx
         )
         val keepPrev = deload.enabled && ProgressionEngine.hasAnyArchivedSetData(rec.lastSets)
         val paddedLastSets = if (keepPrev) {

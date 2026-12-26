@@ -7,12 +7,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.basicfit.pplu.data.local.entities.BackupMetadataEntity
-import com.basicfit.pplu.data.local.entities.ExerciseRecordEntity
-import com.basicfit.pplu.data.local.entities.HistoryEntryEntity
+import com.basicfit.pplu.data.local.entities.ExerciseHistoryEntryEntity
+import com.basicfit.pplu.data.local.entities.ExercisePerformanceEntity
 import com.basicfit.pplu.data.local.entities.SelectedVariantEntity
 import com.basicfit.pplu.data.local.entities.SessionStateEntity
 import com.basicfit.pplu.data.local.entities.WorkoutOrderEntity
 import com.basicfit.pplu.data.local.entities.WorkoutSessionLogEntity
+import com.basicfit.pplu.data.local.entities.WorkoutSlotDraftEntity
 
 @Database(
     entities = [
@@ -20,11 +21,12 @@ import com.basicfit.pplu.data.local.entities.WorkoutSessionLogEntity
         WorkoutOrderEntity::class,
         SelectedVariantEntity::class,
         SessionStateEntity::class,
-        ExerciseRecordEntity::class,
-        HistoryEntryEntity::class,
+        ExercisePerformanceEntity::class,
+        ExerciseHistoryEntryEntity::class,
+        WorkoutSlotDraftEntity::class,
         WorkoutSessionLogEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class PpluDatabase : RoomDatabase() {
@@ -78,6 +80,8 @@ abstract class PpluDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5: Migration = PpluDatabaseMigration4To5.MIGRATION_4_5
+
         @Volatile
         private var instance: PpluDatabase? = null
 
@@ -88,7 +92,7 @@ abstract class PpluDatabase : RoomDatabase() {
                     PpluDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { instance = it }
             }

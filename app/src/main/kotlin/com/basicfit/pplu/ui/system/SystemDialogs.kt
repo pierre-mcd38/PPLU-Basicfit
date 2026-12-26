@@ -61,14 +61,14 @@ internal fun PasteJsonDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Colle ton JSON v5/v6/v7/v8 (ou l'ancien HTML auto-porteur).",
+                    text = "Colle ton JSON v5 à v9 (ou l'ancien HTML auto-porteur).",
                     style = MaterialTheme.typography.bodySmall,
                     color = ObsidianColors.TextSecondary
                 )
                 OutlinedTextField(
                     value = pasteText,
                     onValueChange = onPasteTextChange,
-                    placeholder = { Text("{\"version\":8, ...}") },
+                    placeholder = { Text("{\"version\":9, ...}") },
                     minLines = 5,
                     maxLines = 8,
                     colors = OutlinedTextFieldDefaults.colors(

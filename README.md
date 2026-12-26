@@ -26,7 +26,7 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 
 ### Bilan, Partage & Sauvegarde locale
 - **Récapitulatif & Story 9:16** : bilan de fin de séance et fiche **PNG HD (`1080×1920`)** prête à partager.
-- **100 % local & portable** : base Room v4 + DataStore, export/import `.json` rétrocompatible `v5`/`v6`/`v7`/`v8`, auto-sauvegarde SAF configurable et réinitialisation propre (avec export JSON préalable et double confirmation).
+- **100 % local & portable** : base Room v5 + DataStore, performances durables **partagées par identifiant canonique d'exercice** (avec brouillons de séance isolés), export/import `.json` v9 rétrocompatible `v5`/`v6`/`v7`/`v8`, auto-sauvegarde SAF configurable et réinitialisation propre (avec export JSON préalable et double confirmation).
 
 ---
 
@@ -46,10 +46,10 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 │       ├── model/                   # Modèles programme, suivi et calculs
 │       └── logic/                   # ProgressionEngine, WarmupCalculator, PulleyCalculator,
 │                                    # PlateCalculator, SetValidationEngine,
-│                                    # WorkoutAnalyticsEngine, BackupMigrator (v5 -> v6 -> v7 -> v8)
+│                                    # WorkoutAnalyticsEngine, BackupMigrator (v5 -> v6 -> v7 -> v8 -> v9)
 ├── app/                             # Application Android Jetpack Compose Material 3
 │   └── src/main/kotlin/com/basicfit/pplu/
-│       ├── data/                    # Room v4 (DAO, entités, migrations), DataStore, Repository
+│       ├── data/                    # Room v5 (DAO, entités par exercice + brouillons, migrations), DataStore, Repository
 │       ├── platform/                # timer/ (RestTimerService + Now Bar), health/ (Health Connect),
 │       │                            # widget/ (Glance 4 formats), share/ (Story, JSON, auto-backup SAF)
 │       └── ui/                      # Écrans Compose (workout/, system/, story/, components/, theme/)

@@ -2,7 +2,9 @@ package com.basicfit.pplu.data.local.entities
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.basicfit.pplu.domain.model.BackupSnapshot
 
 @Entity(tableName = "backup_metadata")
 data class BackupMetadataEntity(
@@ -10,7 +12,7 @@ data class BackupMetadataEntity(
     @ColumnInfo(name = "id")
     val id: Int = 1,
     @ColumnInfo(name = "schema_version")
-    val schemaVersion: Int = 7,
+    val schemaVersion: Int = BackupSnapshot.CURRENT_SCHEMA_VERSION,
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long = 0L
 )
@@ -46,19 +48,11 @@ data class SessionStateEntity(
     val startedAtMs: Long
 )
 
-@Entity(
-    tableName = "exercise_record",
-    primaryKeys = ["workout_idx", "exercise_orig_idx", "variant_idx"]
-)
-data class ExerciseRecordEntity(
-    @ColumnInfo(name = "workout_idx")
-    val workoutIdx: Int,
-    @ColumnInfo(name = "exercise_orig_idx")
-    val exerciseOrigIdx: Int,
-    @ColumnInfo(name = "variant_idx")
-    val variantIdx: Int,
-    @ColumnInfo(name = "current_sets_json")
-    val currentSetsJson: String,
+@Entity(tableName = "exercise_performance")
+data class ExercisePerformanceEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "exercise_id")
+    val exerciseId: String,
     @ColumnInfo(name = "last_sets_json")
     val lastSetsJson: String,
     @ColumnInfo(name = "last_date")
@@ -69,32 +63,22 @@ data class ExerciseRecordEntity(
     val pulleyRatio: Int?,
     @ColumnInfo(name = "last_pulley_ratio")
     val lastPulleyRatio: Int?,
-    @ColumnInfo(name = "weight_increment_kg")
-    val weightIncrementKg: Double? = null,
-    @ColumnInfo(name = "current_feeling")
-    val currentFeeling: String? = null,
     @ColumnInfo(name = "last_feeling")
     val lastFeeling: String? = null
 )
 
 @Entity(
-    tableName = "history_entry",
+    tableName = "exercise_history_entry",
     indices = [
-        androidx.room.Index(
-            value = ["workout_idx", "exercise_orig_idx", "variant_idx", "sort_order"]
-        )
+        Index(value = ["exercise_id", "sort_order"])
     ]
 )
-data class HistoryEntryEntity(
+data class ExerciseHistoryEntryEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "id")
     val id: Long = 0L,
-    @ColumnInfo(name = "workout_idx")
-    val workoutIdx: Int,
-    @ColumnInfo(name = "exercise_orig_idx")
-    val exerciseOrigIdx: Int,
-    @ColumnInfo(name = "variant_idx")
-    val variantIdx: Int,
+    @ColumnInfo(name = "exercise_id")
+    val exerciseId: String,
     @ColumnInfo(name = "sort_order")
     val sortOrder: Int,
     @ColumnInfo(name = "date_label")
@@ -106,7 +90,26 @@ data class HistoryEntryEntity(
     @ColumnInfo(name = "feeling")
     val feeling: String? = null,
     @ColumnInfo(name = "is_deload", defaultValue = "0")
-    val isDeload: Boolean = false
+    val isDeload: Boolean = false,
+    @ColumnInfo(name = "workout_idx")
+    val workoutIdx: Int? = null
+)
+
+@Entity(
+    tableName = "workout_slot_draft",
+    primaryKeys = ["workout_idx", "exercise_orig_idx", "variant_idx"]
+)
+data class WorkoutSlotDraftEntity(
+    @ColumnInfo(name = "workout_idx")
+    val workoutIdx: Int,
+    @ColumnInfo(name = "exercise_orig_idx")
+    val exerciseOrigIdx: Int,
+    @ColumnInfo(name = "variant_idx")
+    val variantIdx: Int,
+    @ColumnInfo(name = "current_sets_json")
+    val currentSetsJson: String,
+    @ColumnInfo(name = "current_feeling")
+    val currentFeeling: String? = null
 )
 
 @Entity(

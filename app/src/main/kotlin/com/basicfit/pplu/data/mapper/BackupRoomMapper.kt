@@ -2,27 +2,29 @@ package com.basicfit.pplu.data.mapper
 
 import com.basicfit.pplu.data.local.RoomSnapshotBundle
 import com.basicfit.pplu.data.local.entities.BackupMetadataEntity
-import com.basicfit.pplu.data.local.entities.ExerciseRecordEntity
-import com.basicfit.pplu.data.local.entities.HistoryEntryEntity
+import com.basicfit.pplu.data.local.entities.ExerciseHistoryEntryEntity
+import com.basicfit.pplu.data.local.entities.ExercisePerformanceEntity
 import com.basicfit.pplu.data.local.entities.SelectedVariantEntity
 import com.basicfit.pplu.data.local.entities.SessionStateEntity
 import com.basicfit.pplu.data.local.entities.WorkoutOrderEntity
 import com.basicfit.pplu.data.local.entities.WorkoutSessionLogEntity
+import com.basicfit.pplu.data.local.entities.WorkoutSlotDraftEntity
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.CurrentSetEntry
 import com.basicfit.pplu.domain.model.EffortFeeling
-import com.basicfit.pplu.domain.model.ExerciseRecord
+import com.basicfit.pplu.domain.model.ExercisePerformance
 import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.model.SessionPrHighlight
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
+import com.basicfit.pplu.domain.model.WorkoutSlotDraft
 import kotlinx.serialization.encodeToString
 
 /**
- * Mapping bidirectionnel lossless entre BackupSnapshot (modèle domaine/JSON v8)
- * et RoomSnapshotBundle (7 tables SQLite).
+ * Mapping bidirectionnel lossless entre BackupSnapshot (JSON v9)
+ * et RoomSnapshotBundle (8 tables SQLite v5).
  */
 object BackupRoomMapper {
 
@@ -35,12 +37,15 @@ object BackupRoomMapper {
             schemaVersion = normalized.version,
             updatedAt = normalized.updatedAt
         )
-        val recordEntities = mutableListOf<ExerciseRecordEntity>()
-        val historyEntities = mutableListOf<HistoryEntryEntity>()
-        normalized.records.forEach { (rawKey, rec) ->
-            val key = RecordKey.parse(rawKey) ?: return@forEach
-            recordEntities.add(toExerciseRecordEntity(key, rec))
-            historyEntities.addAll(toHistoryEntryEntities(key, rec.history))
+        val performanceEntities = mutableListOf<ExercisePerformanceEntity>()
+        val historyEntities = mutableListOf<ExerciseHistoryEntryEntity>()
+        normalized.exercisePerformances.forEach { (exerciseId, perf) ->
+            performanceEntities.add(toExercisePerformanceEntity(exerciseId, perf))
+            historyEntities.addAll(toHistoryEntryEntities(exerciseId, perf.history))
+        }
+        val draftEntities = normalized.sessionDrafts.mapNotNull { (slotKey, draft) ->
+            val key = RecordKey.parse(slotKey) ?: return@mapNotNull null
+            toWorkoutSlotDraftEntity(key, draft)
         }
 
         return RoomSnapshotBundle(
@@ -48,8 +53,9 @@ object BackupRoomMapper {
             workoutOrders = mapWorkoutOrders(normalized.exerciseOrder),
             selectedVariants = mapSelectedVariants(normalized.selectedVariants),
             sessionStates = mapSessionStates(normalized.sessionStartTimes),
-            exerciseRecords = recordEntities,
+            exercisePerformances = performanceEntities,
             historyEntries = historyEntities,
+            slotDrafts = draftEntities,
             sessionLogs = normalized.sessionLogs.map(::toSessionLogEntity)
         )
     }
@@ -75,40 +81,46 @@ object BackupRoomMapper {
             SessionStateEntity(workoutIdx = wIdx, startedAtMs = ts)
         }
 
-    fun toExerciseRecord(
-        entity: ExerciseRecordEntity?,
-        historyEntities: List<HistoryEntryEntity> = emptyList()
-    ): ExerciseRecord {
+    fun toExercisePerformance(
+        entity: ExercisePerformanceEntity?,
+        historyEntities: List<ExerciseHistoryEntryEntity> = emptyList()
+    ): ExercisePerformance {
         val historyList = decodeHistoryEntries(historyEntities.sortedBy { it.sortOrder })
         if (entity == null) {
-            return ExerciseRecord(history = historyList)
+            return ExercisePerformance(history = historyList)
         }
-        return decodeExerciseRecord(entity, historyList)
+        return decodeExercisePerformance(entity, historyList)
     }
 
-    private fun decodeHistoryEntries(entities: List<HistoryEntryEntity>): List<HistoryEntry> =
+    fun toWorkoutSlotDraft(entity: WorkoutSlotDraftEntity?): WorkoutSlotDraft {
+        if (entity == null) return WorkoutSlotDraft()
+        return WorkoutSlotDraft(
+            currentSets = decodeJsonList(entity.currentSetsJson),
+            currentFeeling = EffortFeeling.fromStorage(entity.currentFeeling)
+        )
+    }
+
+    private fun decodeHistoryEntries(entities: List<ExerciseHistoryEntryEntity>): List<HistoryEntry> =
         entities.map { h ->
-            val hSets = decodeJsonList<ArchivedSetEntry>(h.setsJson)
             HistoryEntry(
                 date = h.dateLabel,
-                sets = hSets,
+                sets = decodeJsonList(h.setsJson),
                 pulleyRatio = h.pulleyRatio,
                 feeling = EffortFeeling.fromStorage(h.feeling),
-                isDeload = h.isDeload
+                isDeload = h.isDeload,
+                workoutIdx = h.workoutIdx
             )
         }
 
-    private fun decodeExerciseRecord(
-        entity: ExerciseRecordEntity,
+    private fun decodeExercisePerformance(
+        entity: ExercisePerformanceEntity,
         historyList: List<HistoryEntry>
-    ): ExerciseRecord = ExerciseRecord(
-        currentSets = decodeJsonList(entity.currentSetsJson),
+    ): ExercisePerformance = ExercisePerformance(
         lastSets = decodeJsonList(entity.lastSetsJson),
         lastDate = entity.lastDate,
         note = entity.note,
         pulleyRatio = entity.pulleyRatio,
         lastPulleyRatio = entity.lastPulleyRatio,
-        currentFeeling = EffortFeeling.fromStorage(entity.currentFeeling),
         lastFeeling = EffortFeeling.fromStorage(entity.lastFeeling),
         history = historyList
     )
@@ -183,7 +195,12 @@ object BackupRoomMapper {
                 .mapNotNull { it.trim().toIntOrNull() }
         }
 
-        val records = buildDomainRecords(bundle.exerciseRecords, bundle.historyEntries)
+        val performances = buildDomainPerformances(bundle.exercisePerformances, bundle.historyEntries)
+        val drafts = linkedMapOf<String, WorkoutSlotDraft>()
+        bundle.slotDrafts.forEach { entity ->
+            val slotKey = RecordKey(entity.workoutIdx, entity.exerciseOrigIdx, entity.variantIdx).toStorageKey()
+            drafts[slotKey] = toWorkoutSlotDraft(entity)
+        }
         val sessionLogs = bundle.sessionLogs
             .map(::toDomainSessionLog)
             .sortedByDescending { it.completedAtMs }
@@ -194,65 +211,76 @@ object BackupRoomMapper {
             selectedVariants = selectedVariants,
             sessionStartTimes = sessionStartTimes,
             exerciseOrder = exerciseOrder,
-            records = records,
+            exercisePerformances = performances,
+            sessionDrafts = drafts,
+            records = emptyMap(),
             sessionLogs = sessionLogs
         )
         return BackupMigrator.normalize(rawSnapshot)
     }
 
-    private fun buildDomainRecords(
-        recordEntities: List<ExerciseRecordEntity>,
-        historyEntities: List<HistoryEntryEntity>
-    ): Map<String, ExerciseRecord> {
+    private fun buildDomainPerformances(
+        performanceEntities: List<ExercisePerformanceEntity>,
+        historyEntities: List<ExerciseHistoryEntryEntity>
+    ): Map<String, ExercisePerformance> {
         val historyGrouped = historyEntities
             .sortedBy { it.sortOrder }
-            .groupBy { RecordKey(it.workoutIdx, it.exerciseOrigIdx, it.variantIdx).toStorageKey() }
+            .groupBy { it.exerciseId }
 
-        val records = linkedMapOf<String, ExerciseRecord>()
-        recordEntities.forEach { entity ->
-            val key = RecordKey(entity.workoutIdx, entity.exerciseOrigIdx, entity.variantIdx).toStorageKey()
-            val historyList = decodeHistoryEntries(historyGrouped[key].orEmpty())
-            records[key] = decodeExerciseRecord(entity, historyList)
+        val performances = linkedMapOf<String, ExercisePerformance>()
+        performanceEntities.forEach { entity ->
+            val historyList = decodeHistoryEntries(historyGrouped[entity.exerciseId].orEmpty())
+            performances[entity.exerciseId] = decodeExercisePerformance(entity, historyList)
         }
 
-        // Sécurité : si une entrée d'historique existait sans ExerciseRecord parent
-        historyGrouped.forEach { (key, entries) ->
-            if (!records.containsKey(key)) {
-                records[key] = ExerciseRecord(history = decodeHistoryEntries(entries))
+        // Sécurité : si une entrée d'historique existait sans fiche de performance parente
+        historyGrouped.forEach { (exerciseId, entries) ->
+            if (!performances.containsKey(exerciseId)) {
+                performances[exerciseId] = ExercisePerformance(history = decodeHistoryEntries(entries))
             }
         }
-        return records
+        return performances
     }
 
-    fun toExerciseRecordEntity(key: RecordKey, record: ExerciseRecord): ExerciseRecordEntity =
-        ExerciseRecordEntity(
-            workoutIdx = key.workoutIdx,
-            exerciseOrigIdx = key.exerciseOrigIdx,
-            variantIdx = key.variantIdx,
-            currentSetsJson = json.encodeToString(record.currentSets),
-            lastSetsJson = json.encodeToString(record.lastSets),
-            lastDate = record.lastDate,
-            note = record.note,
-            pulleyRatio = record.pulleyRatio,
-            lastPulleyRatio = record.lastPulleyRatio,
-            currentFeeling = record.currentFeeling?.name,
-            lastFeeling = record.lastFeeling?.name
-        )
+    fun toExercisePerformanceEntity(
+        exerciseId: String,
+        performance: ExercisePerformance
+    ): ExercisePerformanceEntity = ExercisePerformanceEntity(
+        exerciseId = exerciseId,
+        lastSetsJson = json.encodeToString(performance.lastSets),
+        lastDate = performance.lastDate,
+        note = performance.note,
+        pulleyRatio = performance.pulleyRatio,
+        lastPulleyRatio = performance.lastPulleyRatio,
+        lastFeeling = performance.lastFeeling?.name
+    )
 
-    fun toHistoryEntryEntities(key: RecordKey, history: List<HistoryEntry>): List<HistoryEntryEntity> =
-        history.mapIndexed { sortOrder, entry ->
-            HistoryEntryEntity(
-                workoutIdx = key.workoutIdx,
-                exerciseOrigIdx = key.exerciseOrigIdx,
-                variantIdx = key.variantIdx,
-                sortOrder = sortOrder,
-                dateLabel = entry.date,
-                setsJson = json.encodeToString(entry.sets),
-                pulleyRatio = entry.pulleyRatio,
-                feeling = entry.feeling?.name,
-                isDeload = entry.isDeload
-            )
-        }
+    fun toWorkoutSlotDraftEntity(
+        key: RecordKey,
+        draft: WorkoutSlotDraft
+    ): WorkoutSlotDraftEntity = WorkoutSlotDraftEntity(
+        workoutIdx = key.workoutIdx,
+        exerciseOrigIdx = key.exerciseOrigIdx,
+        variantIdx = key.variantIdx,
+        currentSetsJson = json.encodeToString(draft.currentSets),
+        currentFeeling = draft.currentFeeling?.name
+    )
+
+    fun toHistoryEntryEntities(
+        exerciseId: String,
+        history: List<HistoryEntry>
+    ): List<ExerciseHistoryEntryEntity> = history.mapIndexed { sortOrder, entry ->
+        ExerciseHistoryEntryEntity(
+            exerciseId = exerciseId,
+            sortOrder = sortOrder,
+            dateLabel = entry.date,
+            setsJson = json.encodeToString(entry.sets),
+            pulleyRatio = entry.pulleyRatio,
+            feeling = entry.feeling?.name,
+            isDeload = entry.isDeload,
+            workoutIdx = entry.workoutIdx
+        )
+    }
 
     fun encodeCurrentSets(sets: List<CurrentSetEntry>): String = json.encodeToString(sets)
 

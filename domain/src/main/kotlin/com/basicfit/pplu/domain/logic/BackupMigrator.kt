@@ -1,21 +1,20 @@
 package com.basicfit.pplu.domain.logic
 
-import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.BackupSnapshot
-import com.basicfit.pplu.domain.model.CurrentSetEntry
+import com.basicfit.pplu.domain.model.ExercisePerformance
 import com.basicfit.pplu.domain.model.ExerciseRecord
-import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.ImportPreview
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
+import com.basicfit.pplu.domain.model.WorkoutSlotDraft
 import com.basicfit.pplu.domain.program.PpluProgram
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Migrations v5 -> v6 -> v7 -> v8, normalisation et codec JSON 100 % rétrocompatible avec storage.js.
+ * Migrations v5 -> v6 -> v7 -> v8 -> v9, normalisation et codec JSON 100 % rétrocompatible.
  */
 object BackupMigrator {
 
@@ -46,6 +45,8 @@ object BackupMigrator {
         exerciseOrder = PpluProgram.workouts.indices.associate { wIdx ->
             wIdx.toString() to PpluProgram.defaultOrder(wIdx)
         },
+        exercisePerformances = emptyMap(),
+        sessionDrafts = emptyMap(),
         records = emptyMap()
     )
 
@@ -172,7 +173,7 @@ object BackupMigrator {
      * Migre une sauvegarde du schéma v7 vers v8 (UPPER Ex 6 : Pushdown en Principal, Overhead en V1/V2).
      */
     fun migrateV7ToV8(snapshot: BackupSnapshot): BackupSnapshot {
-        if (snapshot.version >= BackupSnapshot.CURRENT_SCHEMA_VERSION) {
+        if (snapshot.version >= 8) {
             return snapshot
         }
 
@@ -196,9 +197,59 @@ object BackupMigrator {
         }
 
         return snapshot.copy(
-            version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
+            version = 8,
             selectedVariants = nextSv,
             records = newRec
+        )
+    }
+
+    /**
+     * Migre une sauvegarde du schéma v8 (clé par séance `records`) vers v9
+     * (`exercisePerformances` partagées par identifiant canonique + `sessionDrafts` par emplacement).
+     */
+    fun migrateV8ToV9(snapshot: BackupSnapshot): BackupSnapshot {
+        if (snapshot.version >= BackupSnapshot.CURRENT_SCHEMA_VERSION && snapshot.records.isEmpty()) {
+            return snapshot
+        }
+
+        val mergedPerformances = linkedMapOf<String, ExercisePerformance>()
+        snapshot.exercisePerformances.forEach { (exerciseId, perf) ->
+            if (ExercisePerformanceMerger.hasMeaningfulPerformance(perf)) {
+                mergedPerformances[exerciseId] = perf
+            }
+        }
+        val mergedDrafts = linkedMapOf<String, WorkoutSlotDraft>()
+        snapshot.sessionDrafts.forEach { (slotKey, draft) ->
+            if (ExercisePerformanceMerger.hasMeaningfulDraft(draft)) {
+                mergedDrafts[slotKey] = draft
+            }
+        }
+
+        snapshot.records.forEach { (rawKey, rec) ->
+            val parsedKey = RecordKey.parse(rawKey)
+            val exerciseId = parsedKey?.let { PpluProgram.canonicalExerciseIdOrFallback(it) } ?: rawKey
+
+            val perf = rec.toPerformance()
+            if (ExercisePerformanceMerger.hasMeaningfulPerformance(perf)) {
+                val existing = mergedPerformances[exerciseId]
+                mergedPerformances[exerciseId] = if (existing == null) {
+                    perf
+                } else {
+                    ExercisePerformanceMerger.mergePerformances(existing, perf, preferIncomingOnTie = true)
+                }
+            }
+
+            val draft = rec.toSlotDraft()
+            if (ExercisePerformanceMerger.hasMeaningfulDraft(draft)) {
+                mergedDrafts[rawKey] = draft
+            }
+        }
+
+        return snapshot.copy(
+            version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
+            exercisePerformances = mergedPerformances,
+            sessionDrafts = mergedDrafts,
+            records = emptyMap()
         )
     }
 
@@ -291,7 +342,7 @@ object BackupMigrator {
     }
 
     fun normalize(input: BackupSnapshot): BackupSnapshot {
-        val migrated = migrateV7ToV8(migrateV6ToV7(migrateLegacyV5ToV6(input)))
+        val migrated = migrateV8ToV9(migrateV7ToV8(migrateV6ToV7(migrateLegacyV5ToV6(input))))
 
         val cleanedStartTimes = migrated.sessionStartTimes.filterValues { it > 0L }
 
@@ -319,12 +370,28 @@ object BackupMigrator {
             }
         }
 
-        val normalizedRecords = linkedMapOf<String, ExerciseRecord>()
-        migrated.records.forEach { (recKey, rec) ->
-            val parsedKey = RecordKey.parse(recKey)
-            val ex = parsedKey?.let { PpluProgram.exerciseAt(it.workoutIdx, it.exerciseOrigIdx) }
-            val numSets = ex?.numSets ?: 3
-            normalizedRecords[recKey] = SetValidationEngine.normalizeRecord(rec, numSets)
+        val normalizedPerformances = linkedMapOf<String, ExercisePerformance>()
+        migrated.exercisePerformances.forEach { (exerciseId, perf) ->
+            if (!ExercisePerformanceMerger.hasMeaningfulPerformance(perf)) return@forEach
+            val numSets = PpluProgram.defaultNumSetsForExerciseId(exerciseId)
+            val normalizedRecord = SetValidationEngine.normalizeRecord(
+                ExerciseRecord.compose(perf, null),
+                numSets
+            )
+            val sortedHistory = ExercisePerformanceMerger.mergeHistoryLists(normalizedRecord.history, emptyList())
+            normalizedPerformances[exerciseId] = normalizedRecord.toPerformance().copy(history = sortedHistory)
+        }
+
+        val normalizedDrafts = linkedMapOf<String, WorkoutSlotDraft>()
+        migrated.sessionDrafts.forEach { (slotKey, draft) ->
+            if (!ExercisePerformanceMerger.hasMeaningfulDraft(draft)) return@forEach
+            val parsedKey = RecordKey.parse(slotKey)
+            val numSets = parsedKey?.let { PpluProgram.exerciseAt(it.workoutIdx, it.exerciseOrigIdx)?.numSets } ?: 3
+            val normalizedRecord = SetValidationEngine.normalizeRecord(
+                ExerciseRecord.compose(null, draft),
+                numSets
+            )
+            normalizedDrafts[slotKey] = normalizedRecord.toSlotDraft()
         }
 
         val normalizedLogs = normalizeSessionLogs(migrated.sessionLogs)
@@ -334,7 +401,9 @@ object BackupMigrator {
             selectedVariants = normalizedVariants,
             sessionStartTimes = cleanedStartTimes,
             exerciseOrder = normalizedOrder,
-            records = normalizedRecords,
+            exercisePerformances = normalizedPerformances,
+            sessionDrafts = normalizedDrafts,
+            records = emptyMap(),
             sessionLogs = normalizedLogs
         )
     }
@@ -366,8 +435,13 @@ object BackupMigrator {
             val obj = rootElement as? JsonObject
                 ?: throw IllegalArgumentException("Format de sauvegarde invalide")
 
-            require(obj.containsKey("records") || obj.containsKey("selectedVariants")) {
-                "Format de sauvegarde invalide : clés records/selectedVariants absentes"
+            require(
+                obj.containsKey("records") ||
+                    obj.containsKey("exercisePerformances") ||
+                    obj.containsKey("sessionDrafts") ||
+                    obj.containsKey("selectedVariants")
+            ) {
+                "Format de sauvegarde invalide : clés de données absentes"
             }
 
             val parsed = compactJson.decodeFromString<BackupSnapshot>(candidate)
@@ -375,13 +449,23 @@ object BackupMigrator {
             val migratedFromV5 = sourceVersion < BackupSnapshot.CURRENT_SCHEMA_VERSION
             val normalized = normalize(parsed)
 
-            val activeRecordsCount = normalized.records.values.count { rec ->
-                SetValidationEngine.hasAnyCurrentSetData(rec.currentSets) ||
-                    ProgressionEngine.hasAnyArchivedSetData(rec.lastSets) ||
-                    rec.note.isNotBlank() ||
-                    rec.history.isNotEmpty()
+            val activeExerciseIds = linkedSetOf<String>()
+            normalized.exercisePerformances.forEach { (exerciseId, perf) ->
+                if (ProgressionEngine.hasAnyArchivedSetData(perf.lastSets) ||
+                    perf.note.isNotBlank() ||
+                    perf.history.isNotEmpty()
+                ) {
+                    activeExerciseIds.add(exerciseId)
+                }
             }
-            val totalHistoryEntries = normalized.records.values.sumOf { it.history.size }
+            normalized.sessionDrafts.forEach { (slotKey, draft) ->
+                if (SetValidationEngine.hasAnyCurrentSetData(draft.currentSets)) {
+                    val parsedKey = RecordKey.parse(slotKey)
+                    val id = parsedKey?.let { PpluProgram.canonicalExerciseIdOrFallback(it) } ?: slotKey
+                    activeExerciseIds.add(id)
+                }
+            }
+            val totalHistoryEntries = normalized.exercisePerformances.values.sumOf { it.history.size }
 
             PreparedImport(
                 snapshot = normalized,
@@ -389,8 +473,8 @@ object BackupMigrator {
                     sourceVersion = sourceVersion,
                     migratedFromV5 = migratedFromV5,
                     updatedAt = normalized.updatedAt,
-                    recordCount = normalized.records.size,
-                    activeRecordsCount = activeRecordsCount,
+                    recordCount = normalized.exercisePerformances.size,
+                    activeRecordsCount = activeExerciseIds.size,
                     totalHistoryEntries = totalHistoryEntries,
                     activeSessionsCount = normalized.sessionStartTimes.size,
                     selectedVariantsCount = normalized.selectedVariants.size,
@@ -410,7 +494,8 @@ object BackupMigrator {
         val mergedVariants = normLocal.selectedVariants + normIncoming.selectedVariants
         val mergedStartTimes = mergeSessionStartTimes(normLocal.sessionStartTimes, normIncoming.sessionStartTimes)
         val mergedOrder = mergeExerciseOrders(normLocal.exerciseOrder, normIncoming.exerciseOrder)
-        val mergedRecords = mergeRecordMaps(normLocal.records, normIncoming.records)
+        val mergedPerformances = mergePerformanceMaps(normLocal.exercisePerformances, normIncoming.exercisePerformances)
+        val mergedDrafts = mergeDraftMaps(normLocal.sessionDrafts, normIncoming.sessionDrafts)
         val mergedSessionLogs = normalizeSessionLogs(normIncoming.sessionLogs + normLocal.sessionLogs)
 
         return BackupSnapshot(
@@ -419,7 +504,9 @@ object BackupMigrator {
             selectedVariants = mergedVariants,
             sessionStartTimes = mergedStartTimes,
             exerciseOrder = mergedOrder,
-            records = mergedRecords,
+            exercisePerformances = mergedPerformances,
+            sessionDrafts = mergedDrafts,
+            records = emptyMap(),
             sessionLogs = mergedSessionLogs
         )
     }
@@ -444,58 +531,36 @@ object BackupMigrator {
         }
     }
 
-    private fun mergeRecordMaps(
-        local: Map<String, ExerciseRecord>,
-        incoming: Map<String, ExerciseRecord>
-    ): Map<String, ExerciseRecord> = local.toMutableMap().apply {
-        incoming.forEach { (key, incRec) ->
-            val locRec = this[key]
-            this[key] = if (locRec == null) incRec else mergeRecord(locRec, incRec)
+    private fun mergePerformanceMaps(
+        local: Map<String, ExercisePerformance>,
+        incoming: Map<String, ExercisePerformance>
+    ): Map<String, ExercisePerformance> = local.toMutableMap().apply {
+        incoming.forEach { (exerciseId, incPerf) ->
+            val locPerf = this[exerciseId]
+            this[exerciseId] = if (locPerf == null) {
+                incPerf
+            } else {
+                ExercisePerformanceMerger.mergePerformances(locPerf, incPerf, preferIncomingOnTie = true)
+            }
         }
     }
 
-    private fun mergeRecord(locRec: ExerciseRecord, incRec: ExerciseRecord): ExerciseRecord {
-        val incHasCurrent = SetValidationEngine.hasAnyCurrentSetData(incRec.currentSets)
-        val incHasLast = ProgressionEngine.hasAnyArchivedSetData(incRec.lastSets)
-        return locRec.copy(
-            currentSets = if (incHasCurrent) incRec.currentSets else locRec.currentSets,
-            lastSets = if (incHasLast) incRec.lastSets else locRec.lastSets,
-            lastDate = incRec.lastDate ?: locRec.lastDate,
-            note = incRec.note.ifBlank { locRec.note },
-            pulleyRatio = incRec.pulleyRatio ?: locRec.pulleyRatio,
-            lastPulleyRatio = incRec.lastPulleyRatio ?: locRec.lastPulleyRatio,
-            currentFeeling = if (incHasCurrent || incRec.currentFeeling != null) incRec.currentFeeling else locRec.currentFeeling,
-            lastFeeling = if (incHasLast) (incRec.lastFeeling ?: locRec.lastFeeling) else locRec.lastFeeling,
-            history = mergeHistoryLists(locRec.history, incRec.history)
-        )
-    }
-
-    private fun mergeHistoryLists(
-        local: List<HistoryEntry>,
-        incoming: List<HistoryEntry>
-    ): List<HistoryEntry> {
-        val result = mutableListOf<HistoryEntry>()
-        val seen = HashSet<String>()
-        fun signature(entry: HistoryEntry): String = buildString {
-            append(entry.date.trim())
-            append('|')
-            append(entry.pulleyRatio ?: -1)
-            append('|')
-            append(entry.feeling?.name ?: "")
-            append('|')
-            append(if (entry.isDeload) '1' else '0')
-            entry.sets.forEach { s ->
-                append('|').append(s.kg.trim()).append('x').append(s.reps.trim())
+    private fun mergeDraftMaps(
+        local: Map<String, WorkoutSlotDraft>,
+        incoming: Map<String, WorkoutSlotDraft>
+    ): Map<String, WorkoutSlotDraft> = local.toMutableMap().apply {
+        incoming.forEach { (slotKey, incDraft) ->
+            val locDraft = this[slotKey]
+            val incHasCurrent = SetValidationEngine.hasAnyCurrentSetData(incDraft.currentSets)
+            this[slotKey] = when {
+                locDraft == null -> incDraft
+                incHasCurrent -> incDraft.copy(
+                    currentFeeling = incDraft.currentFeeling ?: locDraft.currentFeeling
+                )
+                incDraft.currentFeeling != null -> locDraft.copy(currentFeeling = incDraft.currentFeeling)
+                else -> locDraft
             }
         }
-
-        (incoming + local).forEach { entry ->
-            val sig = signature(entry)
-            if (seen.add(sig)) {
-                result.add(entry)
-            }
-        }
-        return result
     }
 
     private fun remapRecordKeys(

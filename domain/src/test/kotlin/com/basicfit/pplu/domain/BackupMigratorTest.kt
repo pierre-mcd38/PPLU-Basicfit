@@ -10,16 +10,24 @@ import org.junit.Test
 class BackupMigratorTest {
 
     @Test
-    fun roundTripV8JsonPreservesAllFieldsWithoutLoss() {
+    fun roundTripV8JsonMigratesToV9AndPreservesAllFieldsWithoutLoss() {
         val prepared = BackupMigrator.parseAndPrepareImport(sampleV8).getOrThrow()
-        assertFalse(prepared.preview.migratedFromV5)
+        assertTrue(prepared.preview.migratedFromV5)
         assertEquals(8, prepared.preview.sourceVersion)
+        assertEquals(9, prepared.snapshot.version)
         assertEquals(3, prepared.preview.totalHistoryEntries)
+        assertTrue(prepared.snapshot.records.isEmpty())
 
         val reExported = BackupMigrator.encodeToJson(prepared.snapshot, prettyPrint = true)
+        assertFalse(reExported.contains("\"records\""))
         val reParsed = BackupMigrator.parseAndPrepareImport(reExported).getOrThrow()
+        assertFalse(reParsed.preview.migratedFromV5)
+        assertEquals(9, reParsed.preview.sourceVersion)
 
         assertEquals(prepared.snapshot, reParsed.snapshot)
+        assertEquals("Banc 2 crans", reParsed.snapshot.recordFor(0, 0, 1).note)
+        assertEquals("32.5", reParsed.snapshot.recordFor(0, 0, 1).currentSets[0].kg)
+        assertEquals("Siège cran 4", reParsed.snapshot.recordFor(1, 0, 0).note)
     }
 
     private val sampleV8 = """
@@ -155,7 +163,7 @@ class BackupMigratorTest {
         assertTrue(prepared.preview.migratedFromV5)
         assertEquals(5, prepared.preview.sourceVersion)
         val snap = prepared.snapshot
-        assertEquals(8, snap.version)
+        assertEquals(9, snap.version)
 
         // Remapping selectedVariants (v5 -> v6 -> v7)
         assertEquals(0, snap.selectedVariants["0_1"])
@@ -164,12 +172,12 @@ class BackupMigratorTest {
         assertEquals(2, snap.selectedVariants["3_0"])
         assertEquals(1, snap.selectedVariants["3_4"])
 
-        // Remapping records (v5 -> v6 -> v7)
-        assertEquals("Écarté poulie", snap.records["0_2_0"]?.note)
-        assertEquals("Shoulder press", snap.records["0_1_0"]?.note)
-        assertEquals("Tirage unilatéral", snap.records["1_0_1"]?.note)
-        assertEquals("Guidé incliné", snap.records["3_0_2"]?.note)
-        assertEquals("EL poulie", snap.records["3_4_1"]?.note)
+        // Remapping records (v5 -> v6 -> v7 -> v8 -> v9 canonical)
+        assertEquals("Écarté poulie", snap.recordFor(0, 2, 0).note)
+        assertEquals("Shoulder press", snap.recordFor(0, 1, 0).note)
+        assertEquals("Tirage unilatéral", snap.recordFor(1, 0, 1).note)
+        assertEquals("Guidé incliné", snap.recordFor(3, 0, 2).note)
+        assertEquals("EL poulie", snap.recordFor(3, 4, 1).note)
     }
 
     @Test
@@ -208,7 +216,7 @@ class BackupMigratorTest {
         assertTrue(prepared.preview.migratedFromV5)
         assertEquals(6, prepared.preview.sourceVersion)
         val snap = prepared.snapshot
-        assertEquals(8, snap.version)
+        assertEquals(9, snap.version)
 
         assertEquals(listOf(0, 1, 3, 2, 4, 5, 6), snap.exerciseOrder["2"])
 
@@ -222,16 +230,16 @@ class BackupMigratorTest {
         assertEquals(null, snap.selectedVariants["2_4"])
         assertEquals(2, snap.selectedVariants["3_5"])
 
-        assertEquals("Pushdown barre V", snap.records["0_5_0"]?.note)
-        assertEquals("Overhead corde", snap.records["0_4_0"]?.note)
-        assertEquals("Tirage unilatéral", snap.records["1_0_2"]?.note)
-        assertEquals("Oiseau croisé", snap.records["1_3_1"]?.note)
-        assertEquals("Leg Curl assis", snap.records["2_2_0"]?.note)
-        assertEquals("Leg Extension", snap.records["2_3_0"]?.note)
-        assertEquals("Mollets presse", snap.records["2_5_0"]?.note)
-        assertEquals("Crunch machine", snap.records["2_6_2"]?.note)
-        assertEquals("Curl face poulie", snap.records["3_5_2"]?.note)
-        assertEquals(null, snap.records["3_5_0"])
+        assertEquals("Pushdown barre V", snap.recordFor(0, 5, 0).note)
+        assertEquals("Overhead corde", snap.recordFor(0, 4, 0).note)
+        assertEquals("Tirage unilatéral", snap.recordFor(1, 0, 2).note)
+        assertEquals("Oiseau croisé", snap.recordFor(1, 3, 1).note)
+        assertEquals("Leg Curl assis", snap.recordFor(2, 2, 0).note)
+        assertEquals("Leg Extension", snap.recordFor(2, 3, 0).note)
+        assertEquals("Mollets presse", snap.recordFor(2, 5, 0).note)
+        assertEquals("Crunch machine", snap.recordFor(2, 6, 2).note)
+        assertEquals("Curl face poulie", snap.recordFor(3, 5, 2).note)
+        assertEquals("", snap.recordFor(3, 5, 0).note)
     }
 
     @Test
@@ -257,17 +265,17 @@ class BackupMigratorTest {
         assertTrue(prepared.preview.migratedFromV5)
         assertEquals(7, prepared.preview.sourceVersion)
         val snap = prepared.snapshot
-        assertEquals(8, snap.version)
+        assertEquals(9, snap.version)
 
         // v6->v7 keys must not be remapped again
         assertEquals(0, snap.selectedVariants["0_4"])
-        assertEquals("Overhead Push inchangé", snap.records["0_4_0"]?.note)
+        assertTrue(snap.recordFor(0, 4, 0).note.contains("Overhead Push inchangé"))
 
-        // v7->v8 remapping on UPPER Ex 6 (3_6)
+        // v7->v8 remapping on UPPER Ex 6 (3_6) merged with shared canonical PUSH entries
         assertEquals(1, snap.selectedVariants["3_6"])
-        assertEquals("Overhead unilatéral", snap.records["3_6_1"]?.note)
-        assertEquals("Overhead corde", snap.records["3_6_2"]?.note)
-        assertEquals("Pushdown barre V", snap.records["3_6_0"]?.note)
+        assertEquals("Overhead unilatéral", snap.recordFor(3, 6, 1).note)
+        assertTrue(snap.recordFor(3, 6, 2).note.contains("Overhead corde"))
+        assertEquals("Pushdown barre V", snap.recordFor(3, 6, 0).note)
 
         // Also test selectedVariants["3_6"] = 1 -> 2 and 2 -> 0
         val sv1 = BackupMigrator.parseAndPrepareImport(
@@ -337,8 +345,8 @@ class BackupMigratorTest {
         ).getOrThrow().snapshot
 
         val merged = BackupMigrator.mergeSnapshots(local, incoming)
-        assertEquals("Hack Squat cran 3", merged.records["2_0_0"]?.note)
-        assertEquals(2, merged.records["0_0_0"]?.history?.size)
+        assertEquals("Hack Squat cran 3", merged.recordFor(2, 0, 0).note)
+        assertEquals(2, merged.recordFor(0, 0, 0).history.size)
         assertEquals(100L, merged.updatedAt)
     }
 
@@ -482,5 +490,142 @@ class BackupMigratorTest {
         val reEncoded = BackupMigrator.encodeToJson(parsed.snapshot)
         val reparsed = BackupMigrator.parseAndPrepareImport(reEncoded).getOrThrow()
         assertEquals(parsed.snapshot, reparsed.snapshot)
+    }
+
+    @Test
+    fun migratingV8BackupMergesSharedExercisesChronologicallyAndKeepsDraftsSeparate() {
+        val v8WithShared = """
+            {
+              "version": 8,
+              "updatedAt": 9000,
+              "records": {
+                "0_2_1": {
+                  "currentSets": [{"kg": "32", "reps": "8", "done": true}],
+                  "currentFeeling": "EASY",
+                  "lastSets": [{"kg": "30", "reps": "10"}],
+                  "lastDate": "08/12/26",
+                  "note": "Banc incliné cran 2",
+                  "lastFeeling": "TARGET",
+                  "history": [
+                    {"date": "08/12/26", "sets": [{"kg": "30", "reps": "10"}]},
+                    {"date": "01/12/26", "sets": [{"kg": "28", "reps": "10"}]}
+                  ]
+                },
+                "3_0_0": {
+                  "currentSets": [{"kg": "34", "reps": "7", "done": false}],
+                  "currentFeeling": "FAILURE",
+                  "lastSets": [{"kg": "32", "reps": "9"}],
+                  "lastDate": "12/12/26",
+                  "note": "Prise semi-pronation",
+                  "lastFeeling": "EASY",
+                  "history": [
+                    {"date": "12/12/26", "sets": [{"kg": "32", "reps": "9"}]},
+                    {"date": "01/12/26", "sets": [{"kg": "28", "reps": "10"}]}
+                  ]
+                },
+                "0_3_0": {
+                  "lastSets": [{"kg": "10", "reps": "12"}],
+                  "lastDate": "05/12/26",
+                  "pulleyRatio": 1,
+                  "lastPulleyRatio": 1,
+                  "history": [{"date": "05/12/26", "sets": [{"kg": "10", "reps": "12"}], "pulleyRatio": 1}]
+                },
+                "3_4_1": {
+                  "lastSets": [{"kg": "20", "reps": "12"}],
+                  "lastDate": "14/12/26",
+                  "pulleyRatio": 2,
+                  "lastPulleyRatio": 2,
+                  "history": [{"date": "14/12/26", "sets": [{"kg": "20", "reps": "12"}], "pulleyRatio": 2}]
+                }
+              }
+            }
+        """.trimIndent()
+
+        val snap = BackupMigrator.parseAndPrepareImport(v8WithShared).getOrThrow().snapshot
+        assertEquals(9, snap.version)
+        assertEquals(2, snap.exercisePerformances.size)
+        assertEquals(2, snap.sessionDrafts.size)
+
+        // incline_press_db merged chronologically without duplicate 01/12/26
+        val inclinePush = snap.recordFor(0, 2, 1)
+        val inclineUpper = snap.recordFor(3, 0, 0)
+        assertEquals("12/12/26", inclinePush.lastDate)
+        assertEquals("32", inclinePush.lastSets[0].kg)
+        assertEquals("12/12/26", inclineUpper.lastDate)
+        assertEquals(listOf("12/12/26", "08/12/26", "01/12/26"), inclinePush.history.map { it.date })
+        assertEquals(inclinePush.history, inclineUpper.history)
+        assertTrue(inclinePush.note.contains("Prise semi-pronation"))
+        assertTrue(inclinePush.note.contains("Banc incliné cran 2"))
+
+        // Active drafts strictly isolated per slot
+        assertEquals("32", inclinePush.currentSets[0].kg)
+        assertTrue(inclinePush.currentSets[0].done)
+        assertEquals(com.basicfit.pplu.domain.model.EffortFeeling.EASY, inclinePush.currentFeeling)
+        assertEquals("34", inclineUpper.currentSets[0].kg)
+        assertFalse(inclineUpper.currentSets[0].done)
+        assertEquals(com.basicfit.pplu.domain.model.EffortFeeling.FAILURE, inclineUpper.currentFeeling)
+
+        // Pulley ratio keeps most recent (14/12/26 -> 2:1)
+        assertEquals(2, snap.recordFor(0, 3, 0).pulleyRatio)
+        assertEquals(2, snap.recordFor(3, 4, 1).lastPulleyRatio)
+        assertEquals(listOf("14/12/26", "05/12/26"), snap.recordFor(0, 3, 0).history.map { it.date })
+    }
+
+    @Test
+    fun safeMergeV9MergesSharedExercisePerformancesAndKeepsDraftsIsolated() {
+        val local = BackupMigrator.parseAndPrepareImport(
+            """
+            {
+              "version": 9,
+              "updatedAt": 100,
+              "exercisePerformances": {
+                "tbar_row_supported": {
+                  "lastSets": [{"kg": "50", "reps": "10"}],
+                  "lastDate": "04/12/26",
+                  "note": "Sangles",
+                  "history": [{"date": "04/12/26", "sets": [{"kg": "50", "reps": "10"}]}]
+                }
+              },
+              "sessionDrafts": {
+                "1_2_0": {
+                  "currentSets": [{"kg": "52.5", "reps": "10", "done": true}]
+                }
+              }
+            }
+            """.trimIndent()
+        ).getOrThrow().snapshot
+
+        val incoming = BackupMigrator.parseAndPrepareImport(
+            """
+            {
+              "version": 9,
+              "updatedAt": 200,
+              "exercisePerformances": {
+                "tbar_row_supported": {
+                  "lastSets": [{"kg": "55", "reps": "9"}],
+                  "lastDate": "11/12/26",
+                  "note": "Poignée large",
+                  "history": [
+                    {"date": "11/12/26", "sets": [{"kg": "55", "reps": "9"}]},
+                    {"date": "04/12/26", "sets": [{"kg": "50", "reps": "10"}]}
+                  ]
+                }
+              },
+              "sessionDrafts": {
+                "3_3_1": {
+                  "currentSets": [{"kg": "57.5", "reps": "8", "done": false}]
+                }
+              }
+            }
+            """.trimIndent()
+        ).getOrThrow().snapshot
+
+        val merged = BackupMigrator.mergeSnapshots(local, incoming)
+        assertEquals("11/12/26", merged.recordFor(1, 2, 0).lastDate)
+        assertEquals(listOf("11/12/26", "04/12/26"), merged.recordFor(3, 3, 1).history.map { it.date })
+        assertTrue(merged.recordFor(1, 2, 0).note.contains("Poignée large"))
+        assertTrue(merged.recordFor(1, 2, 0).note.contains("Sangles"))
+        assertEquals("52.5", merged.recordFor(1, 2, 0).currentSets[0].kg)
+        assertEquals("57.5", merged.recordFor(3, 3, 1).currentSets[0].kg)
     }
 }

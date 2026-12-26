@@ -559,4 +559,51 @@ class WorkoutAnalyticsEngineTest {
         assertEquals(7500.0, trend.last().totalVolumeKg, 0.01)
         assertTrue(trend.last().isCurrentWeek)
     }
+
+    @Test
+    fun computePersonalRecordsDeduplicatesSharedExercisesAndSessionDetailFiltersByWorkoutIdx() {
+        val snapshot = BackupMigrator.normalize(
+            BackupMigrator.createEmptySnapshot().copy(
+                selectedVariants = mapOf("0_2" to 1, "3_0" to 0),
+                records = mapOf(
+                    "0_2_1" to ExerciseRecord(
+                        history = listOf(
+                            HistoryEntry(
+                                date = "12/12/26",
+                                sets = listOf(ArchivedSetEntry("32", "10")),
+                                workoutIdx = 0
+                            )
+                        )
+                    ),
+                    "3_0_0" to ExerciseRecord(
+                        history = listOf(
+                            HistoryEntry(
+                                date = "12/12/26",
+                                sets = listOf(ArchivedSetEntry("34", "8")),
+                                workoutIdx = 3
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        // PR list contains ONE deduplicated entry for incline_press_db (not 2)
+        val prSummary = WorkoutAnalyticsEngine.computePersonalRecords(snapshot)
+        assertEquals(1, prSummary.totalRecords)
+        assertEquals(1, prSummary.groups.sumOf { it.records.size })
+
+        // Same-day PUSH and UPPER logs show only their own sets
+        val pushDetail = WorkoutAnalyticsEngine.buildSessionDetail(
+            snapshot,
+            WorkoutSessionLog(id = "p", workoutIdx = 0, dateLabel = "12/12/26")
+        )
+        assertEquals("32", pushDetail.exercises.single().sets.first().kg)
+
+        val upperDetail = WorkoutAnalyticsEngine.buildSessionDetail(
+            snapshot,
+            WorkoutSessionLog(id = "u", workoutIdx = 3, dateLabel = "12/12/26")
+        )
+        assertEquals("34", upperDetail.exercises.single().sets.first().kg)
+    }
 }

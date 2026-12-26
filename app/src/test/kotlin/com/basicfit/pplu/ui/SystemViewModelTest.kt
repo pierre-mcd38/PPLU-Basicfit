@@ -287,7 +287,8 @@ class SystemViewModelTest {
         }
 
         val finalSnap = repository.getSnapshot()
-        assertTrue(finalSnap.records.isEmpty())
+        assertTrue(finalSnap.exercisePerformances.isEmpty())
+        assertTrue(finalSnap.sessionDrafts.isEmpty())
         assertTrue(finalSnap.sessionLogs.isEmpty())
         assertEquals(0L, finalSnap.updatedAt)
 

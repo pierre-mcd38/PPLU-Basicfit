@@ -115,13 +115,13 @@ class WorkoutViewModelTest {
         viewModel.selectWorkout(0)
         viewModel.updateSetMetric(0, 0, 0, 0, kg = "82.5", immediate = false)
         // Before 250ms debounce elapses, edit is pending
-        assertEquals("", viewModel.uiState.value.snapshot.records["0_0_0"]?.currentSets?.get(0)?.kg.orEmpty())
+        assertEquals("", viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg.orEmpty())
 
         mainDispatcher.scheduler.advanceTimeBy(300L)
         mainDispatcher.scheduler.runCurrent()
 
         awaitCondition {
-            viewModel.uiState.value.snapshot.records["0_0_0"]?.currentSets?.get(0)?.kg == "82.5"
+            viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg == "82.5"
         }
 
         // Immediate pending edit flushed before toggleSetDone
@@ -129,7 +129,7 @@ class WorkoutViewModelTest {
         viewModel.toggleSetDone(0, 0, 0, 0)
 
         awaitCondition {
-            val set = viewModel.uiState.value.snapshot.records["0_0_0"]?.currentSets?.get(0)
+            val set = viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)
             set?.reps == "9" && set.done
         }
     }
@@ -144,13 +144,13 @@ class WorkoutViewModelTest {
             viewModel.updateSetMetric(0, 0, 0, 0, kg = "75", immediate = true)
             viewModel.updateSetMetric(0, 0, 0, 0, reps = "8", immediate = true)
             awaitCondition {
-                viewModel.uiState.value.snapshot.records["0_0_0"]?.currentSets?.get(0)?.kg == "75"
+                viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg == "75"
             }
 
             viewModel.clearCurrentSets(0, 0, 0)
             awaitCondition {
-                val set = viewModel.uiState.value.snapshot.records["0_0_0"]?.currentSets?.get(0)
-                set != null && set.kg.isEmpty() && messages.any { it.actionLabel == "Annuler" }
+                val set = viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)
+                (set == null || set.kg.isEmpty()) && messages.any { it.actionLabel == "Annuler" }
             }
 
             val undoAction = messages.last { it.actionLabel == "Annuler" }.onAction
@@ -158,7 +158,7 @@ class WorkoutViewModelTest {
             undoAction?.invoke()
 
             awaitCondition {
-                val set = viewModel.uiState.value.snapshot.records["0_0_0"]?.currentSets?.get(0)
+                val set = viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)
                 set?.kg == "75" && set.reps == "8"
             }
         } finally {
@@ -213,11 +213,11 @@ class WorkoutViewModelTest {
 
             viewModel.applyProgressionTarget(0, 0, 0)
             awaitCondition {
-                viewModel.uiState.value.snapshot.records["0_0_0"]?.currentSets?.get(0)?.kg?.isNotEmpty() == true
+                viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg?.isNotEmpty() == true
             }
             viewModel.toggleSetDone(0, 0, 0, 0)
             awaitCondition {
-                viewModel.uiState.value.snapshot.records["0_0_0"]?.currentSets?.get(0)?.done == true
+                viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.done == true
             }
 
             viewModel.archiveSession(0)
@@ -304,7 +304,7 @@ class WorkoutViewModelTest {
         try {
             viewModel.updateSetMetric(0, 0, 0, 0, kg = "80", reps = "8", immediate = true)
             awaitCondition {
-                viewModel.uiState.value.snapshot.records["0_0_0"]?.currentSets?.get(0)?.kg == "80"
+                viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg == "80"
             }
 
             viewModel.archiveSession(0)

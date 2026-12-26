@@ -5,12 +5,11 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.basicfit.pplu.data.local.PpluDatabase
 import com.basicfit.pplu.data.local.entities.BackupMetadataEntity
-import com.basicfit.pplu.data.local.entities.ExerciseRecordEntity
+import com.basicfit.pplu.data.local.entities.ExercisePerformanceEntity
 import com.basicfit.pplu.data.local.entities.SelectedVariantEntity
 import com.basicfit.pplu.data.mapper.BackupRoomMapper
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
-import com.basicfit.pplu.domain.model.CurrentSetEntry
 import com.basicfit.pplu.domain.model.ImportMode
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -44,19 +43,20 @@ class BackupRoomRoundTripTest {
     }
 
     @Test
-    fun v8BackupRoundTripsThroughRoomWithoutAnyLoss() = runTest {
+    fun v8BackupRoundTripsThroughRoomAsV9WithoutAnyLoss() = runTest {
         val prepared = BackupMigrator.parseAndPrepareImport(sampleV8).getOrThrow()
         repository.importPreparedBackup(prepared, ImportMode.REPLACE)
 
         val exportedJson = repository.exportJsonSnapshot(prettyPrint = true)
         val reParsed = BackupMigrator.parseAndPrepareImport(exportedJson).getOrThrow()
 
+        assertEquals(9, reParsed.snapshot.version)
         assertEquals(prepared.snapshot, reParsed.snapshot)
         assertEquals(1, reParsed.snapshot.sessionLogs.size)
         assertEquals(48, reParsed.snapshot.sessionLogs[0].durationMin)
         assertEquals(
             listOf("03/12/26", "26/11/26"),
-            reParsed.snapshot.records["0_0_2"]?.history?.map { it.date }
+            reParsed.snapshot.recordFor(0, 0, 2).history.map { it.date }
         )
     }
 
@@ -168,7 +168,7 @@ class BackupRoomRoundTripTest {
         """.trimIndent()
 
     @Test
-    fun v5BackupImportsIntoRoomAndExportsAsV8() = runTest {
+    fun v5BackupImportsIntoRoomAndExportsAsV9() = runTest {
         val rawV5 = """
             {
               "version": 5,
@@ -195,15 +195,15 @@ class BackupRoomRoundTripTest {
         val exportedJson = repository.exportJsonSnapshot(prettyPrint = false)
         val reParsed = BackupMigrator.parseAndPrepareImport(exportedJson).getOrThrow()
 
-        assertEquals(8, reParsed.snapshot.version)
+        assertEquals(9, reParsed.snapshot.version)
         assertEquals(0, reParsed.snapshot.selectedVariants["0_2"])
         assertEquals(2, reParsed.snapshot.selectedVariants["1_0"])
-        assertEquals("Banc 30°", reParsed.snapshot.records["0_2_0"]?.note)
-        assertEquals(1, reParsed.snapshot.records["0_2_0"]?.history?.size)
+        assertEquals("Banc 30°", reParsed.snapshot.recordFor(0, 2, 0).note)
+        assertEquals(1, reParsed.snapshot.recordFor(0, 2, 0).history.size)
     }
 
     @Test
-    fun v7BackupImportsIntoRoomAndMigratesUpperTricepsToV8() = runTest {
+    fun v7BackupImportsIntoRoomAndMigratesUpperTricepsToV9() = runTest {
         val rawV7 = """
             {
               "version": 7,
@@ -223,53 +223,36 @@ class BackupRoomRoundTripTest {
         repository.importPreparedBackup(prepared, ImportMode.REPLACE)
 
         val snapshot = repository.getSnapshot()
-        assertEquals(8, snapshot.version)
+        assertEquals(9, snapshot.version)
         assertEquals(1, snapshot.selectedVariants["3_6"])
-        assertEquals("Overhead unilatéral", snapshot.records["3_6_1"]?.note)
-        assertEquals("Pushdown corde", snapshot.records["3_6_0"]?.note)
+        assertEquals("Overhead unilatéral", snapshot.recordFor(3, 6, 1).note)
+        assertEquals("Pushdown corde", snapshot.recordFor(3, 6, 0).note)
+        assertEquals("Pushdown corde", snapshot.recordFor(0, 5, 0).note)
     }
 
     @Test
-    fun rawRoomV7DataMigratesToV8BeforeTargetedWrite() = runTest {
+    fun outdatedRoomMetadataVersionTriggersNormalizationBeforeTargetedWrite() = runTest {
         val dao = db.ppluDao()
-        dao.upsertMetadata(BackupMetadataEntity(id = 1, schemaVersion = 7, updatedAt = 1000L))
-        dao.upsertSelectedVariant(SelectedVariantEntity(workoutIdx = 3, exerciseOrigIdx = 6, variantIdx = 0))
-        dao.upsertExerciseRecord(
-            ExerciseRecordEntity(
-                workoutIdx = 3,
-                exerciseOrigIdx = 6,
-                variantIdx = 0,
-                currentSetsJson = BackupRoomMapper.encodeCurrentSets(listOf(CurrentSetEntry(), CurrentSetEntry(), CurrentSetEntry())),
+        dao.upsertMetadata(BackupMetadataEntity(id = 1, schemaVersion = 8, updatedAt = 1000L))
+        dao.upsertSelectedVariant(SelectedVariantEntity(workoutIdx = 0, exerciseOrigIdx = 2, variantIdx = 1))
+        dao.upsertExercisePerformance(
+            ExercisePerformanceEntity(
+                exerciseId = "incline_press_db",
                 lastSetsJson = BackupRoomMapper.encodeArchivedSets(emptyList()),
                 lastDate = null,
-                note = "Ancien Principal Overhead",
-                pulleyRatio = 1,
-                lastPulleyRatio = 1
-            )
-        )
-        dao.upsertExerciseRecord(
-            ExerciseRecordEntity(
-                workoutIdx = 3,
-                exerciseOrigIdx = 6,
-                variantIdx = 2,
-                currentSetsJson = BackupRoomMapper.encodeCurrentSets(listOf(CurrentSetEntry(), CurrentSetEntry(), CurrentSetEntry())),
-                lastSetsJson = BackupRoomMapper.encodeArchivedSets(emptyList()),
-                lastDate = null,
-                note = "Ancien V2 Pushdown",
-                pulleyRatio = 1,
-                lastPulleyRatio = 1
+                note = "Partagé PUSH/UPPER",
+                pulleyRatio = null,
+                lastPulleyRatio = null
             )
         )
 
-        // Targeted write on unrelated workout 0 triggers v7 -> v8 Room migration before bumping metadata
         repository.updateSetMetric(0, 0, 0, 0, kg = "50")
 
-        assertEquals(8, dao.getMetadata()?.schemaVersion)
+        assertEquals(9, dao.getMetadata()?.schemaVersion)
         val snap = repository.getSnapshot()
-        assertEquals(1, snap.selectedVariants["3_6"])
-        assertEquals("Ancien Principal Overhead", snap.records["3_6_1"]?.note)
-        assertEquals("Ancien V2 Pushdown", snap.records["3_6_0"]?.note)
-        assertEquals("50", snap.records["0_0_0"]?.currentSets?.get(0)?.kg)
+        assertEquals("Partagé PUSH/UPPER", snap.recordFor(0, 2, 1).note)
+        assertEquals("Partagé PUSH/UPPER", snap.recordFor(3, 0, 0).note)
+        assertEquals("50", snap.recordFor(0, 0, 0).currentSets[0].kg)
     }
 
     @Test
@@ -315,8 +298,8 @@ class BackupRoomRoundTripTest {
         )
 
         val snapshot = repository.getSnapshot()
-        assertEquals("Hack Squat cran 2", snapshot.records["2_0_0"]?.note)
-        assertEquals(2, snapshot.records["0_0_0"]?.history?.size)
+        assertEquals("Hack Squat cran 2", snapshot.recordFor(2, 0, 0).note)
+        assertEquals(2, snapshot.recordFor(0, 0, 0).history.size)
         assertEquals(200L, snapshot.updatedAt)
     }
 }

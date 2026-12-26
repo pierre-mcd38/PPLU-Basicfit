@@ -8,6 +8,7 @@ import com.basicfit.pplu.domain.model.CalendarDayStatus
 import com.basicfit.pplu.domain.model.DeloadCompletionStatus
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.ExerciseDefinition
+import com.basicfit.pplu.domain.model.ExercisePerformance
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.ExerciseVariant
 import com.basicfit.pplu.domain.model.PersonalRecordsSummary
@@ -282,8 +283,10 @@ object WorkoutAnalyticsEngine {
         ex: ExerciseDefinition,
         variant: ExerciseVariant
     ): ArchivedSessionExerciseDetail? {
-        val rec = snapshot.records[RecordKey(log.workoutIdx, origIdx, vIdx).toStorageKey()] ?: return null
-        val matchingEntries = rec.history.filter { it.date.trim() == targetDate }
+        val rec = snapshot.recordFor(log.workoutIdx, origIdx, vIdx)
+        val matchingEntries = rec.history.filter {
+            it.date.trim() == targetDate && (it.workoutIdx == null || it.workoutIdx == log.workoutIdx)
+        }
         val entry = matchingEntries.firstOrNull { it.isDeload == log.isDeload }
             ?: matchingEntries.firstOrNull()
             ?: return null
@@ -308,15 +311,23 @@ object WorkoutAnalyticsEngine {
     }
 
     fun computePersonalRecords(snapshot: BackupSnapshot): PersonalRecordsSummary {
-        val groups = PpluProgram.workouts.mapIndexedNotNull { wIdx, workout ->
-            val records = mutableListOf<VariantPersonalRecord>()
-            workout.exercises.forEachIndexed { origIdx, ex ->
-                ex.variants.forEachIndexed { vIdx, variant ->
-                    val key = RecordKey(wIdx, origIdx, vIdx)
-                    val rec = snapshot.records[key.toStorageKey()] ?: return@forEachIndexed
-                    buildVariantPersonalRecord(key, ex, variant, rec)?.let(records::add)
-                }
+        val norm = if (snapshot.records.isNotEmpty()) BackupMigrator.normalize(snapshot) else snapshot
+        val recordsByWorkout = linkedMapOf<Int, MutableList<VariantPersonalRecord>>()
+
+        norm.exercisePerformances.forEach { (exerciseId, perf) ->
+            val key = pickRepresentativeSlot(exerciseId, perf, norm.selectedVariants) ?: return@forEach
+            val ex = PpluProgram.exerciseAt(key.workoutIdx, key.exerciseOrigIdx) ?: return@forEach
+            val variant = ex.variants.getOrNull(key.variantIdx) ?: return@forEach
+            val rec = ExerciseRecord.compose(perf, null)
+            buildVariantPersonalRecord(key, ex, variant, rec)?.let { pr ->
+                recordsByWorkout.getOrPut(key.workoutIdx) { mutableListOf() }.add(pr)
             }
+        }
+
+        val groups = PpluProgram.workouts.mapIndexedNotNull { wIdx, workout ->
+            val records = recordsByWorkout[wIdx]
+                ?.sortedWith(compareBy<VariantPersonalRecord> { it.exerciseOrigIdx }.thenBy { it.variantIdx })
+                .orEmpty()
             if (records.isEmpty()) {
                 null
             } else {
@@ -332,6 +343,25 @@ object WorkoutAnalyticsEngine {
             totalRecords = groups.sumOf { it.records.size },
             groups = groups
         )
+    }
+
+    private fun pickRepresentativeSlot(
+        exerciseId: String,
+        perf: ExercisePerformance,
+        selectedVariants: Map<String, Int>
+    ): RecordKey? {
+        val slots = PpluProgram.slotsForExerciseId(exerciseId)
+        if (slots.isEmpty()) return null
+        if (slots.size == 1) return slots.first()
+
+        val lastWorkoutIdx = perf.history.firstOrNull()?.workoutIdx
+        if (lastWorkoutIdx != null) {
+            slots.firstOrNull { it.workoutIdx == lastWorkoutIdx }?.let { return it }
+        }
+        slots.firstOrNull { slot ->
+            selectedVariants["${slot.workoutIdx}_${slot.exerciseOrigIdx}"] == slot.variantIdx
+        }?.let { return it }
+        return slots.firstOrNull { it.variantIdx == 0 } ?: slots.first()
     }
 
     private fun buildVariantPersonalRecord(

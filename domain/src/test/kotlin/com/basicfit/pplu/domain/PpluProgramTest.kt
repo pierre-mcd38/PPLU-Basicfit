@@ -1,5 +1,6 @@
 package com.basicfit.pplu.domain
 
+import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.program.PpluProgram
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -267,5 +268,48 @@ class PpluProgramTest {
         assertEquals(120, upperPecIso.effectiveRestSec(upperPecIso.variants[0]))
         assertEquals(150, upperPecIso.effectiveRestSec(upperPecIso.variants[2]))
         assertEquals("2m30", upperPecIso.effectiveRest(upperPecIso.variants[2]))
+    }
+
+    @Test
+    fun canonicalExerciseIdsAreUniquePerWorkoutAndShareExact12CrossWorkoutExercises() {
+        val idRegex = Regex("^[a-z0-9_]+$")
+        PpluProgram.workouts.forEachIndexed { wIdx, workout ->
+            val idsInWorkout = mutableSetOf<String>()
+            workout.exercises.forEachIndexed { origIdx, ex ->
+                ex.variants.forEachIndexed { vIdx, variant ->
+                    assertTrue(
+                        "Variant ($wIdx,$origIdx,$vIdx) must have valid canonical id, got '${variant.id}'",
+                        idRegex.matches(variant.id)
+                    )
+                    assertTrue(
+                        "Duplicate canonical id '${variant.id}' inside workout $wIdx",
+                        idsInWorkout.add(variant.id)
+                    )
+                    assertEquals(variant.id, PpluProgram.canonicalExerciseId(wIdx, origIdx, vIdx))
+                }
+            }
+        }
+
+        val expectedShared = mapOf(
+            "incline_press_db" to listOf(RecordKey(0, 2, 1), RecordKey(3, 0, 0)),
+            "incline_press_smith" to listOf(RecordKey(0, 2, 2), RecordKey(3, 0, 2)),
+            "lateral_raise_cable" to listOf(RecordKey(0, 3, 0), RecordKey(3, 4, 1)),
+            "lateral_raise_machine" to listOf(RecordKey(0, 3, 1), RecordKey(3, 4, 0)),
+            "lateral_raise_db" to listOf(RecordKey(0, 3, 2), RecordKey(3, 4, 2)),
+            "triceps_overhead_rope" to listOf(RecordKey(0, 4, 0), RecordKey(3, 6, 2)),
+            "triceps_overhead_unilateral" to listOf(RecordKey(0, 4, 1), RecordKey(3, 6, 1)),
+            "triceps_pushdown_bar" to listOf(RecordKey(0, 5, 0), RecordKey(3, 6, 0)),
+            "pullups" to listOf(RecordKey(1, 0, 1), RecordKey(3, 1, 1)),
+            "lat_pulldown_unilateral" to listOf(RecordKey(1, 0, 2), RecordKey(3, 1, 2)),
+            "tbar_row_supported" to listOf(RecordKey(1, 2, 0), RecordKey(3, 3, 1)),
+            "wide_cable_row" to listOf(RecordKey(1, 2, 1), RecordKey(3, 3, 0))
+        )
+
+        val actualShared = PpluProgram.allCanonicalExerciseIds()
+            .filter { PpluProgram.slotsForExerciseId(it).size > 1 }
+            .associateWith { PpluProgram.slotsForExerciseId(it) }
+
+        assertEquals(66, PpluProgram.allCanonicalExerciseIds().size)
+        assertEquals(expectedShared, actualShared)
     }
 }

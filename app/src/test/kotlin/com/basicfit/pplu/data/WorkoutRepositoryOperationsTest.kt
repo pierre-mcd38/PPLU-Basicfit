@@ -80,7 +80,7 @@ class WorkoutRepositoryOperationsTest {
         assertTrue(toggleRes.nowDone)
 
         val midSnap = repository.getSnapshot()
-        val rec = requireNotNull(midSnap.records["0_0_0"])
+        val rec = midSnap.recordFor(0, 0, 0)
         assertEquals("72.5", rec.currentSets[0].kg)
         assertEquals("7", rec.currentSets[1].reps)
         assertEquals("Siège cran 3", rec.note)
@@ -101,7 +101,7 @@ class WorkoutRepositoryOperationsTest {
         repository.deleteSessionLog(createdLog.id)
         val afterDelete = repository.getSnapshot()
         assertTrue(afterDelete.sessionLogs.isEmpty())
-        assertEquals(1, afterDelete.records["0_0_0"]?.history?.size)
+        assertEquals(1, afterDelete.recordFor(0, 0, 0).history.size)
     }
 
     @Test
@@ -147,7 +147,7 @@ class WorkoutRepositoryOperationsTest {
         // 1. applyWeightToOpenSets updates only non-done sets
         val updatedCount = repository.applyWeightToOpenSets(0, 0, 0, "82.5")
         assertEquals(2, updatedCount)
-        val afterPlateApply = requireNotNull(repository.getSnapshot().records["0_0_0"])
+        val afterPlateApply = repository.getSnapshot().recordFor(0, 0, 0)
         assertEquals("80", afterPlateApply.currentSets[0].kg)
         assertTrue(afterPlateApply.currentSets[0].done)
         assertEquals("82.5", afterPlateApply.currentSets[1].kg)
@@ -156,10 +156,10 @@ class WorkoutRepositoryOperationsTest {
         // 2. clearCurrentSets -> restoreCurrentSets
         val previousSets = repository.clearCurrentSets(0, 0, 0)
         assertEquals("80", previousSets[0].kg)
-        assertTrue(requireNotNull(repository.getSnapshot().records["0_0_0"]).currentSets.all { it.kg.isEmpty() && !it.done })
+        assertTrue(repository.getSnapshot().recordFor(0, 0, 0).currentSets.all { it.kg.isEmpty() && !it.done })
 
         repository.restoreCurrentSets(0, 0, 0, previousSets)
-        val restoredSets = requireNotNull(repository.getSnapshot().records["0_0_0"]).currentSets
+        val restoredSets = repository.getSnapshot().recordFor(0, 0, 0).currentSets
         assertEquals(listOf(
             CurrentSetEntry("80", "8", true),
             CurrentSetEntry("82.5", "7", false),
@@ -169,10 +169,10 @@ class WorkoutRepositoryOperationsTest {
         // 3. deleteHistoryEntry -> insertHistoryEntry at exact index
         val removedHist = requireNotNull(repository.deleteHistoryEntry(0, 0, 0, 0))
         assertEquals("05/12/26", removedHist.date)
-        assertEquals(1, requireNotNull(repository.getSnapshot().records["0_0_0"]).history.size)
+        assertEquals(1, repository.getSnapshot().recordFor(0, 0, 0).history.size)
 
         repository.insertHistoryEntry(0, 0, 0, 0, removedHist)
-        val restoredHist = requireNotNull(repository.getSnapshot().records["0_0_0"]).history
+        val restoredHist = repository.getSnapshot().recordFor(0, 0, 0).history
         assertEquals(2, restoredHist.size)
         assertEquals("05/12/26", restoredHist[0].date)
         assertEquals(listOf(ArchivedSetEntry("77.5", "8")), restoredHist[0].sets)
@@ -218,13 +218,13 @@ class WorkoutRepositoryOperationsTest {
         val (applied, _) = repository.applyProgressionTarget(0, 0, 0, deload)
         assertTrue(applied)
 
-        val midRec = requireNotNull(repository.getSnapshot().records["0_0_0"])
+        val midRec = repository.getSnapshot().recordFor(0, 0, 0)
         assertEquals(EffortFeeling.TARGET, midRec.currentFeeling)
         assertEquals("60", midRec.currentSets[0].kg)
 
         val archiveRes = repository.archiveWorkoutSession(0, deload)
         assertTrue(requireNotNull(archiveRes.createdLog).isDeload)
-        val after = requireNotNull(repository.getSnapshot().records["0_0_0"])
+        val after = repository.getSnapshot().recordFor(0, 0, 0)
         assertEquals("01/12/26", after.lastDate)
         assertTrue(after.history.first().isDeload)
         assertEquals(EffortFeeling.TARGET, after.history.first().feeling)
@@ -238,34 +238,73 @@ class WorkoutRepositoryOperationsTest {
         )
 
         val dao = db.ppluDao()
-        val beforeOtherRecord = requireNotNull(dao.getExerciseRecord(1, 0, 0))
-        val beforeOtherHistory = dao.getHistoryForVariant(1, 0, 0)
+        val beforeOtherPerf = requireNotNull(dao.getExercisePerformance("lat_pulldown_machine"))
+        val beforeOtherHistory = dao.getHistoryForExercise("lat_pulldown_machine")
+        val beforeOtherDraft = requireNotNull(dao.getSlotDraft(1, 0, 0))
         val beforeOtherSessionState = requireNotNull(dao.getSessionState(1))
         val beforeOtherOrder = requireNotNull(dao.getWorkoutOrder(1))
-        val beforeUnselectedVariant = requireNotNull(dao.getExerciseRecord(0, 0, 1))
+        val beforeUnselectedVariant = requireNotNull(dao.getExercisePerformance("flat_bench_db"))
         assertEquals(2, beforeOtherHistory.size)
 
         val archiveRes = repository.archiveWorkoutSession(0)
         assertEquals(1, archiveRes.archivedExercisesCount)
         val createdLog = requireNotNull(archiveRes.createdLog)
 
-        // Target workout 0 is archived and its session_state is cleared
+        // Target workout 0 is archived, its session_state & draft are cleared
         assertEquals(null, dao.getSessionState(0))
-        val archived0 = requireNotNull(dao.getExerciseRecord(0, 0, 0))
-        assertTrue(archived0.currentSetsJson.contains("\"kg\":\"\""))
-        assertEquals(1, dao.getHistoryForVariant(0, 0, 0).size)
+        assertEquals(null, dao.getSlotDraft(0, 0, 0))
+        assertEquals(1, dao.getHistoryForExercise("chest_press_machine").size)
 
         // Unrelated workout 1 rows (including SQLite auto-generated history IDs) & unselected 0_0_1 are untouched
-        assertEquals(beforeOtherRecord, dao.getExerciseRecord(1, 0, 0))
-        assertEquals(beforeOtherHistory, dao.getHistoryForVariant(1, 0, 0))
+        assertEquals(beforeOtherPerf, dao.getExercisePerformance("lat_pulldown_machine"))
+        assertEquals(beforeOtherHistory, dao.getHistoryForExercise("lat_pulldown_machine"))
+        assertEquals(beforeOtherDraft, dao.getSlotDraft(1, 0, 0))
         assertEquals(beforeOtherSessionState, dao.getSessionState(1))
         assertEquals(beforeOtherOrder, dao.getWorkoutOrder(1))
-        assertEquals(beforeUnselectedVariant, dao.getExerciseRecord(0, 0, 1))
+        assertEquals(beforeUnselectedVariant, dao.getExercisePerformance("flat_bench_db"))
 
         val logs = dao.getSessionLogs()
         assertEquals(2, logs.size)
         assertTrue(logs.any { it.id == createdLog.id })
         assertTrue(logs.any { it.id == "1_3500000" })
+    }
+
+    @Test
+    fun sharedExerciseSharesDurableStateAndKeepsDraftsAndPulleyConsistentAcrossWorkouts() = runTest {
+        // Note edited in PUSH reflects immediately in UPPER (incline_press_db)
+        repository.updateNote(0, 2, 1, "Banc cran 3")
+        assertEquals("Banc cran 3", repository.getSnapshot().recordFor(3, 0, 0).note)
+
+        // Drafts & feelings remain completely independent between PUSH and UPPER
+        repository.updateSetMetric(0, 2, 1, 0, kg = "30", reps = "10")
+        repository.setCurrentFeeling(0, 2, 1, EffortFeeling.EASY)
+        repository.updateSetMetric(3, 0, 0, 0, kg = "34", reps = "8")
+        repository.setCurrentFeeling(3, 0, 0, EffortFeeling.FAILURE)
+
+        val beforeArchive = repository.getSnapshot()
+        assertEquals("30", beforeArchive.recordFor(0, 2, 1).currentSets[0].kg)
+        assertEquals(EffortFeeling.EASY, beforeArchive.recordFor(0, 2, 1).currentFeeling)
+        assertEquals("34", beforeArchive.recordFor(3, 0, 0).currentSets[0].kg)
+        assertEquals(EffortFeeling.FAILURE, beforeArchive.recordFor(3, 0, 0).currentFeeling)
+
+        // Archiving PUSH updates UPPER lastSets/history without wiping UPPER draft
+        repository.setVariant(0, 2, 1)
+        repository.archiveWorkoutSession(0)
+        val afterArchive = repository.getSnapshot()
+        assertEquals("30", afterArchive.recordFor(3, 0, 0).lastSets[0].kg)
+        assertEquals(1, afterArchive.recordFor(3, 0, 0).history.size)
+        assertEquals("34", afterArchive.recordFor(3, 0, 0).currentSets[0].kg)
+        assertEquals(EffortFeeling.FAILURE, afterArchive.recordFor(3, 0, 0).currentFeeling)
+
+        // Shared pulley ratio change converts sibling draft weights too (lateral_raise_cable: 0_3_0 & 3_4_1)
+        repository.updateSetMetric(0, 3, 0, 0, kg = "10", reps = "12")
+        repository.updateSetMetric(3, 4, 1, 0, kg = "12", reps = "10")
+        repository.setPulleyRatio(0, 3, 0, 2)
+        val afterPulley = repository.getSnapshot()
+        assertEquals(2, afterPulley.recordFor(0, 3, 0).pulleyRatio)
+        assertEquals(2, afterPulley.recordFor(3, 4, 1).pulleyRatio)
+        assertEquals("20", afterPulley.recordFor(0, 3, 0).currentSets[0].kg)
+        assertEquals("24", afterPulley.recordFor(3, 4, 1).currentSets[0].kg)
     }
 
     private val multiWorkoutSeedJson = """

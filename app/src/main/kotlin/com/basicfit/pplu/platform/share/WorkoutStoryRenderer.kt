@@ -12,7 +12,6 @@ import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.ExerciseDefinition
 import com.basicfit.pplu.domain.model.ExerciseRecord
-import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.model.WorkoutPlan
 import com.basicfit.pplu.domain.program.PpluProgram
 
@@ -105,8 +104,7 @@ internal object WorkoutStoryRenderer {
         order.forEachIndexed { posIdx, origIdx ->
             val ex = workout.exercises.getOrNull(origIdx) ?: return@forEachIndexed
             val vIdx = snapshot.selectedVariants["${safeIdx}_$origIdx"] ?: 0
-            val key = RecordKey(safeIdx, origIdx, vIdx).toStorageKey()
-            val rec = SetValidationEngine.normalizeRecord(snapshot.records[key], ex.numSets)
+            val rec = SetValidationEngine.normalizeRecord(snapshot.recordFor(safeIdx, origIdx, vIdx), ex.numSets)
             drawExerciseCard(
                 canvas = canvas,
                 spec = ExerciseCardDrawSpec(

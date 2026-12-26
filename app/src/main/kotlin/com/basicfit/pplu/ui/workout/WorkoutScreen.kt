@@ -57,7 +57,6 @@ import com.basicfit.pplu.domain.logic.WarmupCalculator
 import com.basicfit.pplu.domain.model.DeloadCompletionStatus
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
-import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.components.ExerciseCard
 import com.basicfit.pplu.ui.components.HistoryBottomSheet
@@ -345,11 +344,10 @@ fun WorkoutScreen(
         ) { posIdx, origIdx ->
             val ex = workout.exercises[origIdx]
             val vIdx = state.snapshot.selectedVariants["${wIdx}_$origIdx"] ?: 0
-            val key = RecordKey(wIdx, origIdx, vIdx).toStorageKey()
-            val rec = SetValidationEngine.normalizeRecord(state.snapshot.records[key], ex.numSets)
+            val rec = SetValidationEngine.normalizeRecord(state.snapshot.recordFor(wIdx, origIdx, vIdx), ex.numSets)
             val variantHasHistory = ex.variants.indices.map { idx ->
-                val vRec = state.snapshot.records[RecordKey(wIdx, origIdx, idx).toStorageKey()]
-                vRec != null && (vRec.history.isNotEmpty() || vRec.lastSets.any { it.kg.isNotBlank() || it.reps.isNotBlank() })
+                val vRec = state.snapshot.recordFor(wIdx, origIdx, idx)
+                vRec.history.isNotEmpty() || vRec.lastSets.any { it.kg.isNotBlank() || it.reps.isNotBlank() }
             }
 
             ExerciseCard(
@@ -441,7 +439,7 @@ fun WorkoutScreen(
         val variant = ex?.variants?.getOrNull(target.variantIdx)
         if (ex != null && variant != null) {
             val rec = SetValidationEngine.normalizeRecord(
-                state.snapshot.records[RecordKey(target.workoutIdx, target.origIdx, target.variantIdx).toStorageKey()],
+                state.snapshot.recordFor(target.workoutIdx, target.origIdx, target.variantIdx),
                 ex.numSets
             )
             val plan = WarmupCalculator.computeWarmupPlan(
@@ -467,7 +465,7 @@ fun WorkoutScreen(
         val variant = ex?.variants?.getOrNull(target.variantIdx)
         if (ex != null && variant != null) {
             val rec = SetValidationEngine.normalizeRecord(
-                state.snapshot.records[RecordKey(target.workoutIdx, target.origIdx, target.variantIdx).toStorageKey()],
+                state.snapshot.recordFor(target.workoutIdx, target.origIdx, target.variantIdx),
                 ex.numSets
             )
             val barCategory = PlateCalculator.barCategoryFor(variant)
@@ -494,7 +492,7 @@ fun WorkoutScreen(
         val variant = ex?.variants?.getOrNull(target.variantIdx)
         if (ex != null && variant != null) {
             val rec = SetValidationEngine.normalizeRecord(
-                state.snapshot.records[RecordKey(target.workoutIdx, target.origIdx, target.variantIdx).toStorageKey()],
+                state.snapshot.recordFor(target.workoutIdx, target.origIdx, target.variantIdx),
                 ex.numSets
             )
             HistoryBottomSheet(
@@ -604,7 +602,7 @@ private fun WorkoutQuickJumpBar(
             val ex = workout.exercises[origIdx]
             val vIdx = snapshot.selectedVariants["${workoutIdx}_$origIdx"] ?: 0
             val rec = SetValidationEngine.normalizeRecord(
-                snapshot.records[RecordKey(workoutIdx, origIdx, vIdx).toStorageKey()],
+                snapshot.recordFor(workoutIdx, origIdx, vIdx),
                 ex.numSets
             )
             val activeSets = SetValidationEngine.effectiveNumSets(ex, deloadConfig)

@@ -30,7 +30,6 @@ import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
-import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
@@ -87,8 +86,7 @@ fun CondensedScreenMode(
             val ex = workout.exercises[origIdx]
             val vIdx = snapshot.selectedVariants["${workoutIdx}_$origIdx"] ?: 0
             val variant = ex.variants.getOrNull(vIdx) ?: ex.variants.first()
-            val key = RecordKey(workoutIdx, origIdx, vIdx).toStorageKey()
-            val rec = SetValidationEngine.normalizeRecord(snapshot.records[key], ex.numSets)
+            val rec = SetValidationEngine.normalizeRecord(snapshot.recordFor(workoutIdx, origIdx, vIdx), ex.numSets)
 
             val isPulley = PulleyCalculator.isPulleyVariant(variant)
             val curRatio = if (isPulley) PulleyCalculator.normalizeRatio(rec.pulleyRatio) else 1

@@ -125,7 +125,7 @@ class AutoBackupManagerTest {
         val targetFile = File(tempDir, AutoBackupManager.AUTO_BACKUP_FILENAME)
         assertTrue(targetFile.exists())
         val parsed1 = BackupMigrator.parseAndPrepareImport(targetFile.readText()).getOrThrow()
-        assertEquals("Note test 1", parsed1.snapshot.records["0_0_0"]?.note)
+        assertEquals("Note test 1", parsed1.snapshot.recordFor(0, 0, 0).note)
 
         // Second backup updates the existing file in place without creating duplicates
         repository.updateNote(0, 0, 0, "Note test 2")
@@ -133,7 +133,7 @@ class AutoBackupManagerTest {
         assertTrue("Second backup failed: ${secondRes.exceptionOrNull()}", secondRes.isSuccess)
         assertEquals(1, tempDir.listFiles()?.size)
         val parsed2 = BackupMigrator.parseAndPrepareImport(targetFile.readText()).getOrThrow()
-        assertEquals("Note test 2", parsed2.snapshot.records["0_0_0"]?.note)
+        assertEquals("Note test 2", parsed2.snapshot.recordFor(0, 0, 0).note)
 
         val settings = preferencesStore.autoBackupSettings.first()
         assertNull(settings.lastError)

@@ -9,7 +9,8 @@ data class ExerciseVariant(
     val bio: String,
     val shortLabel: String = "",
     val rest: String? = null,
-    val restSec: Int? = null
+    val restSec: Int? = null,
+    val id: String = ""
 ) {
     fun displayTabLabel(index: Int): String =
         shortLabel.ifBlank { if (index == 0) "Principal" else "Variante V$index" }

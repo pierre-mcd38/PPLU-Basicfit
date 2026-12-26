@@ -43,7 +43,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.basicfit.pplu.BuildConfig
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
-import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.model.VariantPersonalRecord
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
@@ -313,7 +312,7 @@ fun SystemScreen(
         val variant = ex?.variants?.getOrNull(pr.variantIdx)
         if (ex != null && variant != null) {
             val rec = SetValidationEngine.normalizeRecord(
-                state.snapshot.records[RecordKey(pr.workoutIdx, pr.exerciseOrigIdx, pr.variantIdx).toStorageKey()],
+                state.snapshot.recordFor(pr.workoutIdx, pr.exerciseOrigIdx, pr.variantIdx),
                 ex.numSets
             )
             HistoryBottomSheet(

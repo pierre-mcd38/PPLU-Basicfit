@@ -6,12 +6,14 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.basicfit.pplu.data.local.entities.BackupMetadataEntity
-import com.basicfit.pplu.data.local.entities.ExerciseRecordEntity
-import com.basicfit.pplu.data.local.entities.HistoryEntryEntity
+import com.basicfit.pplu.data.local.entities.ExerciseHistoryEntryEntity
+import com.basicfit.pplu.data.local.entities.ExercisePerformanceEntity
 import com.basicfit.pplu.data.local.entities.SelectedVariantEntity
 import com.basicfit.pplu.data.local.entities.SessionStateEntity
 import com.basicfit.pplu.data.local.entities.WorkoutOrderEntity
 import com.basicfit.pplu.data.local.entities.WorkoutSessionLogEntity
+import com.basicfit.pplu.data.local.entities.WorkoutSlotDraftEntity
+import com.basicfit.pplu.domain.model.RecordKey
 import kotlinx.coroutines.flow.Flow
 
 data class RoomSnapshotBundle(
@@ -19,16 +21,15 @@ data class RoomSnapshotBundle(
     val workoutOrders: List<WorkoutOrderEntity>,
     val selectedVariants: List<SelectedVariantEntity>,
     val sessionStates: List<SessionStateEntity>,
-    val exerciseRecords: List<ExerciseRecordEntity>,
-    val historyEntries: List<HistoryEntryEntity>,
+    val exercisePerformances: List<ExercisePerformanceEntity>,
+    val historyEntries: List<ExerciseHistoryEntryEntity>,
+    val slotDrafts: List<WorkoutSlotDraftEntity>,
     val sessionLogs: List<WorkoutSessionLogEntity> = emptyList()
 )
 
-data class VariantHistoryReplacement(
-    val workoutIdx: Int,
-    val origIdx: Int,
-    val variantIdx: Int,
-    val entries: List<HistoryEntryEntity>
+data class ExerciseHistoryReplacement(
+    val exerciseId: String,
+    val entries: List<ExerciseHistoryEntryEntity>
 )
 
 @Dao
@@ -46,11 +47,14 @@ interface PpluDao {
     @Query("SELECT * FROM session_state")
     fun observeSessionStates(): Flow<List<SessionStateEntity>>
 
-    @Query("SELECT * FROM exercise_record")
-    fun observeExerciseRecords(): Flow<List<ExerciseRecordEntity>>
+    @Query("SELECT * FROM exercise_performance")
+    fun observeExercisePerformances(): Flow<List<ExercisePerformanceEntity>>
 
-    @Query("SELECT * FROM history_entry ORDER BY workout_idx ASC, exercise_orig_idx ASC, variant_idx ASC, sort_order ASC")
-    fun observeHistoryEntries(): Flow<List<HistoryEntryEntity>>
+    @Query("SELECT * FROM exercise_history_entry ORDER BY exercise_id ASC, sort_order ASC")
+    fun observeHistoryEntries(): Flow<List<ExerciseHistoryEntryEntity>>
+
+    @Query("SELECT * FROM workout_slot_draft")
+    fun observeSlotDrafts(): Flow<List<WorkoutSlotDraftEntity>>
 
     @Query("SELECT * FROM workout_session_log ORDER BY completed_at_ms DESC")
     fun observeSessionLogs(): Flow<List<WorkoutSessionLogEntity>>
@@ -73,17 +77,23 @@ interface PpluDao {
     @Query("SELECT * FROM session_state WHERE workout_idx = :workoutIdx")
     suspend fun getSessionState(workoutIdx: Int): SessionStateEntity?
 
-    @Query("SELECT * FROM exercise_record")
-    suspend fun getExerciseRecords(): List<ExerciseRecordEntity>
+    @Query("SELECT * FROM exercise_performance")
+    suspend fun getExercisePerformances(): List<ExercisePerformanceEntity>
 
-    @Query("SELECT * FROM exercise_record WHERE workout_idx = :workoutIdx AND exercise_orig_idx = :origIdx AND variant_idx = :variantIdx")
-    suspend fun getExerciseRecord(workoutIdx: Int, origIdx: Int, variantIdx: Int): ExerciseRecordEntity?
+    @Query("SELECT * FROM exercise_performance WHERE exercise_id = :exerciseId")
+    suspend fun getExercisePerformance(exerciseId: String): ExercisePerformanceEntity?
 
-    @Query("SELECT * FROM history_entry ORDER BY workout_idx ASC, exercise_orig_idx ASC, variant_idx ASC, sort_order ASC")
-    suspend fun getHistoryEntries(): List<HistoryEntryEntity>
+    @Query("SELECT * FROM exercise_history_entry ORDER BY exercise_id ASC, sort_order ASC")
+    suspend fun getHistoryEntries(): List<ExerciseHistoryEntryEntity>
 
-    @Query("SELECT * FROM history_entry WHERE workout_idx = :workoutIdx AND exercise_orig_idx = :origIdx AND variant_idx = :variantIdx ORDER BY sort_order ASC")
-    suspend fun getHistoryForVariant(workoutIdx: Int, origIdx: Int, variantIdx: Int): List<HistoryEntryEntity>
+    @Query("SELECT * FROM exercise_history_entry WHERE exercise_id = :exerciseId ORDER BY sort_order ASC")
+    suspend fun getHistoryForExercise(exerciseId: String): List<ExerciseHistoryEntryEntity>
+
+    @Query("SELECT * FROM workout_slot_draft")
+    suspend fun getSlotDrafts(): List<WorkoutSlotDraftEntity>
+
+    @Query("SELECT * FROM workout_slot_draft WHERE workout_idx = :workoutIdx AND exercise_orig_idx = :origIdx AND variant_idx = :variantIdx")
+    suspend fun getSlotDraft(workoutIdx: Int, origIdx: Int, variantIdx: Int): WorkoutSlotDraftEntity?
 
     @Query("SELECT * FROM workout_session_log ORDER BY completed_at_ms DESC")
     suspend fun getSessionLogs(): List<WorkoutSessionLogEntity>
@@ -113,16 +123,25 @@ interface PpluDao {
     suspend fun deleteSessionState(workoutIdx: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertExerciseRecord(entity: ExerciseRecordEntity)
+    suspend fun upsertExercisePerformance(entity: ExercisePerformanceEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertExerciseRecords(entities: List<ExerciseRecordEntity>)
+    suspend fun upsertExercisePerformances(entities: List<ExercisePerformanceEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertHistoryEntries(entities: List<HistoryEntryEntity>)
+    suspend fun insertHistoryEntries(entities: List<ExerciseHistoryEntryEntity>)
 
-    @Query("DELETE FROM history_entry WHERE workout_idx = :workoutIdx AND exercise_orig_idx = :origIdx AND variant_idx = :variantIdx")
-    suspend fun deleteHistoryForVariant(workoutIdx: Int, origIdx: Int, variantIdx: Int)
+    @Query("DELETE FROM exercise_history_entry WHERE exercise_id = :exerciseId")
+    suspend fun deleteHistoryForExercise(exerciseId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSlotDraft(entity: WorkoutSlotDraftEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSlotDrafts(entities: List<WorkoutSlotDraftEntity>)
+
+    @Query("DELETE FROM workout_slot_draft WHERE workout_idx = :workoutIdx AND exercise_orig_idx = :origIdx AND variant_idx = :variantIdx")
+    suspend fun deleteSlotDraft(workoutIdx: Int, origIdx: Int, variantIdx: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSessionLog(entity: WorkoutSessionLogEntity)
@@ -145,11 +164,14 @@ interface PpluDao {
     @Query("DELETE FROM session_state")
     suspend fun clearSessionStates()
 
-    @Query("DELETE FROM exercise_record")
-    suspend fun clearExerciseRecords()
+    @Query("DELETE FROM exercise_performance")
+    suspend fun clearExercisePerformances()
 
-    @Query("DELETE FROM history_entry")
+    @Query("DELETE FROM exercise_history_entry")
     suspend fun clearHistoryEntries()
+
+    @Query("DELETE FROM workout_slot_draft")
+    suspend fun clearSlotDrafts()
 
     @Query("DELETE FROM workout_session_log")
     suspend fun clearSessionLogs()
@@ -160,19 +182,18 @@ interface PpluDao {
         workoutOrders = getWorkoutOrders(),
         selectedVariants = getSelectedVariants(),
         sessionStates = getSessionStates(),
-        exerciseRecords = getExerciseRecords(),
+        exercisePerformances = getExercisePerformances(),
         historyEntries = getHistoryEntries(),
+        slotDrafts = getSlotDrafts(),
         sessionLogs = getSessionLogs()
     )
 
     @Transaction
-    suspend fun replaceHistoryForVariant(
-        workoutIdx: Int,
-        origIdx: Int,
-        variantIdx: Int,
-        entries: List<HistoryEntryEntity>
+    suspend fun replaceHistoryForExercise(
+        exerciseId: String,
+        entries: List<ExerciseHistoryEntryEntity>
     ) {
-        deleteHistoryForVariant(workoutIdx, origIdx, variantIdx)
+        deleteHistoryForExercise(exerciseId)
         if (entries.isNotEmpty()) {
             insertHistoryEntries(entries)
         }
@@ -181,19 +202,23 @@ interface PpluDao {
     @Transaction
     suspend fun archiveSessionTargeted(
         workoutIdx: Int,
-        updatedRecords: List<ExerciseRecordEntity>,
-        historyReplacements: List<VariantHistoryReplacement>,
+        updatedPerformances: List<ExercisePerformanceEntity>,
+        historyReplacements: List<ExerciseHistoryReplacement>,
+        clearedDraftKeys: List<RecordKey>,
         sessionLog: WorkoutSessionLogEntity,
         metadata: BackupMetadataEntity
     ) {
-        if (updatedRecords.isNotEmpty()) {
-            upsertExerciseRecords(updatedRecords)
+        if (updatedPerformances.isNotEmpty()) {
+            upsertExercisePerformances(updatedPerformances)
         }
         historyReplacements.forEach { replacement ->
-            deleteHistoryForVariant(replacement.workoutIdx, replacement.origIdx, replacement.variantIdx)
+            deleteHistoryForExercise(replacement.exerciseId)
             if (replacement.entries.isNotEmpty()) {
                 insertHistoryEntries(replacement.entries)
             }
+        }
+        clearedDraftKeys.forEach { key ->
+            deleteSlotDraft(key.workoutIdx, key.exerciseOrigIdx, key.variantIdx)
         }
         upsertSessionLog(sessionLog)
         deleteSessionState(workoutIdx)
@@ -203,8 +228,9 @@ interface PpluDao {
     @Transaction
     suspend fun replaceAllSnapshot(bundle: RoomSnapshotBundle) {
         clearSessionLogs()
+        clearSlotDrafts()
         clearHistoryEntries()
-        clearExerciseRecords()
+        clearExercisePerformances()
         clearSessionStates()
         clearSelectedVariants()
         clearWorkoutOrders()
@@ -214,8 +240,9 @@ interface PpluDao {
         if (bundle.workoutOrders.isNotEmpty()) upsertWorkoutOrders(bundle.workoutOrders)
         if (bundle.selectedVariants.isNotEmpty()) upsertSelectedVariants(bundle.selectedVariants)
         if (bundle.sessionStates.isNotEmpty()) upsertSessionStates(bundle.sessionStates)
-        if (bundle.exerciseRecords.isNotEmpty()) upsertExerciseRecords(bundle.exerciseRecords)
+        if (bundle.exercisePerformances.isNotEmpty()) upsertExercisePerformances(bundle.exercisePerformances)
         if (bundle.historyEntries.isNotEmpty()) insertHistoryEntries(bundle.historyEntries)
+        if (bundle.slotDrafts.isNotEmpty()) upsertSlotDrafts(bundle.slotDrafts)
         if (bundle.sessionLogs.isNotEmpty()) upsertSessionLogs(bundle.sessionLogs)
     }
 }

@@ -10,6 +10,7 @@ import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.HistoryEntry
+import com.basicfit.pplu.domain.model.ProgressionAdvice
 import com.basicfit.pplu.domain.program.PpluProgram
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -181,7 +182,7 @@ class SetValidationEngineTest {
         )
         assertEquals(1, result.archivedExercisesCount)
         assertNull(result.updatedSnapshot.sessionStartTimes["1"])
-        val rec = requireNotNull(result.updatedSnapshot.records["1_0_2"])
+        val rec = result.updatedSnapshot.recordFor(1, 0, 2)
         assertEquals("09/12/26", rec.lastDate)
         assertEquals(2, rec.lastPulleyRatio)
         assertEquals(1, rec.history.size)
@@ -327,7 +328,7 @@ class SetValidationEngineTest {
             nowMs = 1765300000000L,
             deload = deload
         )
-        val rec = requireNotNull(res.updatedSnapshot.records["0_0_0"])
+        val rec = res.updatedSnapshot.recordFor(0, 0, 0)
         // Reference lastSets/lastDate/lastFeeling kept intact during Deload
         assertEquals(refLast, rec.lastSets)
         assertEquals("01/12/26", rec.lastDate)
@@ -505,5 +506,67 @@ class SetValidationEngineTest {
             0
         )
         assertEquals(180, resBulgarian.restSec)
+    }
+
+    @Test
+    fun archivingPushSharedExerciseUpdatesUpperPerformanceWithoutTouchingUpperDraft() {
+        val snapshot = BackupMigrator.normalize(
+            BackupMigrator.createEmptySnapshot().copy(
+                selectedVariants = mapOf("0_2" to 1, "3_0" to 0),
+                records = mapOf(
+                    "0_2_1" to ExerciseRecord(
+                        currentSets = listOf(
+                            CurrentSetEntry("32", "10", true),
+                            CurrentSetEntry("32", "10", true),
+                            CurrentSetEntry("32", "10", true)
+                        ),
+                        currentFeeling = EffortFeeling.EASY,
+                        note = "Banc 30°"
+                    ),
+                    "3_0_0" to ExerciseRecord(
+                        currentSets = listOf(
+                            CurrentSetEntry("34", "8", false),
+                            CurrentSetEntry("", "", false),
+                            CurrentSetEntry("", "", false)
+                        ),
+                        currentFeeling = EffortFeeling.TARGET
+                    )
+                )
+            )
+        )
+
+        val archived = SetValidationEngine.archiveWorkoutSession(
+            snapshot = snapshot,
+            workoutIdx = 0,
+            todayDateLabel = "15/12/26",
+            nowMs = 1765800000000L
+        )
+        val updated = archived.updatedSnapshot
+
+        // PUSH slot draft is cleared, durable performance updated
+        val pushAfter = updated.recordFor(0, 2, 1)
+        assertTrue(pushAfter.currentSets.all { it.kg.isEmpty() && !it.done })
+        assertEquals("15/12/26", pushAfter.lastDate)
+        assertEquals("32", pushAfter.lastSets[0].kg)
+        assertEquals(0, pushAfter.history.single().workoutIdx)
+
+        // UPPER slot immediately sees PUSH performance, history, PR & advice, while keeping its own draft!
+        val upperAfter = updated.recordFor(3, 0, 0)
+        assertEquals("15/12/26", upperAfter.lastDate)
+        assertEquals("32", upperAfter.lastSets[0].kg)
+        assertEquals(1, upperAfter.history.size)
+        assertEquals("Banc 30°", upperAfter.note)
+        assertEquals("34", upperAfter.currentSets[0].kg)
+        assertEquals(EffortFeeling.TARGET, upperAfter.currentFeeling)
+
+        val advice = requireNotNull(
+            ProgressionEngine.getAdvice(
+                PpluProgram.exerciseAt(3, 0)!!,
+                PpluProgram.variantAt(3, 0, 0),
+                upperAfter
+            )
+        )
+        assertTrue(advice is ProgressionAdvice.UpWeight)
+        assertTrue((advice as ProgressionAdvice.UpWeight).text.contains("34.5"))
     }
 }
