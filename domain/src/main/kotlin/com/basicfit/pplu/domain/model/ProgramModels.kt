@@ -47,21 +47,24 @@ enum class TrainingProgram(
     val displayName: String,
     val shortBadge: String,
     val sessionsSummary: String,
-    val balanceSummary: String
+    val balanceSummary: String,
+    val exportTag: String
 ) {
     PPL_U(
         id = "ppl_u",
         displayName = "PPL + U",
         shortBadge = "PPL + U",
         sessionsSummary = "Push • Pull • Legs • Upper",
-        balanceSummary = "3 séances haut • 1 séance bas • 78 séries/sem."
+        balanceSummary = "3 séances haut • 1 séance bas • 78 séries/sem.",
+        exportTag = "PPLU"
     ),
     UL_UL(
         id = "ul_ul",
         displayName = "UL + UL",
         shortBadge = "UL + UL",
         sessionsSummary = "Upper A • Lower A • Upper B • Lower B",
-        balanceSummary = "2 séances haut • 2 séances bas • 75 séries/sem."
+        balanceSummary = "2 séances haut • 2 séances bas • 75 séries/sem.",
+        exportTag = "ULUL"
     );
 
     companion object {
@@ -81,8 +84,11 @@ data class WorkoutPlan(
     val title: String,
     val subtitle: String,
     val exercises: List<ExerciseDefinition>,
-    val compactCode: String = ""
-)
+    val compactCode: String = "",
+    val widgetLabel: String = ""
+) {
+    fun displayWidgetLabel(): String = widgetLabel.ifBlank { shortTab }
+}
 
 /**
  * Regroupe les séances (indices globaux) et le volume cible d'un programme donné.

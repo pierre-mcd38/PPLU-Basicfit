@@ -12,6 +12,7 @@ import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.ExerciseDefinition
 import com.basicfit.pplu.domain.model.ExerciseRecord
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutPlan
 import com.basicfit.pplu.domain.program.PpluProgram
 
@@ -93,7 +94,7 @@ internal object WorkoutStoryRenderer {
             topGlowBottom = 900f
         )
         drawTopAccentBar(canvas, 10f)
-        drawWorkoutHeader(canvas, workout)
+        drawWorkoutHeader(canvas, workout, PpluProgram.programForWorkoutIdx(safeIdx))
 
         val count = order.size.coerceAtLeast(1)
         val startY = 128f
@@ -122,13 +123,22 @@ internal object WorkoutStoryRenderer {
         return bitmap
     }
 
-    private fun drawWorkoutHeader(canvas: Canvas, workout: WorkoutPlan) {
+    private fun drawWorkoutHeader(canvas: Canvas, workout: WorkoutPlan, program: TrainingProgram) {
+        val badgeLeftX = drawPillBadge(
+            canvas = canvas,
+            label = program.displayName,
+            rightX = 1044f,
+            centerY = 54f,
+            bgColor = StoryCanvasColors.PRIMARY_CONTAINER,
+            borderColor = StoryCanvasColors.PRIMARY,
+            textColor = StoryCanvasColors.PRIMARY_LIGHT
+        )
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = StoryCanvasColors.TEXT_PRIMARY
             textSize = 40f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText(workout.title, 44f, 68f, titlePaint)
+        drawEllipsizedText(canvas, workout.title, 44f, 68f, (badgeLeftX - 60f).coerceAtLeast(100f), titlePaint)
 
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = StoryCanvasColors.TEXT_SECONDARY

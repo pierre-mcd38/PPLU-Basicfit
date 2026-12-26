@@ -165,9 +165,16 @@ class HealthConnectManagerTest {
         assertEquals("PPLU — LEGS", inserted.single().title)
         assertEquals("pplu_session_2_1765450000000", inserted.single().metadata.clientRecordId)
 
+        val ululLog = sampleLog(id = "4_1765450000001", workoutIdx = 4, durationMin = 60, totalVolumeKg = 8100.0, prCount = 0)
+        val ululRes = manager.exportSession(ululLog, onlyIfAutoEnabled = true)
+        assertTrue(ululRes.isSuccess)
+        assertEquals(2, inserted.size)
+        assertEquals("ULUL — UPPER A", inserted.last().title)
+        assertEquals("pplu_session_4_1765450000001", inserted.last().metadata.clientRecordId)
+
         val settings = preferencesStore.healthConnectSettings.first()
         assertNull(settings.lastError)
-        assertEquals("2_1765450000000", settings.lastExportedLogId)
+        assertEquals("4_1765450000001", settings.lastExportedLogId)
         assertTrue(settings.lastExportAtMs > 0L)
     }
 

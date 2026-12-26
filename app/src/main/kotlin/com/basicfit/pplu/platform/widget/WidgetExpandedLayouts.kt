@@ -360,7 +360,8 @@ internal fun WorkoutPillsRow(
                 isNext -> Color(0xFFB5ADFF)
                 else -> Color(0xFF64748B)
             }
-            val pillText = if (isDone) "✓ ${workout.shortTab}" else workout.shortTab
+            val pillLabel = workout.displayWidgetLabel()
+            val pillText = if (isDone) "✓ $pillLabel" else pillLabel
             Box(
                 modifier = GlanceModifier
                     .defaultWeight()

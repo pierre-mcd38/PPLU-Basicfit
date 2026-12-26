@@ -7,7 +7,7 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 ## 🎯 Fonctionnalités
 
 ### Entraînement en salle (une main)
-- **Multi-programmes (PPL + U & UL + UL) + reprise intelligente** : bascule libre depuis *Système → Réglages* entre **PPL + U** (*Push / Pull / Legs / Upper* — 78 séries) et **UL + UL** (*Upper A / Lower A / Upper B / Lower B* — 75 séries) sans perte de données ni de flamme, avec partage automatique des charges, historiques, notes et records sur tous les exercices communs. La barre de navigation du bas s'adapte dynamiquement au nombre de séances (3, 4, 5 ou plus). Ouverture sur la séance active ou suivante du programme actif, plus **raccourcis directs** depuis l'icône Android.
+- **Multi-programmes (PPL + U & UL + UL) + reprise intelligente** : bascule libre depuis *Système → Réglages* entre **PPL + U** (*Push / Pull / Legs / Upper* — 78 séries) et **UL + UL** (*Upper A / Lower A / Upper B / Lower B* — 75 séries) sans perte de données ni de flamme, avec partage automatique des charges, historiques, notes et records sur tous les exercices communs. La barre de navigation du bas s'adapte dynamiquement au nombre de séances (3, 4, 5 ou plus). Ouverture sur la séance active ou suivante du programme actif, plus **raccourcis dynamiques** sur l'icône Android synchronisés automatiquement avec le programme choisi.
 - **Barre d'accès rapide & repli intelligent** : pastilles numérotées (`1` à `7`) pour voir l'avancement et sauter à un exercice, avec repli automatique en bandeau compact dès que toutes ses séries sont validées.
 - **Saisie rapide sans friction** : champs `KG` / `REPS` avec boutons `−` / `+` (`±1 kg` partout, `±1` rep), pré-remplissage en gris des séries suivantes (poids et répétitions), validation tout-en-un `✓` (auto-complétion + lancement auto du repos) et annulation rapide (*Undo*).
 - **3 variantes par exercice nommées par équipement** : bascule instantanée (*Machine*, *Haltères*, *Poulie*, *Guidé*…) avec repère d'historique, charges, notes et temps de repos adaptés.
@@ -21,11 +21,11 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 
 ### Chrono natif, Widgets & Santé Connect
 - **Chronomètre natif & Samsung Now Bar** : pilule flottante et service Android compatible **Live Updates / Now Bar** (One UI 8+, Android 16) avec contrôles épurés (`Pause / Reprendre`, `Arrêter`), maintien de l'écran actif, réglages indépendants **Son**, **Vibration**, **Notification de fin** et **Chrono en direct / Now Bar** (en plus de la **pré-alerte -10 s** bip média + vibration prioritaire).
-- **Widgets d'écran d'accueil adaptatifs** : Express (`4×1`), Flamme (`2×2`), Standard (`4×2`) et QG (`4×3`).
-- **Health Connect** : synchronisation optionnelle des séances terminées vers Santé Connect.
+- **Widgets d'écran d'accueil adaptatifs** : Express (`4×1`), Flamme (`2×2`), Standard (`4×2`) et QG (`4×3`), rafraîchis immédiatement au changement de programme. Pastilles de rotation et bouton principal synchronisés sur le programme actif (`PUSH / PULL / LEGS / UPPER` ou `UP A / LOW A / UP B / LOW B`), tandis que les flammes, l'avancement de la semaine et le tonnage 7 jours restent calculés globalement sur les deux programmes.
+- **Health Connect** : synchronisation optionnelle des séances terminées vers Santé Connect avec le vrai nom du programme et de la séance (ex. `PPLU — PUSH`, `ULUL — UPPER A`).
 
 ### Bilan, Partage & Sauvegarde locale
-- **Récapitulatif & Story 9:16** : bilan de fin de séance et fiche **PNG HD (`1080×1920`)** prête à partager.
+- **Récapitulatif & Story 9:16** : bilan de fin de séance et fiche **PNG HD (`1080×1920`)** prête à partager (fiche seule ou pack du programme actif), avec badge et titre fidèles au programme d'origine de chaque séance.
 - **100 % local & portable** : base Room v5 + DataStore (incluant le programme actif), performances durables **partagées par identifiant canonique d'exercice** (avec brouillons de séance isolés), export/import `.json` v9 incluant le programme actif (100 % rétrocompatible `v5`/`v6`/`v7`/`v8` et anciennes `v9`, ouvertes par défaut en `PPL + U`), auto-sauvegarde SAF configurable et réinitialisation propre (avec export JSON préalable et double confirmation).
 
 ---

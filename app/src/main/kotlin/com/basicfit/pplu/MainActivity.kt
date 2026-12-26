@@ -91,6 +91,7 @@ import com.basicfit.pplu.ui.workout.WorkoutViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
 
@@ -196,7 +197,8 @@ private fun PpluRootScreen(
             autoBackupManager = container.autoBackupManager,
             healthConnectManager = container.healthConnectManager,
             timerController = container.restTimerController,
-            onWidgetRefresh = { container.refreshWidgets() }
+            onWidgetRefresh = { container.refreshWidgets() },
+            onShortcutsSync = { program -> container.syncAppShortcuts(program) }
         )
     )
 
@@ -220,15 +222,18 @@ private fun PpluRootScreen(
     val safeWorkoutTabIdx = activeWorkoutTabIdx.coerceIn(0, programIndices.lastIndex.coerceAtLeast(0))
     val currentWorkoutIdx = programIndices[safeWorkoutTabIdx]
 
-    LaunchedEffect(deepLinkTarget, programIndices) {
+    LaunchedEffect(deepLinkTarget) {
         val target = deepLinkTarget ?: return@LaunchedEffect
         if (target.first != handledDeepLinkId) {
             handledDeepLinkId = target.first
             initializedTab = true
             isSystemTabSelected = false
-            val mappedPos = programIndices.indexOf(target.second).takeIf { it >= 0 }
-                ?: target.second.coerceIn(0, programIndices.lastIndex)
-            val resolvedGlobalIdx = programIndices[mappedPos]
+            val latestIndices = PpluProgram.workoutIndicesFor(
+                container.preferencesStore.activeProgram.first()
+            )
+            val mappedPos = latestIndices.indexOf(target.second).takeIf { it >= 0 }
+                ?: target.second.coerceIn(0, latestIndices.lastIndex)
+            val resolvedGlobalIdx = latestIndices[mappedPos]
             activeWorkoutTabIdx = mappedPos
             workoutVm.selectWorkout(resolvedGlobalIdx)
             workoutVm.persistSelectedTab(mappedPos)

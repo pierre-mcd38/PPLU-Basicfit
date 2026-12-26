@@ -4,14 +4,17 @@ import android.app.Application
 import com.basicfit.pplu.data.local.PpluDatabase
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.platform.health.HealthConnectManager
 import com.basicfit.pplu.platform.share.AutoBackupManager
+import com.basicfit.pplu.platform.shortcut.AppShortcutUpdater
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.platform.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class AppContainer(private val application: Application) {
@@ -29,6 +32,10 @@ class AppContainer(private val application: Application) {
     fun refreshWidgets() {
         WidgetUpdater.requestRefresh(application)
     }
+
+    fun syncAppShortcuts(program: TrainingProgram) {
+        AppShortcutUpdater.syncShortcuts(application, program)
+    }
 }
 
 class PpluApplication : Application() {
@@ -43,6 +50,10 @@ class PpluApplication : Application() {
         container = AppContainer(this)
         appScope.launch {
             runCatching { container.preferencesStore.syncTimerAlertMirror() }
+            runCatching {
+                val activeProgram = container.preferencesStore.activeProgram.first()
+                container.syncAppShortcuts(activeProgram)
+            }
         }
     }
 }

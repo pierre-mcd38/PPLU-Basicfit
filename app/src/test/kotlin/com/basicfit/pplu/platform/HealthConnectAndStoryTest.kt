@@ -1,7 +1,9 @@
 package com.basicfit.pplu.platform
 
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.model.SessionPrHighlight
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.health.HealthConnectManager
 import com.basicfit.pplu.platform.share.AndroidFileTransfer
@@ -54,6 +56,15 @@ class HealthConnectAndStoryTest {
             fallbackRecord.startTime
         )
         assertEquals("PPLU — PULL", fallbackRecord.title)
+
+        val ululUpperA = logWithDuration.copy(id = "4_$completedMs", workoutIdx = 4)
+        val ululUpperARecord = HealthConnectManager.buildExerciseSessionRecord(ululUpperA, ZoneOffset.UTC)
+        assertEquals("ULUL — UPPER A", ululUpperARecord.title)
+        assertEquals("pplu_session_4_$completedMs", ululUpperARecord.metadata.clientRecordId)
+
+        val ululLowerB = logWithDuration.copy(id = "7_$completedMs", workoutIdx = 7)
+        val ululLowerBRecord = HealthConnectManager.buildExerciseSessionRecord(ululLowerB, ZoneOffset.UTC)
+        assertEquals("ULUL — LOWER B", ululLowerBRecord.title)
     }
 
     @Test
@@ -84,6 +95,67 @@ class HealthConnectAndStoryTest {
         val bmpNoPr = StoryCardRenderer.renderPostSessionRecapBitmap(logNoPr, streakWeeks = 0)
         assertEquals(1080, bmpNoPr.width)
         assertEquals(1920, bmpNoPr.height)
+
+        val ululLog = logWithPrs.copy(id = "4_1765450000000", workoutIdx = 4)
+        val bmpUlul = StoryCardRenderer.renderPostSessionRecapBitmap(ululLog, streakWeeks = 5)
+        assertEquals(1080, bmpUlul.width)
+        assertEquals(1920, bmpUlul.height)
+    }
+
+    @Test
+    fun workoutStoriesAndShareMetadataPreserveOriginalProgramHeadersAndTitles() {
+        val emptySnapshot = BackupMigrator.createEmptySnapshot()
+
+        val ppluBmp = StoryCardRenderer.renderWorkoutBitmap(emptySnapshot, workoutIdx = 0)
+        val ululUpperABmp = StoryCardRenderer.renderWorkoutBitmap(emptySnapshot, workoutIdx = 4)
+        val ululLowerABmp = StoryCardRenderer.renderWorkoutBitmap(emptySnapshot, workoutIdx = 5)
+        assertEquals(1080, ppluBmp.width)
+        assertEquals(1920, ppluBmp.height)
+        assertEquals(1080, ululUpperABmp.width)
+        assertEquals(1920, ululUpperABmp.height)
+        assertEquals(1080, ululLowerABmp.width)
+        assertEquals(1920, ululLowerABmp.height)
+
+        val singlePplu = requireNotNull(StoryCardRenderer.singleWorkoutShareMetadata(0))
+        assertEquals("PPLU_push_story.png", singlePplu.fileName)
+        assertEquals("PPL + U — SÉANCE 1 : PUSH", singlePplu.subject)
+        assertTrue(singlePplu.text.contains("PPL + U"))
+
+        val singleUlul = requireNotNull(StoryCardRenderer.singleWorkoutShareMetadata(5))
+        assertEquals("ULUL_lower_a_story.png", singleUlul.fileName)
+        assertEquals("UL + UL — SÉANCE 2 : LOWER A (DOMINANTE QUADS)", singleUlul.subject)
+        assertTrue(singleUlul.text.contains("UL + UL"))
+
+        val (ppluFiles, packPplu) = StoryCardRenderer.allWorkoutStoriesShareMetadata(TrainingProgram.PPL_U)
+        assertEquals(4, ppluFiles.size)
+        assertEquals("Pack 4 Fiches PPL + U (9:16)", packPplu.subject)
+        assertTrue(ppluFiles.all { it.second.startsWith("PPLU_") })
+
+        val (ululFiles, packUlul) = StoryCardRenderer.allWorkoutStoriesShareMetadata(TrainingProgram.UL_UL)
+        assertEquals(4, ululFiles.size)
+        assertEquals("Pack 4 Fiches UL + UL (9:16)", packUlul.subject)
+        assertTrue(ululFiles.all { it.second.startsWith("ULUL_") })
+        assertTrue(packUlul.text.contains("UPPER A"))
+
+        // Old PPL+U log keeps its true PPL+U title/subject even when user switched to UL+UL
+        val oldPpluLog = WorkoutSessionLog(
+            id = "0_1765450000000",
+            workoutIdx = 0,
+            completedAtMs = 1765450000000L,
+            dateLabel = "11/12/26",
+            completedSets = 18,
+            totalSets = 18
+        )
+        val oldPpluRecap = StoryCardRenderer.postSessionRecapShareMetadata(oldPpluLog)
+        assertEquals("PPLU_push_recap_0_1765450000000.png", oldPpluRecap.fileName)
+        assertEquals("Recap PPL + U — PUSH (11/12/26)", oldPpluRecap.subject)
+        assertTrue(oldPpluRecap.text.contains("PPL + U"))
+
+        val ululLog = oldPpluLog.copy(id = "4_1765450000000", workoutIdx = 4)
+        val ululRecap = StoryCardRenderer.postSessionRecapShareMetadata(ululLog)
+        assertEquals("ULUL_upper_a_recap_4_1765450000000.png", ululRecap.fileName)
+        assertEquals("Recap UL + UL — UPPER A (11/12/26)", ululRecap.subject)
+        assertTrue(ululRecap.text.contains("UL + UL"))
     }
 
     @Test

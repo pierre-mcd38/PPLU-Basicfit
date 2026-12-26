@@ -100,7 +100,7 @@ internal object PostSessionRecapRenderer {
             textSize = 96f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText(workout.shortTab, 64f, 240f, heroTitlePaint)
+        drawEllipsizedText(canvas, workout.shortTab, 64f, 240f, StoryCanvasColors.WIDTH - 128f, heroTitlePaint)
 
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = StoryCanvasColors.TEXT_SECONDARY

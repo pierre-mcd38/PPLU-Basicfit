@@ -1025,6 +1025,7 @@ object PpluProgram {
                 title = "SÉANCE 1 : UPPER A",
                 subtitle = "2 Pectoraux • 2 Dos • Épaules Lat. • Triceps Overhead • Biceps Pupitre",
                 compactCode = "UA",
+                widgetLabel = "UP A",
                 exercises = listOf(
                     ExerciseDefinition(
                         muscle = "Pectoraux (Faisceau moyen)",
@@ -1155,6 +1156,7 @@ object PpluProgram {
                 title = "SÉANCE 2 : LOWER A (DOMINANTE QUADS)",
                 subtitle = "6 Quads • 3 Ischios • 3 Adducteurs • 3 Mollets • 3 Abdos",
                 compactCode = "LA",
+                widgetLabel = "LOW A",
                 exercises = listOf(
                     ExerciseDefinition(
                         muscle = "Quadriceps (3 Vastes) & Fessiers",
@@ -1268,6 +1270,7 @@ object PpluProgram {
                 title = "SÉANCE 3 : UPPER B",
                 subtitle = "Pecs Incliné • 2 Dos • Épaules Ant./Post. • Biceps Étiré • Triceps Pushdown",
                 compactCode = "UB",
+                widgetLabel = "UP B",
                 exercises = listOf(
                     ExerciseDefinition(
                         muscle = "Pectoraux (Claviculaire)",
@@ -1401,6 +1404,7 @@ object PpluProgram {
                 title = "SÉANCE 4 : LOWER B (CHAÎNE POSTÉRIEURE)",
                 subtitle = "6 Ischios/Fessiers • 3 Quads Volume • 3 Mollets • 3 Abdos",
                 compactCode = "LB",
+                widgetLabel = "LOW B",
                 exercises = listOf(
                     ExerciseDefinition(
                         muscle = "Chaîne Postérieure (Ischios & Fessiers)",

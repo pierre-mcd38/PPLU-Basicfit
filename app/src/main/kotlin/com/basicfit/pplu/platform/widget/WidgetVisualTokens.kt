@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import com.basicfit.pplu.R
 import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
+import com.basicfit.pplu.domain.program.PpluProgram
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -30,10 +31,13 @@ internal fun resolveVisualTokens(summary: WidgetDashboardSummary): WidgetVisualT
     val (statusShort, statusLong) = resolveStatusLabels(summary)
     val ctaBg = if (summary.isSessionInProgress) R.drawable.widget_cta_active else R.drawable.widget_cta_primary
     val ctaTextColor = if (summary.isSessionInProgress) Color(0xFF6EE7B7) else Color.White
+    val compactNextLabel = PpluProgram.workoutAt(summary.nextWorkoutIdx)
+        ?.displayWidgetLabel()
+        ?: summary.nextWorkoutShortTab
     val ctaCompact = if (summary.isSessionInProgress) {
-        "${summary.nextWorkoutShortTab} ${summary.inProgressDoneSets}/${summary.inProgressTotalSets}"
+        "$compactNextLabel ${summary.inProgressDoneSets}/${summary.inProgressTotalSets}"
     } else {
-        "${summary.nextWorkoutShortTab} →"
+        "$compactNextLabel →"
     }
     val ctaStandard = if (summary.isSessionInProgress) {
         "Reprendre ${summary.nextWorkoutShortTab} • ${summary.inProgressDoneSets}/${summary.inProgressTotalSets}"

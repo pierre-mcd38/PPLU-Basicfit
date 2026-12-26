@@ -69,6 +69,7 @@ class SystemViewModelTest {
     private lateinit var viewModelStore: ViewModelStore
     private lateinit var viewModel: SystemViewModel
     private val widgetRefreshCount = AtomicInteger(0)
+    private val syncedShortcutsPrograms = CopyOnWriteArrayList<TrainingProgram>()
 
     @Before
     fun setUp() {
@@ -82,6 +83,7 @@ class SystemViewModelTest {
         preferencesStore = UserPreferencesStore(context)
         runBlocking { preferencesStore.clearAllForTest() }
         widgetRefreshCount.set(0)
+        syncedShortcutsPrograms.clear()
 
         viewModelStore = ViewModelStore()
         viewModel = ViewModelProvider(
@@ -90,7 +92,8 @@ class SystemViewModelTest {
                 repository = repository,
                 preferencesStore = preferencesStore,
                 timerController = RestTimerController(context),
-                onWidgetRefresh = { widgetRefreshCount.incrementAndGet() }
+                onWidgetRefresh = { widgetRefreshCount.incrementAndGet() },
+                onShortcutsSync = { syncedShortcutsPrograms.add(it) }
             )
         )[SystemViewModel::class.java]
         collectScope.launch { viewModel.uiState.collect() }
@@ -311,6 +314,7 @@ class SystemViewModelTest {
         assertEquals("Documents/PPLU", autoBackup.folderLabel)
         assertTrue(preferencesStore.healthConnectSettings.first().autoExportEnabled)
         assertFalse(widgetRefreshCount.get() <= refreshesBefore)
+        assertEquals(TrainingProgram.PPL_U, syncedShortcutsPrograms.lastOrNull())
     }
 
     @Test
@@ -396,6 +400,7 @@ class SystemViewModelTest {
         }
         assertEquals(TrainingProgram.UL_UL, preferencesStore.activeProgram.first())
         assertEquals(75, viewModel.uiState.value.analytics.weeklyVolume.sumOf { it.targetSets })
+        assertEquals(listOf(TrainingProgram.UL_UL), syncedShortcutsPrograms)
 
         // Import REPLACE with explicit ppl_u switches active program back
         val legacyBackup = """
@@ -410,6 +415,7 @@ class SystemViewModelTest {
         viewModel.confirmPendingImport(ImportMode.REPLACE)
         awaitCondition { viewModel.uiState.value.activeProgram == TrainingProgram.PPL_U }
         assertEquals(TrainingProgram.PPL_U, preferencesStore.activeProgram.first())
+        assertEquals(listOf(TrainingProgram.UL_UL, TrainingProgram.PPL_U), syncedShortcutsPrograms)
     }
 
     @Test

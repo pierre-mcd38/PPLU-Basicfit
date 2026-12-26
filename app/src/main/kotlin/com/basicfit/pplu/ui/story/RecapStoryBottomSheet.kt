@@ -66,6 +66,7 @@ fun RecapStoryBottomSheet(
     var isSharing by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val workoutShortTab = PpluProgram.workoutAt(log.workoutIdx)?.shortTab ?: "SÉANCE"
+    val logProgram = PpluProgram.programForWorkoutIdx(log.workoutIdx)
 
     val previewBitmap by produceState<ImageBitmap?>(initialValue = null, log, streakWeeks) {
         value = withContext(Dispatchers.Default) {
@@ -73,8 +74,9 @@ fun RecapStoryBottomSheet(
         }
     }
 
-    val summarySubtitle = remember(log) {
+    val summarySubtitle = remember(log, logProgram) {
         val parts = buildList {
+            add(logProgram.shortBadge)
             log.durationMin?.takeIf { it > 0 }?.let { add("$it min") }
             if (log.totalVolumeKg > 0.0) {
                 val vol = if (log.totalVolumeKg >= 1000.0) {

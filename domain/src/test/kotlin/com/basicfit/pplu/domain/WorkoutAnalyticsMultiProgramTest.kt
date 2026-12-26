@@ -7,8 +7,10 @@ import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ExercisePerformance
 import com.basicfit.pplu.domain.model.HistoryEntry
+import com.basicfit.pplu.domain.model.StreakStatus
 import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
+import com.basicfit.pplu.domain.program.PpluProgram
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -307,5 +309,104 @@ class WorkoutAnalyticsMultiProgramTest {
         )
         assertFalse(disabled.shouldSuggestExit)
         assertEquals(5, disabled.cycleSessionsThreshold)
+    }
+
+    @Test
+    fun widgetLabelsAndExportTagsMatchPrograms() {
+        assertEquals("PPLU", TrainingProgram.PPL_U.exportTag)
+        assertEquals("ULUL", TrainingProgram.UL_UL.exportTag)
+        assertEquals(
+            listOf("PUSH", "PULL", "LEGS", "UPPER"),
+            PpluProgram.workoutsFor(TrainingProgram.PPL_U).map { it.displayWidgetLabel() }
+        )
+        assertEquals(
+            listOf("UP A", "LOW A", "UP B", "LOW B"),
+            PpluProgram.workoutsFor(TrainingProgram.UL_UL).map { it.displayWidgetLabel() }
+        )
+    }
+
+    @Test
+    fun widgetSummaryRotationAdaptsWhileKeepingGlobalStreak() {
+        val now = millisAt("2026-12-10", 20)
+        val snap = BackupMigrator.createEmptySnapshot().copy(
+            sessionLogs = listOf(
+                WorkoutSessionLog(
+                    id = "pplu_push_tue",
+                    workoutIdx = 0,
+                    completedAtMs = millisAt("2026-12-08", 18),
+                    dateLabel = "08/12/26",
+                    durationMin = 45,
+                    completedSets = 18,
+                    totalSets = 18,
+                    exercisesCount = 6,
+                    totalVolumeKg = 4000.0
+                ),
+                WorkoutSessionLog(
+                    id = "pplu_pull_prev_week",
+                    workoutIdx = 1,
+                    completedAtMs = millisAt("2026-12-02", 18),
+                    dateLabel = "02/12/26",
+                    durationMin = 50,
+                    completedSets = 18,
+                    totalSets = 18,
+                    exercisesCount = 6,
+                    totalVolumeKg = 4800.0
+                )
+            )
+        )
+
+        val ppluSummary = WorkoutAnalyticsEngine.computeWidgetSummary(snap, now, zoneId = zone, activeProgram = TrainingProgram.PPL_U)
+        val ululInitial = WorkoutAnalyticsEngine.computeWidgetSummary(snap, now, zoneId = zone, activeProgram = TrainingProgram.UL_UL)
+
+        // Global metrics stay identical across programs (zero streak loss)
+        assertEquals(2, ppluSummary.streakWeeks)
+        assertEquals(StreakStatus.SECURED_THIS_WEEK, ppluSummary.streakStatus)
+        assertEquals(ppluSummary.streakWeeks, ululInitial.streakWeeks)
+        assertEquals(ppluSummary.streakStatus, ululInitial.streakStatus)
+        assertEquals(ppluSummary.sessionsThisWeek, ululInitial.sessionsThisWeek)
+        assertEquals(ppluSummary.volume7DaysKg, ululInitial.volume7DaysKg, 0.001)
+        assertEquals(ppluSummary.trainedWeekdaysThisWeek, ululInitial.trainedWeekdaysThisWeek)
+
+        // Rotation follows active program
+        assertEquals(1, ppluSummary.nextWorkoutIdx)
+        assertEquals("PULL", ppluSummary.nextWorkoutShortTab)
+        assertEquals(setOf(0), ppluSummary.completedWorkoutIndicesThisWeek)
+        assertEquals(TrainingProgram.PPL_U.id, ppluSummary.activeProgramId)
+
+        assertEquals(4, ululInitial.nextWorkoutIdx)
+        assertEquals("UPPER A", ululInitial.nextWorkoutShortTab)
+        assertTrue(ululInitial.completedWorkoutIndicesThisWeek.isEmpty())
+        assertEquals(TrainingProgram.UL_UL.id, ululInitial.activeProgramId)
+
+        // After logging UPPER A (4), UL+UL rotates to LOWER A (5) while keeping all sessions in global streak/volume
+        val snapWithUpperA = snap.copy(
+            sessionLogs = snap.sessionLogs + WorkoutSessionLog(
+                id = "ulul_ua_thu",
+                workoutIdx = 4,
+                completedAtMs = millisAt("2026-12-10", 18),
+                dateLabel = "10/12/26",
+                durationMin = 55,
+                completedSets = 21,
+                totalSets = 21,
+                exercisesCount = 7,
+                totalVolumeKg = 5200.0
+            )
+        )
+        val ululNext = WorkoutAnalyticsEngine.computeWidgetSummary(snapWithUpperA, now, zoneId = zone, activeProgram = TrainingProgram.UL_UL)
+        assertEquals(5, ululNext.nextWorkoutIdx)
+        assertEquals("LOWER A", ululNext.nextWorkoutShortTab)
+        assertEquals(setOf(4), ululNext.completedWorkoutIndicesThisWeek)
+        assertEquals(2, ululNext.sessionsThisWeek)
+        assertEquals(9200.0, ululNext.volume7DaysKg, 0.001)
+        assertEquals(2, ululNext.streakWeeks)
+
+        // Active in-progress session in UL+UL takes priority for CTA
+        val snapWithActive = snapWithUpperA.copy(
+            sessionStartTimes = mapOf("6" to now - 10 * 60_000L)
+        )
+        val ululActive = WorkoutAnalyticsEngine.computeWidgetSummary(snapWithActive, now, zoneId = zone, activeProgram = TrainingProgram.UL_UL)
+        assertTrue(ululActive.isSessionInProgress)
+        assertEquals(6, ululActive.nextWorkoutIdx)
+        assertEquals("UPPER B", ululActive.nextWorkoutShortTab)
     }
 }

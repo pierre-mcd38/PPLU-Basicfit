@@ -118,7 +118,11 @@ fun StoryPreviewBottomSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (isRecapMode) "Story Recap Post-Séance (9:16)" else "Fiche Story HD 9:16 (1080×1920)",
+                text = if (isRecapMode) {
+                    "Recap ${activeProgram.displayName} (9:16)"
+                } else {
+                    "Fiche Story ${activeProgram.displayName} (9:16)"
+                },
                 style = MaterialTheme.typography.titleMedium,
                 color = ObsidianColors.TextPrimary
             )

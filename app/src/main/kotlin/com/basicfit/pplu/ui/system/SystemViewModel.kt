@@ -72,7 +72,8 @@ class SystemViewModel(
     private val autoBackupManager: AutoBackupManager? = null,
     private val healthConnectManager: HealthConnectManager? = null,
     private val timerController: RestTimerController? = null,
-    private val onWidgetRefresh: (suspend () -> Unit)? = null
+    private val onWidgetRefresh: (suspend () -> Unit)? = null,
+    private val onShortcutsSync: ((TrainingProgram) -> Unit)? = null
 ) : ViewModel() {
 
     private val notifStatusState = MutableStateFlow(NotificationPermissionStatus())
@@ -243,6 +244,7 @@ class SystemViewModel(
         if (program == uiState.value.activeProgram) return
         viewModelScope.launch {
             preferencesStore.setActiveProgram(program)
+            onShortcutsSync?.invoke(program)
             onWidgetRefresh?.invoke()
             autoBackupManager?.backupNow(onlyIfEnabled = true)
             emitMessage("Programme ${program.displayName} activé • Tes données et ta flamme sont conservées")
@@ -386,7 +388,9 @@ class SystemViewModel(
             val wasEmpty = repository.getSnapshot().updatedAt == 0L
             val imported = repository.importPreparedBackup(prepared, mode)
             if (mode == ImportMode.REPLACE || wasEmpty) {
-                preferencesStore.setActiveProgram(imported.resolvedActiveProgram())
+                val restoredProgram = imported.resolvedActiveProgram()
+                preferencesStore.setActiveProgram(restoredProgram)
+                onShortcutsSync?.invoke(restoredProgram)
             }
             pendingImportState.value = null
             onWidgetRefresh?.invoke()
@@ -464,6 +468,7 @@ class SystemViewModel(
             timerController?.stop()
             repository.resetAllData()
             preferencesStore.resetWorkoutPreferences()
+            onShortcutsSync?.invoke(TrainingProgram.PPL_U)
             onWidgetRefresh?.invoke()
             emitMessage("Données d'entraînement et réglages de séance réinitialisés")
         }
@@ -490,7 +495,8 @@ class SystemViewModel(
         private val autoBackupManager: AutoBackupManager? = null,
         private val healthConnectManager: HealthConnectManager? = null,
         private val timerController: RestTimerController? = null,
-        private val onWidgetRefresh: (suspend () -> Unit)? = null
+        private val onWidgetRefresh: (suspend () -> Unit)? = null,
+        private val onShortcutsSync: ((TrainingProgram) -> Unit)? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -500,7 +506,8 @@ class SystemViewModel(
                 autoBackupManager = autoBackupManager,
                 healthConnectManager = healthConnectManager,
                 timerController = timerController,
-                onWidgetRefresh = onWidgetRefresh
+                onWidgetRefresh = onWidgetRefresh,
+                onShortcutsSync = onShortcutsSync
             ) as T
         }
     }

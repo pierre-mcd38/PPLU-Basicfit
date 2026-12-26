@@ -120,7 +120,9 @@ class HealthConnectManager(
             log: WorkoutSessionLog,
             zoneId: ZoneId = ZoneId.systemDefault()
         ): ExerciseSessionRecord {
-            val workoutShort = PpluProgram.workoutAt(log.workoutIdx)?.shortTab ?: "MUSCULATION"
+            val workout = PpluProgram.workoutAt(log.workoutIdx)
+            val workoutShort = workout?.shortTab ?: "MUSCULATION"
+            val programPrefix = PpluProgram.programForWorkoutIdx(log.workoutIdx).exportTag
             val endInstant = Instant.ofEpochMilli(log.completedAtMs.coerceAtLeast(1L))
             val durationMin = (log.durationMin ?: DEFAULT_DURATION_MIN).coerceIn(1, 720).toLong()
             val startInstant = endInstant.minusSeconds(durationMin * 60L)
@@ -147,7 +149,7 @@ class HealthConnectManager(
                 endTime = endInstant,
                 endZoneOffset = endZoneOffset,
                 exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
-                title = "PPLU — $workoutShort",
+                title = "$programPrefix — $workoutShort",
                 notes = notesParts.joinToString(" • "),
                 metadata = Metadata.manualEntry(clientRecordId = "pplu_session_$resolvedId")
             )

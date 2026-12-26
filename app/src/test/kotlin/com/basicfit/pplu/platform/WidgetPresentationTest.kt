@@ -79,6 +79,40 @@ class WidgetPresentationTest {
     }
 
     @Test
+    fun resolveVisualTokensUsesCompactLabelsForUlulWhileKeepingFullLabelsInStandard() {
+        val ululNext = WidgetDashboardSummary(
+            nextWorkoutIdx = 4,
+            nextWorkoutShortTab = "UPPER A",
+            nextWorkoutTitle = "SÉANCE 1 : UPPER A",
+            nextWorkoutSubTab = "7 Exos • 21 S.",
+            isSessionInProgress = false,
+            inProgressDoneSets = 0,
+            inProgressTotalSets = 21,
+            streakWeeks = 5,
+            streakStatus = StreakStatus.SECURED_THIS_WEEK,
+            sessionsThisWeek = 1,
+            completedWorkoutIndicesThisWeek = setOf(7),
+            lastSessionDateLabel = "10/12/26",
+            activeProgramId = "ul_ul"
+        )
+        val tokensNext = resolveVisualTokens(ululNext)
+        assertEquals("UP A →", tokensNext.ctaCompact)
+        assertEquals("Prochaine : UPPER A →", tokensNext.ctaStandard)
+
+        val ululActive = ululNext.copy(
+            nextWorkoutIdx = 5,
+            nextWorkoutShortTab = "LOWER A",
+            isSessionInProgress = true,
+            inProgressDoneSets = 7,
+            inProgressTotalSets = 18
+        )
+        val tokensActive = resolveVisualTokens(ululActive)
+        assertEquals("LOW A 7/18", tokensActive.ctaCompact)
+        assertEquals("Reprendre LOWER A • 7/18", tokensActive.ctaStandard)
+        assertEquals("LOWER A en cours • 7/18", tokensActive.statusLong)
+    }
+
+    @Test
     fun formatWidgetTonnageFormatsZeroNegativeKgAndTons() {
         assertEquals("0 kg", formatWidgetTonnage(0.0))
         assertEquals("0 kg", formatWidgetTonnage(-150.0))
