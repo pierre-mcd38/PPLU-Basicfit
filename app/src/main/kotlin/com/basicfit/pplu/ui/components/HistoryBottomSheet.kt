@@ -110,7 +110,7 @@ fun HistoryBottomSheet(
                     Icon(
                         imageVector = Icons.Rounded.History,
                         contentDescription = null,
-                        tint = ObsidianColors.TextPrimary
+                        tint = ObsidianColors.PrimaryLight
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(

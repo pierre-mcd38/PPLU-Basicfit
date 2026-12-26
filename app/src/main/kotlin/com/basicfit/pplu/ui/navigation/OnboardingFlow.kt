@@ -2,6 +2,7 @@ package com.basicfit.pplu.ui.navigation
 
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -98,6 +99,10 @@ internal fun FirstLaunchOnboardingOverlay(
         animationSpec = tween(350),
         label = "onboardingProgress"
     )
+    val progressColor by animateColorAsState(
+        targetValue = if (step == 2) ObsidianColors.Success else ObsidianColors.Primary,
+        label = "onboardingProgressColor"
+    )
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -120,7 +125,7 @@ internal fun FirstLaunchOnboardingOverlay(
                     Text(
                         text = "Étape ${step + 1} sur 3",
                         style = MaterialTheme.typography.labelLarge,
-                        color = ObsidianColors.TextSecondary,
+                        color = if (step == 2) ObsidianColors.SuccessLight else ObsidianColors.PrimaryLight,
                         fontWeight = FontWeight.Bold
                     )
                     if (step < 2) {
@@ -138,7 +143,7 @@ internal fun FirstLaunchOnboardingOverlay(
                         .fillMaxWidth()
                         .height(7.dp)
                         .clip(RoundedCornerShape(999.dp)),
-                    color = ObsidianColors.TextPrimary,
+                    color = progressColor,
                     trackColor = ObsidianColors.SurfaceHighest,
                     strokeCap = StrokeCap.Round
                 )
@@ -202,8 +207,8 @@ internal fun FirstLaunchOnboardingOverlay(
                         .heightIn(min = 52.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ObsidianColors.Primary,
-                        contentColor = ObsidianColors.OnAccent
+                        containerColor = if (isLastStep) ObsidianColors.Success else ObsidianColors.Primary,
+                        contentColor = if (isLastStep) ObsidianColors.Background else ObsidianColors.OnAccent
                     )
                 ) {
                     Text(
@@ -249,10 +254,10 @@ private fun OnboardingProgramStep(
             val totalSets = workouts.sumOf { w -> w.exercises.sumOf { it.numSets } }
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = if (isSelected) ObsidianColors.SurfaceHighest else ObsidianColors.Surface,
+                color = if (isSelected) ObsidianColors.PrimaryContainer else ObsidianColors.Surface,
                 border = BorderStroke(
                     width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isSelected) ObsidianColors.TextPrimary.copy(alpha = 0.5f) else ObsidianColors.OutlineSubtle
+                    color = if (isSelected) ObsidianColors.Primary else ObsidianColors.OutlineSubtle
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -287,18 +292,18 @@ private fun OnboardingProgramStep(
                                 text = program.displayName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = ObsidianColors.TextPrimary
+                                color = if (isSelected) ObsidianColors.PrimaryLight else ObsidianColors.TextPrimary
                             )
                         }
                         if (program == TrainingProgram.PPL_U) {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = ObsidianColors.SurfaceVariant
+                                color = ObsidianColors.Primary.copy(alpha = 0.22f)
                             ) {
                                 Text(
                                     text = "Recommandé",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = ObsidianColors.TextSecondary,
+                                    color = ObsidianColors.PrimaryLight,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
@@ -393,7 +398,7 @@ private fun OnboardingTimerStep(
                 Icon(
                     imageVector = Icons.Rounded.Notifications,
                     contentDescription = null,
-                    tint = ObsidianColors.TextPrimary,
+                    tint = ObsidianColors.PrimaryLight,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.size(8.dp))
@@ -433,7 +438,7 @@ private fun OnboardingToggleRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (checked) ObsidianColors.TextPrimary else ObsidianColors.TextMuted,
+                tint = if (checked) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
                 modifier = Modifier.size(22.dp)
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -485,13 +490,13 @@ private fun OnboardingReadyStep(selectedProgram: TrainingProgram) {
                     scaleY = scale.value
                 }
                 .clip(CircleShape)
-                .background(ObsidianColors.SurfaceHighest),
+                .background(ObsidianColors.SuccessContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Rounded.EmojiEvents,
                 contentDescription = null,
-                tint = ObsidianColors.PrimaryLight,
+                tint = ObsidianColors.SuccessLight,
                 modifier = Modifier.size(38.dp)
             )
         }
@@ -508,7 +513,7 @@ private fun OnboardingReadyStep(selectedProgram: TrainingProgram) {
             text = "Programme ${selectedProgram.displayName}",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = ObsidianColors.TextPrimary,
+            color = ObsidianColors.SuccessLight,
             textAlign = TextAlign.Center
         )
         if (firstWorkout != null) {

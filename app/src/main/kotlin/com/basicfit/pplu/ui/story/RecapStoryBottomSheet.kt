@@ -117,10 +117,10 @@ fun RecapStoryBottomSheet(
             val hasPr = log.prCount > 0
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = if (hasPr) ObsidianColors.SuccessContainer else ObsidianColors.SurfaceVariant,
+                color = if (hasPr) ObsidianColors.SuccessContainer else ObsidianColors.PrimaryContainer,
                 border = BorderStroke(
                     1.dp,
-                    if (hasPr) ObsidianColors.Success.copy(alpha = 0.55f) else ObsidianColors.OutlineSubtle
+                    if (hasPr) ObsidianColors.Success.copy(alpha = 0.55f) else ObsidianColors.Primary.copy(alpha = 0.45f)
                 ),
                 modifier = Modifier.graphicsLayer {
                     scaleX = badgeScale.value
@@ -135,14 +135,14 @@ fun RecapStoryBottomSheet(
                     Icon(
                         imageVector = if (hasPr) Icons.Rounded.EmojiEvents else Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = if (hasPr) ObsidianColors.SuccessLight else ObsidianColors.TextPrimary,
+                        tint = if (hasPr) ObsidianColors.SuccessLight else ObsidianColors.PrimaryLight,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = victoryUi.badgeLabel,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (hasPr) ObsidianColors.SuccessLight else ObsidianColors.TextPrimary
+                        color = if (hasPr) ObsidianColors.SuccessLight else ObsidianColors.PrimaryLight
                     )
                 }
             }

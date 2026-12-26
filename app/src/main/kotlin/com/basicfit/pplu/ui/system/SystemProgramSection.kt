@@ -56,10 +56,10 @@ internal fun SystemTrainingProgramSection(
                 val cardInteraction = remember(program) { MutableInteractionSource() }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) ObsidianColors.SurfaceHighest else ObsidianColors.SurfaceVariant.copy(alpha = 0.65f),
+                    color = if (isSelected) ObsidianColors.PrimaryContainer else ObsidianColors.SurfaceVariant.copy(alpha = 0.65f),
                     border = BorderStroke(
                         width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) ObsidianColors.TextPrimary.copy(alpha = 0.5f) else ObsidianColors.OutlineSubtle
+                        color = if (isSelected) ObsidianColors.Primary else ObsidianColors.OutlineSubtle
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -105,22 +105,22 @@ internal fun SystemTrainingProgramSection(
                                     text = program.displayName,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = ObsidianColors.TextPrimary
+                                    color = if (isSelected) ObsidianColors.PrimaryLight else ObsidianColors.TextPrimary
                                 )
                             }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = ObsidianColors.SurfaceVariant,
+                                color = if (isSelected) ObsidianColors.Primary.copy(alpha = 0.25f) else ObsidianColors.Background.copy(alpha = 0.6f),
                                 border = BorderStroke(
                                     1.dp,
-                                    ObsidianColors.OutlineSubtle
+                                    if (isSelected) ObsidianColors.Primary.copy(alpha = 0.55f) else ObsidianColors.OutlineSubtle
                                 )
                             ) {
                                 Text(
                                     text = formatProgramDaysBadge(workouts.size, isSelected),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary,
+                                    color = if (isSelected) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }

@@ -149,7 +149,7 @@ fun StoryPreviewBottomSheet(
                             .weight(1f)
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(if (active) ObsidianColors.SurfaceHighest else Color.Transparent)
+                            .background(if (active) ObsidianColors.Primary else Color.Transparent)
                             .semantics {
                                 role = Role.Tab
                                 selected = active
@@ -162,7 +162,7 @@ fun StoryPreviewBottomSheet(
                             text = label,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (active) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary,
+                            color = if (active) ObsidianColors.OnAccent else ObsidianColors.TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -192,7 +192,7 @@ fun StoryPreviewBottomSheet(
                             .then(if (programIndices.size <= 4) Modifier.weight(1f) else Modifier)
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(if (active) ObsidianColors.SurfaceHighest else Color.Transparent)
+                            .background(if (active) ObsidianColors.Primary else Color.Transparent)
                             .semantics {
                                 role = Role.Tab
                                 selected = active
@@ -205,7 +205,7 @@ fun StoryPreviewBottomSheet(
                             text = w.shortTab,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (active) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary,
+                            color = if (active) ObsidianColors.OnAccent else ObsidianColors.TextSecondary,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis

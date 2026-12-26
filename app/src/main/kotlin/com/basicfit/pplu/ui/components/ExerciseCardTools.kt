@@ -111,7 +111,7 @@ internal fun ExerciseSpecChipsRow(
                     Icon(
                         imageVector = Icons.Rounded.Timer,
                         contentDescription = null,
-                        tint = ObsidianColors.TextSecondary,
+                        tint = ObsidianColors.PrimaryLight,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
@@ -147,7 +147,7 @@ internal fun ExerciseSpecChipsRow(
                     Icon(
                         imageVector = Icons.Rounded.LocalFireDepartment,
                         contentDescription = null,
-                        tint = ObsidianColors.TextSecondary,
+                        tint = ObsidianColors.WarningLight,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
@@ -253,14 +253,7 @@ private fun PulleyRatioSelector(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (active) ObsidianColors.SurfaceHighest else Color.Transparent)
-                        .then(
-                            if (active) {
-                                Modifier.border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(8.dp))
-                            } else {
-                                Modifier
-                            }
-                        )
+                        .background(if (active) ObsidianColors.Primary else Color.Transparent)
                         .padding(horizontal = 9.dp, vertical = 6.dp)
                 ) {
                     Text(
@@ -268,7 +261,7 @@ private fun PulleyRatioSelector(
                         style = TabularNumericStyle.copy(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (active) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary
+                            color = if (active) ObsidianColors.OnAccent else ObsidianColors.TextSecondary
                         )
                     )
                 }

@@ -345,7 +345,7 @@ private fun SystemSubTabPill(
     val haptics = LocalHapticFeedback.current
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) ObsidianColors.SurfaceHighest else Color.Transparent,
+        color = if (selected) ObsidianColors.PrimaryContainer else Color.Transparent,
         modifier = modifier
             .heightIn(min = 48.dp)
             .pressScale(interactionSource)
@@ -369,14 +369,14 @@ private fun SystemSubTabPill(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (selected) ObsidianColors.TextPrimary else ObsidianColors.TextMuted,
+                tint = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
                 modifier = Modifier.size(16.dp)
             )
             Text(
                 text = " $label",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                color = if (selected) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary
+                color = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
             )
         }
     }

@@ -70,7 +70,7 @@ internal fun PlateResultCard(result: PlateCalculationResult) {
                         style = TabularNumericStyle.copy(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = ObsidianColors.TextPrimary
+                            color = ObsidianColors.PrimaryLight
                         )
                     )
                     Text(
@@ -198,12 +198,16 @@ internal fun PlateResultCard(result: PlateCalculationResult) {
 internal fun PlateAdjustButton(
     label: String,
     contentDescription: String,
+    accent: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = ObsidianColors.Background.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
+        color = if (accent) ObsidianColors.PrimaryContainer else ObsidianColors.Background.copy(alpha = 0.7f),
+        border = BorderStroke(
+            1.dp,
+            if (accent) ObsidianColors.Primary.copy(alpha = 0.5f) else ObsidianColors.OutlineSubtle
+        ),
         modifier = Modifier
             .height(48.dp)
             .semantics {
@@ -221,7 +225,7 @@ internal fun PlateAdjustButton(
                 style = TabularNumericStyle.copy(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = ObsidianColors.TextPrimary
+                    color = if (accent) ObsidianColors.PrimaryLight else ObsidianColors.TextPrimary
                 )
             )
         }

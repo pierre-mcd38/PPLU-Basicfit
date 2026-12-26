@@ -87,12 +87,12 @@ internal fun HistoryEntryRow(
                     presentation.originShortTab?.let { originShortTab ->
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = ObsidianColors.SurfaceHighest
+                            color = ObsidianColors.PrimaryContainer
                         ) {
                             Text(
                                 text = originShortTab,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = ObsidianColors.TextPrimary,
+                                color = ObsidianColors.PrimaryLight,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                             )
@@ -224,7 +224,7 @@ internal fun SparklineMetricToggle(
                 val isSelected = selected == metric
                 Surface(
                     shape = RoundedCornerShape(7.dp),
-                    color = if (isSelected) ObsidianColors.SurfaceHighest else Color.Transparent,
+                    color = if (isSelected) ObsidianColors.PrimaryContainer else Color.Transparent,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -240,7 +240,7 @@ internal fun SparklineMetricToggle(
                             text = label,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                            color = if (isSelected) ObsidianColors.TextPrimary else ObsidianColors.TextMuted,
+                            color = if (isSelected) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

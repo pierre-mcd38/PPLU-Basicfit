@@ -100,7 +100,7 @@ internal fun PpluTopAppBar(
                         Icon(
                             imageVector = if (keepScreenOn) Icons.Rounded.LightMode else Icons.Rounded.Bedtime,
                             contentDescription = resolveKeepScreenOnDescription(keepScreenOn),
-                            tint = if (keepScreenOn) ObsidianColors.TextPrimary else ObsidianColors.TextMuted
+                            tint = if (keepScreenOn) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
                         )
                     }
                 }
@@ -118,7 +118,7 @@ internal fun PpluTopAppBar(
                         Icon(
                             imageVector = if (isScreenMode) Icons.Rounded.ViewAgenda else Icons.Rounded.AutoAwesomeMotion,
                             contentDescription = resolveScreenModeDescription(isScreenMode),
-                            tint = if (isScreenMode) ObsidianColors.TextPrimary else ObsidianColors.TextMuted
+                            tint = if (isScreenMode) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
                         )
                     }
                 }
@@ -171,9 +171,9 @@ internal fun ProgramBottomNavigationBar(
 ) {
     val haptics = LocalHapticFeedback.current
     val navItemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = ObsidianColors.TextPrimary,
-        selectedTextColor = ObsidianColors.TextPrimary,
-        indicatorColor = ObsidianColors.SurfaceHighest,
+        selectedIconColor = ObsidianColors.PrimaryLight,
+        selectedTextColor = ObsidianColors.PrimaryLight,
+        indicatorColor = ObsidianColors.PrimaryContainer,
         unselectedIconColor = ObsidianColors.TextMuted,
         unselectedTextColor = ObsidianColors.TextMuted
     )
@@ -307,7 +307,7 @@ private fun NavWorkoutIconWithBadge(
                     .offset(x = 5.dp, y = (-3).dp)
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(ObsidianColors.TextPrimary)
+                    .background(ObsidianColors.PrimaryLight)
             )
         }
     }
@@ -326,7 +326,7 @@ private fun ScrollableNavTabItem(
             .heightIn(min = 48.dp)
             .widthIn(min = 56.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) ObsidianColors.SurfaceHighest else Color.Transparent)
+            .background(if (selected) ObsidianColors.PrimaryContainer else Color.Transparent)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
@@ -340,7 +340,7 @@ private fun ScrollableNavTabItem(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (selected) ObsidianColors.TextPrimary else ObsidianColors.TextMuted,
+                tint = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
                 modifier = Modifier.size(18.dp)
             )
             if (isRecommended) {
@@ -350,7 +350,7 @@ private fun ScrollableNavTabItem(
                         .offset(x = 5.dp, y = (-3).dp)
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(ObsidianColors.TextPrimary)
+                        .background(ObsidianColors.PrimaryLight)
                 )
             }
         }
@@ -358,7 +358,7 @@ private fun ScrollableNavTabItem(
             text = label,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
-            color = if (selected) ObsidianColors.TextPrimary else ObsidianColors.TextMuted,
+            color = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis

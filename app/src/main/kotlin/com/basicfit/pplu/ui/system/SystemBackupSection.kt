@@ -82,8 +82,8 @@ internal fun SystemBackupSection(
         SystemActionButton(
             icon = Icons.Rounded.Share,
             label = "Partager",
-            containerColor = ObsidianColors.SurfaceVariant,
-            contentColor = ObsidianColors.TextPrimary,
+            containerColor = ObsidianColors.PrimaryContainer,
+            contentColor = ObsidianColors.PrimaryLight,
             onClick = onShareJsonClick,
             modifier = Modifier.fillMaxWidth()
         )
@@ -176,8 +176,8 @@ internal fun SystemBackupSection(
                     SystemActionButton(
                         icon = Icons.Rounded.FolderOpen,
                         label = presentation.folderButtonLabel,
-                        containerColor = ObsidianColors.SurfaceVariant,
-                        contentColor = ObsidianColors.TextPrimary,
+                        containerColor = ObsidianColors.PrimaryContainer,
+                        contentColor = ObsidianColors.PrimaryLight,
                         onClick = onSelectAutoBackupFolderClick,
                         modifier = Modifier.weight(1f)
                     )

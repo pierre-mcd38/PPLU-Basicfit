@@ -175,7 +175,7 @@ internal fun ExerciseCoachingSection(
                     QuickActionChip(
                         icon = Icons.Rounded.Bolt,
                         label = "Pré-remplir",
-                        tint = ObsidianColors.TextPrimary,
+                        tint = if (signals.progAdvice != null) ObsidianColors.TextSecondary else ObsidianColors.PrimaryLight,
                         containerColor = ObsidianColors.SurfaceVariant,
                         onClick = {
                             focusManager.clearFocus()
@@ -299,25 +299,20 @@ private fun ProgressionAdviceBanner(
     haptics: HapticFeedback,
     onApplyProgressionTarget: () -> Unit
 ) {
-    val isDeloadAdvice = advice is ProgressionAdvice.Deload
-    val adviceColor = if (isDeloadAdvice) ObsidianColors.WarningLight else ObsidianColors.TextPrimary
-    val adviceBg = if (isDeloadAdvice) ObsidianColors.WarningContainer else ObsidianColors.SurfaceVariant
-    val adviceBorder = if (isDeloadAdvice) {
-        ObsidianColors.Warning.copy(alpha = 0.45f)
-    } else {
-        ObsidianColors.OutlineSubtle
+    val adviceColor = when (advice) {
+        is ProgressionAdvice.UpWeight, is ProgressionAdvice.UpReps -> ObsidianColors.PrimaryLight
+        is ProgressionAdvice.Maintain -> ObsidianColors.InfoLight
+        is ProgressionAdvice.Deload -> ObsidianColors.WarningLight
     }
-    val applyPillBg = if (isDeloadAdvice) {
-        ObsidianColors.Warning.copy(alpha = 0.16f)
-    } else {
-        ObsidianColors.PrimaryContainer
+    val adviceBg = when (advice) {
+        is ProgressionAdvice.UpWeight, is ProgressionAdvice.UpReps -> ObsidianColors.PrimaryContainer
+        is ProgressionAdvice.Maintain -> ObsidianColors.InfoContainer
+        is ProgressionAdvice.Deload -> ObsidianColors.WarningContainer
     }
-    val applyPillBorder = if (isDeloadAdvice) {
-        ObsidianColors.Warning.copy(alpha = 0.45f)
-    } else {
-        ObsidianColors.Primary.copy(alpha = 0.45f)
-    }
-    val applyPillText = if (isDeloadAdvice) ObsidianColors.WarningLight else ObsidianColors.PrimaryLight
+    val adviceBorder = adviceColor.copy(alpha = 0.35f)
+    val applyPillBg = adviceColor.copy(alpha = 0.16f)
+    val applyPillBorder = adviceColor.copy(alpha = 0.38f)
+    val applyPillText = adviceColor
     val adviceIcon = when (advice) {
         is ProgressionAdvice.UpWeight -> Icons.AutoMirrored.Rounded.TrendingUp
         is ProgressionAdvice.UpReps -> Icons.Rounded.TrackChanges

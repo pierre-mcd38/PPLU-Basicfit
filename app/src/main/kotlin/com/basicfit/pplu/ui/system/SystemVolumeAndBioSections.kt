@@ -44,12 +44,12 @@ internal fun SystemWeeklyVolumeSection(
             buildWeeklyVolumeItems(weeklyVolume).forEach { vol ->
                 val barColor = when (vol.tier) {
                     VolumeProgressTier.REACHED -> ObsidianColors.Success
-                    VolumeProgressTier.PARTIAL -> ObsidianColors.TextPrimary
+                    VolumeProgressTier.PARTIAL -> ObsidianColors.Info
                     VolumeProgressTier.EMPTY -> ObsidianColors.TextMuted.copy(alpha = 0.45f)
                 }
                 val countColor = when (vol.tier) {
                     VolumeProgressTier.REACHED -> ObsidianColors.SuccessLight
-                    VolumeProgressTier.PARTIAL -> ObsidianColors.TextPrimary
+                    VolumeProgressTier.PARTIAL -> ObsidianColors.InfoLight
                     VolumeProgressTier.EMPTY -> ObsidianColors.TextSecondary
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -116,7 +116,7 @@ internal fun SystemBiomechanicsSection() {
                     Icon(
                         imageVector = Icons.Rounded.Shield,
                         contentDescription = null,
-                        tint = ObsidianColors.TextSecondary,
+                        tint = ObsidianColors.InfoLight,
                         modifier = Modifier.size(16.dp).padding(top = 2.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

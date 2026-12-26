@@ -75,7 +75,7 @@ internal fun SystemWeeklyTrendSection(
                     val haptics = LocalHapticFeedback.current
                     Surface(
                         shape = RoundedCornerShape(7.dp),
-                        color = if (isSelected) ObsidianColors.SurfaceHighest else Color.Transparent,
+                        color = if (isSelected) ObsidianColors.PrimaryContainer else Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -97,7 +97,7 @@ internal fun SystemWeeklyTrendSection(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (isSelected) ObsidianColors.TextPrimary else ObsidianColors.TextMuted
+                                color = if (isSelected) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted
                             )
                         }
                     }
@@ -146,12 +146,12 @@ internal fun SystemWeeklyTrendSection(
                 uiModel.bars.forEach { bar ->
                     val barColor = when {
                         bar.isZero -> ObsidianColors.SurfaceHighest
-                        bar.isCurrentWeek -> ObsidianColors.TextPrimary
-                        else -> ObsidianColors.TextMuted.copy(alpha = 0.45f)
+                        bar.isCurrentWeek -> ObsidianColors.Primary
+                        else -> ObsidianColors.Primary.copy(alpha = 0.42f)
                     }
                     val valueColor = when {
                         bar.isZero -> ObsidianColors.TextMuted.copy(alpha = 0.6f)
-                        bar.isCurrentWeek -> ObsidianColors.TextPrimary
+                        bar.isCurrentWeek -> ObsidianColors.PrimaryLight
                         else -> ObsidianColors.TextSecondary
                     }
 
@@ -188,7 +188,7 @@ internal fun SystemWeeklyTrendSection(
                             style = TabularNumericStyle.copy(
                                 fontSize = 11.sp,
                                 fontWeight = if (bar.isCurrentWeek) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (bar.isCurrentWeek) ObsidianColors.TextPrimary else ObsidianColors.TextMuted
+                                color = if (bar.isCurrentWeek) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted
                             ),
                             maxLines = 1
                         )

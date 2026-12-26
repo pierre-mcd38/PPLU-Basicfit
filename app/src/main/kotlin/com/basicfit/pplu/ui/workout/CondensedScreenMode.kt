@@ -55,7 +55,7 @@ fun CondensedScreenMode(
                 Text(
                     text = model.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = ObsidianColors.TextPrimary
+                    color = ObsidianColors.PrimaryLight
                 )
                 Text(
                     text = model.subtitle,
@@ -103,7 +103,7 @@ fun CondensedScreenMode(
                             modifier = Modifier
                                 .size(22.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(ObsidianColors.SurfaceVariant),
+                                .background(ObsidianColors.PrimaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -111,7 +111,7 @@ fun CondensedScreenMode(
                                 style = TabularNumericStyle.copy(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = ObsidianColors.TextPrimary
+                                    color = ObsidianColors.PrimaryLight
                                 )
                             )
                         }
@@ -128,7 +128,7 @@ fun CondensedScreenMode(
                             style = TabularNumericStyle.copy(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = ObsidianColors.TextSecondary
+                                color = ObsidianColors.PrimaryLight
                             )
                         )
                     }

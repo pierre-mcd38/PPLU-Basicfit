@@ -68,8 +68,8 @@ internal fun SystemTimerAndCoachingSection(
     SystemSectionCard(
         title = "Chrono, Écran & Samsung Now Bar",
         badge = "Android ${Build.VERSION.SDK_INT}",
-        badgeColor = ObsidianColors.TextSecondary,
-        badgeBg = ObsidianColors.SurfaceVariant
+        badgeColor = ObsidianColors.PrimaryLight,
+        badgeBg = ObsidianColors.PrimaryContainer
     ) {
         Row(
             modifier = Modifier
@@ -350,10 +350,10 @@ private fun TimerAlertToggleButton(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (active) ObsidianColors.SurfaceHighest else ObsidianColors.Background.copy(alpha = 0.6f),
+        color = if (active) ObsidianColors.PrimaryContainer else ObsidianColors.Background.copy(alpha = 0.6f),
         border = BorderStroke(
             1.dp,
-            if (active) ObsidianColors.TextSecondary.copy(alpha = 0.55f) else ObsidianColors.OutlineSubtle
+            if (active) ObsidianColors.Primary.copy(alpha = 0.6f) else ObsidianColors.OutlineSubtle
         ),
         modifier = modifier
             .heightIn(min = 52.dp)
@@ -373,7 +373,7 @@ private fun TimerAlertToggleButton(
             Icon(
                 imageVector = icon,
                 contentDescription = "$title $statusLabel",
-                tint = if (active) ObsidianColors.TextPrimary else ObsidianColors.TextMuted,
+                tint = if (active) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
                 modifier = Modifier.size(20.dp)
             )
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -388,7 +388,7 @@ private fun TimerAlertToggleButton(
                 Text(
                     text = statusLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (active) ObsidianColors.TextSecondary else ObsidianColors.TextMuted,
+                    color = if (active) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

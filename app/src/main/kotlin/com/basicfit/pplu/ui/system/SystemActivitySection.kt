@@ -73,13 +73,13 @@ internal fun SystemActivitySection(
                 AnalyticsKpiTile(
                     label = "Séances (sem.)",
                     value = "${analytics.sessionsThisWeek}",
-                    accent = ObsidianColors.TextPrimary,
+                    accent = ObsidianColors.PrimaryLight,
                     modifier = Modifier.weight(1f)
                 )
                 AnalyticsKpiTile(
                     label = "Streak",
                     value = "${analytics.streakWeeks} sem.",
-                    accent = ObsidianColors.TextPrimary,
+                    accent = ObsidianColors.StreakAccent,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -90,13 +90,13 @@ internal fun SystemActivitySection(
                 AnalyticsKpiTile(
                     label = "Durée moy.",
                     value = analytics.averageDurationMin?.let { "$it min" } ?: "—",
-                    accent = ObsidianColors.TextPrimary,
+                    accent = ObsidianColors.InfoLight,
                     modifier = Modifier.weight(1f)
                 )
                 AnalyticsKpiTile(
                     label = "Tonnage (7j)",
                     value = MetricFormatters.formatTonnage(analytics.volume7DaysKg),
-                    accent = ObsidianColors.TextPrimary,
+                    accent = ObsidianColors.SuccessLight,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -132,7 +132,7 @@ internal fun SystemActivitySection(
                 Icon(
                     imageVector = Icons.Rounded.EmojiEvents,
                     contentDescription = null,
-                    tint = ObsidianColors.TextPrimary,
+                    tint = ObsidianColors.StreakAccent,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
@@ -144,14 +144,14 @@ internal fun SystemActivitySection(
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = ObsidianColors.SurfaceHighest
+                    color = ObsidianColors.WarningContainer
                 ) {
                     Text(
                         text = "$personalRecordsCount",
                         style = TabularNumericStyle.copy(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = ObsidianColors.TextPrimary
+                            color = ObsidianColors.WarningLight
                         ),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
@@ -223,7 +223,7 @@ private fun AnalyticsKpiTile(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.7f))
-            .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(14.dp))
+            .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {

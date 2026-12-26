@@ -128,7 +128,7 @@ fun PlateCalculatorBottomSheet(
                 Icon(
                     imageVector = Icons.Rounded.FitnessCenter,
                     contentDescription = null,
-                    tint = ObsidianColors.TextPrimary
+                    tint = ObsidianColors.PrimaryLight
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -231,6 +231,7 @@ fun PlateCalculatorBottomSheet(
                         PlateAdjustButton(
                             label = "+ 2,5",
                             contentDescription = "Ajouter 2,5 kilogrammes",
+                            accent = true,
                             onClick = { stepTargetWeight(2.5) }
                         )
                     }
@@ -280,7 +281,7 @@ fun PlateCalculatorBottomSheet(
                                 style = TabularNumericStyle.copy(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = ObsidianColors.TextPrimary
+                                    color = ObsidianColors.PrimaryLight
                                 )
                             )
                         }
@@ -333,10 +334,10 @@ fun PlateCalculatorBottomSheet(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = if (isSelected) ObsidianColors.SurfaceHighest else ObsidianColors.Background.copy(alpha = 0.65f),
+                                            color = if (isSelected) ObsidianColors.Primary else ObsidianColors.Background.copy(alpha = 0.65f),
                                             border = BorderStroke(
                                                 1.dp,
-                                                if (isSelected) ObsidianColors.TextSecondary.copy(alpha = 0.55f) else ObsidianColors.OutlineSubtle
+                                                if (isSelected) ObsidianColors.PrimaryLight.copy(alpha = 0.6f) else ObsidianColors.OutlineSubtle
                                             )
                                         ) {
                                             Text(
@@ -344,7 +345,7 @@ fun PlateCalculatorBottomSheet(
                                                 style = TabularNumericStyle.copy(
                                                     fontSize = 12.sp,
                                                     fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                                    color = if (isSelected) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary
+                                                    color = if (isSelected) ObsidianColors.OnAccent else ObsidianColors.TextSecondary
                                                 ),
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                             )
@@ -382,7 +383,7 @@ fun PlateCalculatorBottomSheet(
                                                 style = TabularNumericStyle.copy(
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (delta > 0) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary,
+                                                    color = if (delta > 0) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary,
                                                     textAlign = TextAlign.Center
                                                 )
                                             )

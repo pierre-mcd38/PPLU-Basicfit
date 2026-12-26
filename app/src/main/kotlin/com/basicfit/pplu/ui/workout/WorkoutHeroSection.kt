@@ -263,7 +263,8 @@ internal fun WorkoutHeroCard(
                 val animatedProgressColor by animateColorAsState(
                     targetValue = when (progressUi.tier) {
                         ProgressMomentumTier.COMPLETE -> ObsidianColors.Success
-                        else -> ObsidianColors.TextPrimary
+                        ProgressMomentumTier.FINAL_STRETCH -> ObsidianColors.PrimaryLight
+                        else -> ObsidianColors.Primary
                     },
                     label = "sessionProgressColor"
                 )
@@ -290,11 +291,13 @@ internal fun WorkoutHeroCard(
                 ) {
                     val hintColor = when (progressUi.tier) {
                         ProgressMomentumTier.COMPLETE -> ObsidianColors.SuccessLight
-                        else -> ObsidianColors.TextPrimary
+                        ProgressMomentumTier.FINAL_STRETCH -> ObsidianColors.PrimaryLight
+                        else -> ObsidianColors.TextSecondary
                     }
                     val hintBg = when (progressUi.tier) {
                         ProgressMomentumTier.COMPLETE -> ObsidianColors.SuccessContainer.copy(alpha = 0.7f)
-                        else -> ObsidianColors.SurfaceHighest.copy(alpha = 0.75f)
+                        ProgressMomentumTier.FINAL_STRETCH -> ObsidianColors.PrimaryContainer.copy(alpha = 0.7f)
+                        else -> ObsidianColors.SurfaceVariant.copy(alpha = 0.7f)
                     }
                     Surface(
                         shape = RoundedCornerShape(999.dp),
@@ -332,19 +335,19 @@ private fun WorkoutQuickJumpBar(
     ) {
         items.forEach { item ->
             val targetBg = when (item.status) {
-                QuickJumpStatus.COMPLETED -> ObsidianColors.SurfaceVariant
-                QuickJumpStatus.IN_PROGRESS -> ObsidianColors.SurfaceHighest
-                QuickJumpStatus.IDLE -> ObsidianColors.SurfaceVariant.copy(alpha = 0.6f)
+                QuickJumpStatus.COMPLETED -> ObsidianColors.SuccessContainer
+                QuickJumpStatus.IN_PROGRESS -> ObsidianColors.PrimaryContainer
+                QuickJumpStatus.IDLE -> ObsidianColors.SurfaceVariant.copy(alpha = 0.7f)
             }
             val targetBorder = when (item.status) {
-                QuickJumpStatus.COMPLETED -> ObsidianColors.OutlineSubtle
-                QuickJumpStatus.IN_PROGRESS -> ObsidianColors.TextSecondary.copy(alpha = 0.55f)
+                QuickJumpStatus.COMPLETED -> ObsidianColors.Success.copy(alpha = 0.55f)
+                QuickJumpStatus.IN_PROGRESS -> ObsidianColors.Primary.copy(alpha = 0.55f)
                 QuickJumpStatus.IDLE -> ObsidianColors.OutlineSubtle
             }
             val targetContent = when (item.status) {
                 QuickJumpStatus.COMPLETED -> ObsidianColors.SuccessLight
-                QuickJumpStatus.IN_PROGRESS -> ObsidianColors.TextPrimary
-                QuickJumpStatus.IDLE -> ObsidianColors.TextMuted
+                QuickJumpStatus.IN_PROGRESS -> ObsidianColors.PrimaryLight
+                QuickJumpStatus.IDLE -> ObsidianColors.TextSecondary
             }
             val bg by animateColorAsState(targetBg, label = "qjBg")
             val border by animateColorAsState(targetBorder, label = "qjBorder")

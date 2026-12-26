@@ -148,9 +148,9 @@ internal fun SetInputRow(
     val isActivePending = state.isActiveSet && !state.isDone
     val rowBg by animateColorAsState(
         targetValue = when {
-            isHighlighted -> ObsidianColors.PrimaryContainer.copy(alpha = 0.5f)
-            state.isDone -> ObsidianColors.Background.copy(alpha = 0.45f)
-            isActivePending -> ObsidianColors.SurfaceHighest.copy(alpha = 0.65f)
+            isHighlighted -> ObsidianColors.PrimaryContainer.copy(alpha = 0.72f)
+            state.isDone -> ObsidianColors.SuccessContainer.copy(alpha = 0.45f)
+            isActivePending -> ObsidianColors.PrimaryContainer.copy(alpha = 0.28f)
             else -> ObsidianColors.SurfaceVariant.copy(alpha = 0.45f)
         },
         label = "setRowBg"
@@ -158,17 +158,17 @@ internal fun SetInputRow(
     val rowBorder by animateColorAsState(
         targetValue = when {
             feedback == SetInlineFeedback.INVALID -> ObsidianColors.Danger.copy(alpha = 0.7f)
-            isHighlighted -> ObsidianColors.Primary.copy(alpha = 0.7f)
-            state.isDone -> ObsidianColors.OutlineSubtle.copy(alpha = 0.65f)
-            isActivePending -> ObsidianColors.TextSecondary.copy(alpha = 0.45f)
+            isHighlighted -> ObsidianColors.Primary
+            state.isDone -> ObsidianColors.Success.copy(alpha = 0.5f)
+            isActivePending -> ObsidianColors.Primary.copy(alpha = 0.65f)
             else -> ObsidianColors.OutlineSubtle
         },
         label = "setRowBorder"
     )
     val checkBg by animateColorAsState(
         targetValue = when {
+            state.isDone -> ObsidianColors.Success
             isActivePending -> ObsidianColors.Primary
-            state.isDone -> ObsidianColors.SurfaceVariant
             else -> ObsidianColors.SurfaceHighest
         },
         label = "checkBg"
@@ -221,9 +221,9 @@ internal fun SetInputRow(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = when {
-                                state.isDone -> ObsidianColors.TextMuted
-                                isActivePending -> ObsidianColors.TextPrimary
-                                else -> ObsidianColors.TextSecondary
+                                state.isDone -> ObsidianColors.SuccessLight
+                                isActivePending -> ObsidianColors.PrimaryLight
+                                else -> ObsidianColors.TextPrimary
                             }
                         )
                     )
@@ -235,7 +235,7 @@ internal fun SetInputRow(
                         val (badgeLabel, badgeTextColor, badgeBg) = when (feedback) {
                             SetInlineFeedback.INVALID -> Triple("À corriger", ObsidianColors.Danger, ObsidianColors.DangerContainer)
                             SetInlineFeedback.PR_HIT -> Triple("PR", ObsidianColors.SuccessLight, ObsidianColors.SuccessContainer)
-                            SetInlineFeedback.TARGET_HIT -> Triple("Cible", ObsidianColors.TextPrimary, ObsidianColors.SurfaceHighest)
+                            SetInlineFeedback.TARGET_HIT -> Triple("Cible", ObsidianColors.PrimaryLight, ObsidianColors.PrimaryContainer)
                             SetInlineFeedback.NONE -> Triple("", ObsidianColors.TextMuted, ObsidianColors.SurfaceVariant)
                         }
                         if (badgeLabel.isNotEmpty()) {
@@ -283,6 +283,7 @@ internal fun SetInputRow(
                     keyboardType = KeyboardType.Decimal,
                     maxLength = 7,
                     buttonWidth = 38.dp,
+                    highlightIncrement = isActivePending,
                     onValueChange = { next ->
                         pendingStepKg = null
                         localKg = next
@@ -302,6 +303,7 @@ internal fun SetInputRow(
                     keyboardType = KeyboardType.Number,
                     maxLength = 4,
                     buttonWidth = 36.dp,
+                    highlightIncrement = isActivePending,
                     onValueChange = { next ->
                         pendingStepReps = null
                         localReps = next
@@ -327,8 +329,12 @@ internal fun SetInputRow(
                 .clip(CircleShape)
                 .background(checkBg)
                 .border(
-                    width = 1.dp,
-                    color = if (isActivePending) ObsidianColors.Primary else ObsidianColors.OutlineSubtle,
+                    width = if (isActivePending) 1.5.dp else 1.dp,
+                    color = when {
+                        state.isDone -> ObsidianColors.Success
+                        isActivePending -> ObsidianColors.PrimaryLight
+                        else -> ObsidianColors.OutlineSubtle
+                    },
                     shape = CircleShape
                 )
                 .semantics { role = Role.Checkbox }
@@ -349,8 +355,8 @@ internal fun SetInputRow(
                     "Valider série S${state.setNumber}"
                 },
                 tint = when {
+                    state.isDone -> ObsidianColors.Background
                     isActivePending -> ObsidianColors.OnAccent
-                    state.isDone -> ObsidianColors.SuccessLight
                     else -> ObsidianColors.TextSecondary
                 },
                 modifier = Modifier.size(22.dp)
@@ -368,6 +374,7 @@ private fun StepperNumericInput(
     keyboardType: KeyboardType,
     maxLength: Int,
     buttonWidth: androidx.compose.ui.unit.Dp,
+    highlightIncrement: Boolean,
     onValueChange: (String) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
     onDecrement: () -> Unit,
@@ -495,7 +502,7 @@ private fun StepperNumericInput(
             Icon(
                 imageVector = Icons.Rounded.Add,
                 contentDescription = "Augmenter $unitLabel",
-                tint = ObsidianColors.TextPrimary,
+                tint = if (highlightIncrement) ObsidianColors.PrimaryLight else ObsidianColors.TextPrimary,
                 modifier = Modifier.size(16.dp)
             )
         }
