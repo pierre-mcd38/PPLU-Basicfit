@@ -1,6 +1,15 @@
 package com.basicfit.pplu.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +33,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -103,12 +114,50 @@ internal fun SetInputRow(
         }
     }
 
+    val feedback = remember(localKg, localReps, state.progAdvice, state.prSummary, state.lastSetReps) {
+        evaluateSetInlineFeedback(
+            kgRaw = localKg,
+            repsRaw = localReps,
+            progAdvice = state.progAdvice,
+            prSummary = state.prSummary,
+            lastSetReps = state.lastSetReps
+        )
+    }
+
+    var isHighlighted by remember(identityKey) { mutableStateOf(false) }
+    LaunchedEffect(state.highlightNonce) {
+        if (state.highlightNonce > 0 && !state.isDone) {
+            isHighlighted = true
+            delay(650L)
+            isHighlighted = false
+        }
+    }
+
+    val checkScale = remember(identityKey) { Animatable(1f) }
+    var wasDone by remember(identityKey) { mutableStateOf(state.isDone) }
+    LaunchedEffect(state.isDone) {
+        if (state.isDone && !wasDone) {
+            checkScale.animateTo(1.16f, tween(90))
+            checkScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+        }
+        wasDone = state.isDone
+    }
+
     val rowBg by animateColorAsState(
-        targetValue = if (state.isDone) ObsidianColors.SuccessContainer.copy(alpha = 0.45f) else ObsidianColors.SurfaceVariant.copy(alpha = 0.6f),
+        targetValue = when {
+            isHighlighted -> ObsidianColors.PrimaryContainer.copy(alpha = 0.72f)
+            state.isDone -> ObsidianColors.SuccessContainer.copy(alpha = 0.45f)
+            else -> ObsidianColors.SurfaceVariant.copy(alpha = 0.6f)
+        },
         label = "setRowBg"
     )
     val rowBorder by animateColorAsState(
-        targetValue = if (state.isDone) ObsidianColors.Success.copy(alpha = 0.5f) else ObsidianColors.OutlineSubtle,
+        targetValue = when {
+            feedback == SetInlineFeedback.INVALID -> ObsidianColors.Danger.copy(alpha = 0.7f)
+            isHighlighted -> ObsidianColors.Primary
+            state.isDone -> ObsidianColors.Success.copy(alpha = 0.5f)
+            else -> ObsidianColors.OutlineSubtle
+        },
         label = "setRowBorder"
     )
     val checkBg by animateColorAsState(
@@ -153,14 +202,48 @@ internal fun SetInputRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "S${state.setNumber}",
-                    style = TabularNumericStyle.copy(
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (state.isDone) ObsidianColors.SuccessLight else ObsidianColors.TextPrimary
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "S${state.setNumber}",
+                        style = TabularNumericStyle.copy(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (state.isDone) ObsidianColors.SuccessLight else ObsidianColors.TextPrimary
+                        )
                     )
-                )
+                    AnimatedVisibility(
+                        visible = feedback != SetInlineFeedback.NONE,
+                        enter = scaleIn() + fadeIn(),
+                        exit = scaleOut() + fadeOut()
+                    ) {
+                        val (badgeLabel, badgeTextColor, badgeBg) = when (feedback) {
+                            SetInlineFeedback.INVALID -> Triple("Invalide", ObsidianColors.Danger, ObsidianColors.DangerContainer)
+                            SetInlineFeedback.PR_HIT -> Triple("PR", ObsidianColors.SuccessLight, ObsidianColors.SuccessContainer)
+                            SetInlineFeedback.TARGET_HIT -> Triple("Cible", ObsidianColors.PrimaryLight, ObsidianColors.PrimaryContainer)
+                            SetInlineFeedback.NONE -> Triple("", ObsidianColors.TextMuted, ObsidianColors.SurfaceVariant)
+                        }
+                        if (badgeLabel.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = badgeBg
+                            ) {
+                                Text(
+                                    text = badgeLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 9.5.sp,
+                                        lineHeight = 11.sp
+                                    ),
+                                    color = badgeTextColor,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
+                }
                 state.lastHint?.let { hint ->
                     Text(
                         text = "Dern. $hint",
@@ -220,6 +303,10 @@ internal fun SetInputRow(
         Box(
             modifier = Modifier
                 .size(48.dp)
+                .graphicsLayer {
+                    scaleX = checkScale.value
+                    scaleY = checkScale.value
+                }
                 .clip(CircleShape)
                 .background(checkBg)
                 .border(

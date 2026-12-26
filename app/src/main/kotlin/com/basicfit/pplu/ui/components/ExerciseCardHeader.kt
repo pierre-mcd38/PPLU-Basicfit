@@ -1,6 +1,13 @@
 package com.basicfit.pplu.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -133,7 +140,11 @@ internal fun ExerciseCardHeader(
                         maxLines = if (isCollapsed) 1 else 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (currentBeatsPr) {
+                    AnimatedVisibility(
+                        visible = currentBeatsPr,
+                        enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
+                        exit = scaleOut() + fadeOut()
+                    ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = ObsidianColors.SuccessContainer,

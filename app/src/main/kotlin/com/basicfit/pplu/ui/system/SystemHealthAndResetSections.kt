@@ -169,18 +169,23 @@ internal fun SystemResetSection(
         badgeColor = ObsidianColors.Danger,
         badgeBg = ObsidianColors.DangerContainer
     ) {
-        Text(
-            text = "Efface vos données d'entraînement (historique, charges, notes, journal, variantes et ordre personnalisé) et rétablit les réglages de séance par défaut. Le dossier d'auto-sauvegarde et Health Connect restent conservés.",
-            style = MaterialTheme.typography.bodySmall,
-            color = ObsidianColors.TextSecondary
-        )
-        SystemActionButton(
-            icon = Icons.Rounded.RestartAlt,
-            label = "Réinitialiser les données",
-            containerColor = ObsidianColors.DangerContainer,
-            contentColor = ObsidianColors.Danger,
-            onClick = onRequestResetClick,
-            modifier = Modifier.fillMaxWidth()
-        )
+        CollapsibleSettingsBlock(
+            title = "Afficher l'option de réinitialisation",
+            accentColor = ObsidianColors.Danger
+        ) {
+            Text(
+                text = "Efface vos données d'entraînement (historique, charges, notes, journal, variantes et ordre personnalisé) et rétablit les réglages de séance par défaut. Le dossier d'auto-sauvegarde et Health Connect restent conservés.",
+                style = MaterialTheme.typography.bodySmall,
+                color = ObsidianColors.TextSecondary
+            )
+            SystemActionButton(
+                icon = Icons.Rounded.RestartAlt,
+                label = "Réinitialiser les données",
+                containerColor = ObsidianColors.DangerContainer,
+                contentColor = ObsidianColors.Danger,
+                onClick = onRequestResetClick,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }

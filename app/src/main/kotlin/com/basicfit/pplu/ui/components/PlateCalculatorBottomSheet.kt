@@ -1,5 +1,10 @@
 package com.basicfit.pplu.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +26,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -81,6 +89,7 @@ fun PlateCalculatorBottomSheet(
     var barWeightKg by remember(barCategory, initialBarWeightKg) {
         mutableDoubleStateOf(initialBarWeightKg)
     }
+    var barEditorExpanded by remember(variant.name) { mutableStateOf(false) }
 
     val targetTotalKg = MetricFormatters.parseDecimalInput(targetWeightText) ?: 0.0
     val result = remember(targetTotalKg, barWeightKg) {
@@ -229,7 +238,7 @@ fun PlateCalculatorBottomSheet(
                 }
             }
 
-            // Sélecteur barre / chariot
+            // Sélecteur barre / chariot (repliable)
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = ObsidianColors.SurfaceVariant,
@@ -238,96 +247,148 @@ fun PlateCalculatorBottomSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = if (barEditorExpanded) {
+                                    "Masquer les réglages de la barre"
+                                } else {
+                                    "Modifier le poids de la barre"
+                                }
+                            }
+                            .clickable { barEditorExpanded = !barEditorExpanded },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Barre / chariot",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ObsidianColors.TextSecondary
-                        )
-                        Text(
-                            text = "${PlateCalculator.formatPreciseWeight(barWeightKg)} kg",
-                            style = TabularNumericStyle.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = ObsidianColors.PrimaryLight
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Barre / chariot",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ObsidianColors.TextSecondary
                             )
-                        )
-                    }
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        PlateCalculator.BAR_PRESETS_KG.forEach { (presetKg, label) ->
-                            val isSelected = isBarPresetSelected(barWeightKg, presetKg)
-                            TouchTargetBox(
-                                contentDescription = "$label ${PlateCalculator.formatPreciseWeight(presetKg)} kilogrammes",
-                                role = Role.RadioButton,
-                                modifier = Modifier.semantics { selected = isSelected },
-                                onClick = { updateBarWeight(presetKg) }
+                            Text(
+                                text = "${PlateCalculator.formatPreciseWeight(barWeightKg)} kg",
+                                style = TabularNumericStyle.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = ObsidianColors.PrimaryLight
+                                )
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = ObsidianColors.Background.copy(alpha = 0.6f),
+                            border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isSelected) ObsidianColors.Primary else ObsidianColors.Background.copy(alpha = 0.65f),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isSelected) ObsidianColors.PrimaryLight.copy(alpha = 0.6f) else ObsidianColors.OutlineSubtle
-                                    )
-                                ) {
-                                    Text(
-                                        text = "${PlateCalculator.formatPreciseWeight(presetKg)} kg • $label",
-                                        style = TabularNumericStyle.copy(
-                                            fontSize = 11.5.sp,
-                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                            color = if (isSelected) ObsidianColors.OnAccent else ObsidianColors.TextSecondary
-                                        ),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                    )
-                                }
+                                Text(
+                                    text = if (barEditorExpanded) "Masquer" else "Modifier",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ObsidianColors.TextPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Icon(
+                                    imageVector = if (barEditorExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    contentDescription = null,
+                                    tint = ObsidianColors.TextSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    AnimatedVisibility(
+                        visible = barEditorExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
                     ) {
-                        listOf(
-                            Triple(-1.0, "− 1 kg", "Retirer 1 kg à la barre"),
-                            Triple(-0.5, "− 0,5", "Retirer 0,5 kg à la barre"),
-                            Triple(0.5, "+ 0,5", "Ajouter 0,5 kg à la barre"),
-                            Triple(1.0, "+ 1 kg", "Ajouter 1 kg à la barre")
-                        ).forEach { (delta, lbl, desc) ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = ObsidianColors.Background.copy(alpha = 0.55f),
-                                border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .semantics {
-                                        role = Role.Button
-                                        contentDescription = desc
-                                    }
-                                    .clickable { updateBarWeight(barWeightKg + delta) }
+                        Column(
+                            modifier = Modifier.padding(bottom = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = lbl,
-                                        style = TabularNumericStyle.copy(
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (delta > 0) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    )
+                                PlateCalculator.BAR_PRESETS_KG.forEach { (presetKg, label) ->
+                                    val isSelected = isBarPresetSelected(barWeightKg, presetKg)
+                                    TouchTargetBox(
+                                        contentDescription = "$label ${PlateCalculator.formatPreciseWeight(presetKg)} kilogrammes",
+                                        role = Role.RadioButton,
+                                        modifier = Modifier.semantics { selected = isSelected },
+                                        onClick = { updateBarWeight(presetKg) }
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSelected) ObsidianColors.Primary else ObsidianColors.Background.copy(alpha = 0.65f),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isSelected) ObsidianColors.PrimaryLight.copy(alpha = 0.6f) else ObsidianColors.OutlineSubtle
+                                            )
+                                        ) {
+                                            Text(
+                                                text = "${PlateCalculator.formatPreciseWeight(presetKg)} kg • $label",
+                                                style = TabularNumericStyle.copy(
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                    color = if (isSelected) ObsidianColors.OnAccent else ObsidianColors.TextSecondary
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    Triple(-1.0, "− 1 kg", "Retirer 1 kg à la barre"),
+                                    Triple(-0.5, "− 0,5", "Retirer 0,5 kg à la barre"),
+                                    Triple(0.5, "+ 0,5", "Ajouter 0,5 kg à la barre"),
+                                    Triple(1.0, "+ 1 kg", "Ajouter 1 kg à la barre")
+                                ).forEach { (delta, lbl, desc) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = ObsidianColors.Background.copy(alpha = 0.55f),
+                                        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .semantics {
+                                                role = Role.Button
+                                                contentDescription = desc
+                                            }
+                                            .clickable { updateBarWeight(barWeightKg + delta) }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = lbl,
+                                                style = TabularNumericStyle.copy(
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (delta > 0) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

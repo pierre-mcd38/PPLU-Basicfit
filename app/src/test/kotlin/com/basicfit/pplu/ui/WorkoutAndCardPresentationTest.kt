@@ -11,6 +11,8 @@ import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ExercisePerformance
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.HistoryEntry
+import com.basicfit.pplu.domain.model.PrSummary
+import com.basicfit.pplu.domain.model.ProgressionAdvice
 import com.basicfit.pplu.domain.model.SessionStats
 import com.basicfit.pplu.domain.model.WorkoutSlotDraft
 import com.basicfit.pplu.domain.program.PpluProgram
@@ -26,21 +28,28 @@ import com.basicfit.pplu.ui.components.PulleyDisplayContext
 import com.basicfit.pplu.ui.components.CoachingSignals
 import com.basicfit.pplu.ui.components.SetInputRowActions
 import com.basicfit.pplu.ui.components.SetInputRowState
+import com.basicfit.pplu.ui.components.SetInlineFeedback
 import com.basicfit.pplu.ui.components.SetMetricField
 import com.basicfit.pplu.ui.components.TIMER_PRESETS
 import com.basicfit.pplu.ui.components.buildFloatingTimerUiModel
 import com.basicfit.pplu.ui.components.computeExerciseCardState
+import com.basicfit.pplu.ui.components.evaluateSetInlineFeedback
 import com.basicfit.pplu.ui.components.feelingAccentColor
 import com.basicfit.pplu.ui.components.feelingContainerColor
 import com.basicfit.pplu.ui.components.feelingLabel
+import com.basicfit.pplu.ui.components.formatArchivedSetChips
+import com.basicfit.pplu.ui.components.formatCoachingLastHeader
 import com.basicfit.pplu.ui.components.formatCoachingLastLine
 import com.basicfit.pplu.ui.components.formatCollapsedSummaryText
+import com.basicfit.pplu.ui.components.formatCurrentSetChips
 import com.basicfit.pplu.ui.components.formatSetLastHint
 import com.basicfit.pplu.ui.components.formatSetsSpecChipLabel
 import com.basicfit.pplu.ui.components.resolveNextCollapsedState
 import com.basicfit.pplu.ui.theme.ObsidianColors
+import com.basicfit.pplu.ui.workout.ArchiveButtonTier
 import com.basicfit.pplu.ui.workout.CondensedPerfTone
 import com.basicfit.pplu.ui.workout.QuickJumpStatus
+import com.basicfit.pplu.ui.workout.buildArchiveButtonUiModel
 import com.basicfit.pplu.ui.workout.buildCondensedScreenUiModel
 import com.basicfit.pplu.ui.workout.buildDeloadBannerUiModel
 import com.basicfit.pplu.ui.workout.buildQuickJumpItems
@@ -297,5 +306,143 @@ class WorkoutAndCardPresentationTest {
         assertEquals("Repos en pause", pausedTimer.statusLabel)
         assertNull(pausedTimer.progressFraction)
         assertEquals("Démarrer le repos", pausedTimer.toggleDescription)
+    }
+
+    @Test
+    fun setChipsHeaderInlineFeedbackAndArchiveButtonCoverAllCases() {
+        assertEquals(
+            "Dernière (10/12/26 • 2:1 • Cible)",
+            formatCoachingLastHeader("10/12/26", true, 2, EffortFeeling.TARGET, 0, hasHistory = true)
+        )
+        assertEquals(
+            "Aucune séance archivée (Principal)",
+            formatCoachingLastHeader(null, false, 1, null, 0, hasHistory = false)
+        )
+        assertEquals(
+            "Aucune séance archivée (V2)",
+            formatCoachingLastHeader(null, false, 1, null, 2, hasHistory = false)
+        )
+
+        val archivedChips = formatArchivedSetChips(
+            sets = listOf(
+                ArchivedSetEntry("10", "12"),
+                ArchivedSetEntry("0", "15"),
+                ArchivedSetEntry("", "")
+            ),
+            isPulley = true,
+            fromRatio = 1,
+            toRatio = 2
+        )
+        assertEquals(listOf("S1 · ≈20×12", "S2 · PDC×15"), archivedChips)
+
+        val currentChips = formatCurrentSetChips(
+            listOf(
+                CurrentSetEntry("80", "8", done = true),
+                CurrentSetEntry("", "10", done = false),
+                CurrentSetEntry("", "", done = false)
+            )
+        )
+        assertEquals(listOf("S1 · 80×8", "S2 · PDC×10"), currentChips)
+
+        val prWeight = PrSummary(bestWeightKg = 80.0, bestEstimated1Rm = 100.0, currentBeatsPr = false)
+        assertEquals(
+            SetInlineFeedback.NONE,
+            evaluateSetInlineFeedback("", "", null, prWeight, null)
+        )
+        assertEquals(
+            SetInlineFeedback.INVALID,
+            evaluateSetInlineFeedback("abc", "10", null, prWeight, null)
+        )
+        assertEquals(
+            SetInlineFeedback.INVALID,
+            evaluateSetInlineFeedback("80", "0", null, prWeight, null)
+        )
+        assertEquals(
+            SetInlineFeedback.INVALID,
+            evaluateSetInlineFeedback("1500", "5", null, prWeight, null)
+        )
+        assertEquals(
+            SetInlineFeedback.PR_HIT,
+            evaluateSetInlineFeedback("82.5", "8", null, prWeight, null)
+        )
+        assertEquals(
+            SetInlineFeedback.PR_HIT,
+            evaluateSetInlineFeedback("0", "18", null, PrSummary(0.0, 0.0, false, bestReps = 15, isBodyweightMode = true), null)
+        )
+        assertEquals(
+            SetInlineFeedback.TARGET_HIT,
+            evaluateSetInlineFeedback(
+                "80",
+                "10",
+                ProgressionAdvice.UpWeight(nextKg = 80.0, stepKg = 2.5, targetRepMin = 8, text = "Up"),
+                PrSummary(bestWeightKg = 90.0, bestEstimated1Rm = 130.0, currentBeatsPr = false),
+                null
+            )
+        )
+        assertEquals(
+            SetInlineFeedback.TARGET_HIT,
+            evaluateSetInlineFeedback(
+                "60",
+                "10",
+                ProgressionAdvice.UpReps(targetRepMax = 12, repDelta = 1, text = "Up reps"),
+                PrSummary(bestWeightKg = 90.0, bestEstimated1Rm = 130.0, currentBeatsPr = false),
+                lastSetReps = 9
+            )
+        )
+        assertEquals(
+            SetInlineFeedback.TARGET_HIT,
+            evaluateSetInlineFeedback(
+                "60",
+                "8",
+                ProgressionAdvice.Maintain(targetKg = 60.0, targetReps = 8, text = "Maintain"),
+                PrSummary(bestWeightKg = 90.0, bestEstimated1Rm = 130.0, currentBeatsPr = false),
+                null
+            )
+        )
+        assertEquals(
+            SetInlineFeedback.TARGET_HIT,
+            evaluateSetInlineFeedback(
+                "50",
+                "8",
+                ProgressionAdvice.Deload(targetKg = 52.5, reducedSets = null, mode = DeloadMode.LOAD_MINUS_15, text = "Deload"),
+                PrSummary(bestWeightKg = 90.0, bestEstimated1Rm = 130.0, currentBeatsPr = false),
+                null
+            )
+        )
+        assertEquals(
+            SetInlineFeedback.NONE,
+            evaluateSetInlineFeedback(
+                "60",
+                "7",
+                ProgressionAdvice.UpReps(targetRepMax = 12, repDelta = 1, text = "Up reps"),
+                PrSummary(bestWeightKg = 90.0, bestEstimated1Rm = 130.0, currentBeatsPr = false),
+                lastSetReps = 8
+            )
+        )
+
+        val emptyArchive = buildArchiveButtonUiModel(
+            SessionStats(0, 18, 0, null),
+            ArchivePreview(filledExercises = 0, doneSets = 0, totalSets = 18)
+        )
+        assertEquals(ArchiveButtonTier.EMPTY, emptyArchive.tier)
+        assertFalse(emptyArchive.enabled)
+
+        val progressArchive = buildArchiveButtonUiModel(
+            SessionStats(9, 18, 50, 20),
+            ArchivePreview(filledExercises = 3, doneSets = 9, totalSets = 18),
+            workoutShortTab = "PUSH"
+        )
+        assertEquals(ArchiveButtonTier.IN_PROGRESS, progressArchive.tier)
+        assertTrue(progressArchive.enabled)
+        assertEquals("Archiver PUSH (9/18)", progressArchive.label)
+
+        val completeArchive = buildArchiveButtonUiModel(
+            SessionStats(18, 18, 100, 45),
+            ArchivePreview(filledExercises = 6, doneSets = 18, totalSets = 18),
+            workoutShortTab = "PUSH"
+        )
+        assertEquals(ArchiveButtonTier.COMPLETE, completeArchive.tier)
+        assertTrue(completeArchive.enabled)
+        assertEquals("Séance PUSH complète — Archiver", completeArchive.label)
     }
 }

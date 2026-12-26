@@ -2,6 +2,9 @@ package com.basicfit.pplu.ui.navigation
 
 import android.content.Intent
 import com.basicfit.pplu.MainActivity
+import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
+import com.basicfit.pplu.domain.model.BackupSnapshot
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutPlan
 import com.basicfit.pplu.domain.program.PpluProgram
 
@@ -87,3 +90,18 @@ internal fun shouldEmitTimerFinishedSnackbar(
     finishedEventId: Long,
     lastFinishedTimerId: Long
 ): Boolean = finishedEventId > 0L && finishedEventId != lastFinishedTimerId
+
+internal fun resolveRecommendedWorkoutTabIdx(
+    snapshot: BackupSnapshot,
+    activeProgram: TrainingProgram,
+    nowMs: Long
+): Int {
+    val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
+    val suggested = WorkoutAnalyticsEngine.suggestInitialWorkoutIdx(
+        snapshot = snapshot,
+        lastSavedTab = 0,
+        nowMs = nowMs,
+        activeProgram = activeProgram
+    )
+    return suggested.coerceIn(0, programIndices.lastIndex.coerceAtLeast(0))
+}

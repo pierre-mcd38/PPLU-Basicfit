@@ -1,5 +1,17 @@
 package com.basicfit.pplu.ui.workout
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,10 +39,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -232,50 +250,66 @@ internal fun WorkoutHeroCard(
                     }
                 }
 
+                val animatedProgress by animateFloatAsState(
+                    targetValue = computeSessionProgressFraction(state.sessionStats),
+                    animationSpec = tween(350),
+                    label = "sessionProgress"
+                )
+                val animatedProgressColor by animateColorAsState(
+                    targetValue = if (state.sessionStats.pct >= 100) ObsidianColors.Success else ObsidianColors.Primary,
+                    label = "sessionProgressColor"
+                )
                 LinearProgressIndicator(
-                    progress = { computeSessionProgressFraction(state.sessionStats) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(7.dp)
-                        .clip(RoundedCornerShape(999.dp)),
-                    color = if (state.sessionStats.pct >= 100) ObsidianColors.Success else ObsidianColors.Primary,
+                    progress = { animatedProgress },
+                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp)),
+                    color = animatedProgressColor,
                     trackColor = ObsidianColors.SurfaceHighest,
                     strokeCap = StrokeCap.Round
                 )
-
-                WorkoutQuickJumpBar(
-                    workoutIdx = wIdx,
-                    order = order,
-                    snapshot = state.snapshot,
-                    deloadConfig = state.deloadConfig,
-                    onJumpToExercise = onJumpToExercise
-                )
+                WorkoutQuickJumpBar(wIdx, order, state.snapshot, state.deloadConfig, onJumpToExercise)
             }
 
+            val heroArchive = buildArchiveButtonUiModel(state.sessionStats, state.archivePreview)
+            val heroBg by animateColorAsState(
+                targetValue = when (heroArchive.tier) {
+                    ArchiveButtonTier.EMPTY -> ObsidianColors.SurfaceVariant
+                    ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.PrimaryContainer
+                    ArchiveButtonTier.COMPLETE -> ObsidianColors.SuccessContainer
+                },
+                label = "heroArchiveBg"
+            )
+            val heroContent by animateColorAsState(
+                targetValue = when (heroArchive.tier) {
+                    ArchiveButtonTier.EMPTY -> ObsidianColors.TextMuted
+                    ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.PrimaryLight
+                    ArchiveButtonTier.COMPLETE -> ObsidianColors.SuccessLight
+                },
+                label = "heroArchiveContent"
+            )
+            val heroBorder by animateColorAsState(
+                targetValue = when (heroArchive.tier) {
+                    ArchiveButtonTier.EMPTY -> ObsidianColors.OutlineSubtle
+                    ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.Primary.copy(alpha = 0.45f)
+                    ArchiveButtonTier.COMPLETE -> ObsidianColors.Success.copy(alpha = 0.55f)
+                },
+                label = "heroArchiveBorder"
+            )
             Button(
                 onClick = onArchiveClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
+                enabled = heroArchive.enabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ObsidianColors.PrimaryContainer,
-                    contentColor = ObsidianColors.PrimaryLight
+                    containerColor = heroBg,
+                    contentColor = heroContent,
+                    disabledContainerColor = ObsidianColors.SurfaceVariant,
+                    disabledContentColor = ObsidianColors.TextMuted
                 ),
-                border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.45f))
+                border = BorderStroke(1.dp, heroBorder)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    text = "Valider & Archiver la séance",
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(heroArchive.label, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -296,20 +330,33 @@ private fun WorkoutQuickJumpBar(
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         items.forEach { item ->
-            val bg = when (item.status) {
+            val targetBg = when (item.status) {
                 QuickJumpStatus.COMPLETED -> ObsidianColors.SuccessContainer
                 QuickJumpStatus.IN_PROGRESS -> ObsidianColors.PrimaryContainer
                 QuickJumpStatus.IDLE -> ObsidianColors.SurfaceVariant.copy(alpha = 0.7f)
             }
-            val border = when (item.status) {
+            val targetBorder = when (item.status) {
                 QuickJumpStatus.COMPLETED -> ObsidianColors.Success.copy(alpha = 0.55f)
                 QuickJumpStatus.IN_PROGRESS -> ObsidianColors.Primary.copy(alpha = 0.55f)
                 QuickJumpStatus.IDLE -> ObsidianColors.OutlineSubtle
             }
-            val contentColor = when (item.status) {
+            val targetContent = when (item.status) {
                 QuickJumpStatus.COMPLETED -> ObsidianColors.SuccessLight
                 QuickJumpStatus.IN_PROGRESS -> ObsidianColors.PrimaryLight
                 QuickJumpStatus.IDLE -> ObsidianColors.TextSecondary
+            }
+            val bg by animateColorAsState(targetBg, label = "qjBg")
+            val border by animateColorAsState(targetBorder, label = "qjBorder")
+            val contentColor by animateColorAsState(targetContent, label = "qjContent")
+            val popScale = remember(item.origIdx) { Animatable(1f) }
+            var prevDone by remember(item.origIdx) { mutableStateOf(item.status == QuickJumpStatus.COMPLETED) }
+            LaunchedEffect(item.status) {
+                val nowDone = item.status == QuickJumpStatus.COMPLETED
+                if (nowDone && !prevDone) {
+                    popScale.animateTo(1.14f, tween(110))
+                    popScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                }
+                prevDone = nowDone
             }
 
             Box(
@@ -331,24 +378,22 @@ private fun WorkoutQuickJumpBar(
                         .fillMaxWidth()
                         .padding(horizontal = 2.dp)
                         .height(34.dp)
+                        .graphicsLayer { scaleX = popScale.value; scaleY = popScale.value }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (item.status == QuickJumpStatus.COMPLETED) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                tint = contentColor,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        } else {
-                            Text(
-                                text = "${item.posIdx + 1}",
-                                style = TabularNumericStyle.copy(
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = contentColor
+                        AnimatedContent(
+                            targetState = item.status == QuickJumpStatus.COMPLETED,
+                            transitionSpec = { (scaleIn() + fadeIn()) togetherWith (scaleOut() + fadeOut()) },
+                            label = "qjIcon"
+                        ) { completed ->
+                            if (completed) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = contentColor, modifier = Modifier.size(15.dp))
+                            } else {
+                                Text(
+                                    text = "${item.posIdx + 1}",
+                                    style = TabularNumericStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = contentColor)
                                 )
-                            )
+                            }
                         }
                     }
                 }

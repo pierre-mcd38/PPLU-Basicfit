@@ -12,11 +12,11 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 - **Continuité totale du suivi et des flammes** : changer de programme en milieu de semaine conserve intactes les flammes (*streak*), le calendrier interactif 28 jours, la tendance 8 semaines, la durée moyenne, le tonnage et le volume hebdomadaire 7 jours (comparé à la cible du programme actif), les **Records Personnels (PR) unifiés** sans doublons et le cycle **Deload**.
 
 ### Entraînement en salle (une main)
-- **Barre d'accès rapide & repli intelligent** : pastilles numérotées (`1` à `7`) pour voir l'avancement et sauter à un exercice, avec repli automatique en bandeau compact dès que toutes ses séries sont validées.
-- **Saisie rapide sans friction** : champs `KG` / `REPS` avec boutons `−` / `+` (`±1 kg` partout, `±1` rep), pré-remplissage en gris des séries suivantes (poids et répétitions), validation tout-en-un `✓` (auto-complétion + lancement auto du repos) et annulation rapide (*Undo*).
+- **Barre d'accès rapide, repères & repli intelligent** : repère discret sur la séance recommandée dans la barre du bas, pastilles numérotées (`1` à `7`) animées au passage en validé (`✓`), glissement animé lors de la réorganisation, repli automatique en bandeau de pastilles dès que toutes les séries sont validées, et note machine repliée en bouton `+ Note machine` tant qu'elle est vide.
+- **Saisie rapide & retour en direct** : champs `KG` / `REPS` avec boutons `−` / `+` (`±1 kg` partout, `±1` rep), pré-remplissage en gris des séries suivantes, validation tout-en-un `✓` (avec rebond discret, auto-complétion et lancement auto du repos), surlignage bref lors du pré-remplissage coach, badges temps réel (`Cible`, `PR`, alerte saisie invalide) et bouton *Valider & Archiver* adapté à l'avancement.
 - **3 variantes par exercice nommées par équipement** : bascule instantanée (*Machine*, *Haltères*, *Poulie*, *Guidé*…) avec repère d'historique, charges, notes et temps de repos adaptés.
 - **Ordre biomécanique sécurisé** : exercices d'ancrage verrouillés (`🔒`) et réorganisation à la volée (`↑` / `↓`) au sein d'un même groupe.
-- **Outils intégrés** : conversion poulie `1:1 | 2:1`, calculateur de disques à charger et mode condensé 1 écran (**Screen**).
+- **Outils intégrés** : conversion poulie `1:1 | 2:1`, calculateur de disques (réglage de barre repliable), icône claire *Écran allumé* et mode condensé 1 écran (**Screen**).
 
 ### Coaching & Suivi
 - **Double progression en 1 tap** : objectif du jour calculé depuis la dernière performance de l'exercice quel que soit le programme (charges et répétitions au poids de corps `PDC`), détection de stagnation, semaine **Deload** avec rappel doux en fin de cycle (4 séances ou 7 jours) et suivi du ressenti d'effort (**RIR**).
@@ -24,13 +24,13 @@ Application Android **100 % native (Kotlin + Jetpack Compose Material 3)** et **
 - **Onglet Système en 2 vues (`Suivi` / `Réglages`)** : tableau de bord unifié (flammes, calendrier 28 jours, tendance 8 semaines, volume 7j vs cible active), journal détaillé avec vrais libellés et notes d'origine, **PR unifiés** cliquables et réglages du programme.
 
 ### Chrono natif, Widgets & Santé Connect
-- **Chronomètre natif & Samsung Now Bar** : pilule flottante et service Android compatible **Live Updates / Now Bar** (One UI 8+, Android 16) avec contrôles épurés (`Pause / Reprendre`, `Arrêter`), maintien de l'écran actif, réglages indépendants **Son**, **Vibration**, **Notification de fin** et **Chrono en direct / Now Bar** (en plus de la **pré-alerte -10 s** bip média + vibration prioritaire).
+- **Chronomètre natif & Samsung Now Bar** : pilule flottante avec barre fluide et indicateur `+15s` / `−15s`, service Android compatible **Live Updates / Now Bar** (One UI 8+, Android 16) avec contrôles épurés (`Pause / Reprendre`, `Arrêter`), maintien de l'écran actif, réglages essentiels au premier plan (**Son**, **Vibration**) et options avancées repliables (**Notification de fin**, **Chrono en direct / Now Bar**, **pré-alerte -10 s**, permissions).
 - **Widgets d'écran d'accueil adaptatifs** : Express (`4×1`), Flamme (`2×2`), Standard (`4×2`) et QG (`4×3`), rafraîchis immédiatement au changement de programme. Pastilles de rotation et bouton principal adaptés au programme actif (`PUSH / PULL / LEGS / UPPER` ou `UP A / LOW A / UP B / LOW B`), avec flammes et tonnage 7j calculés globalement.
 - **Health Connect** : synchronisation optionnelle des séances terminées vers Santé Connect avec le vrai nom du programme et de la séance (ex. `PPLU — PUSH`, `ULUL — UPPER A`).
 
 ### Bilan, Partage & Sauvegarde locale
 - **Récapitulatif & Story 9:16** : bilan de fin de séance et fiche **PNG HD (`1080×1920`)** prête à partager (fiche seule ou pack du programme actif), fidèle au programme d'origine de chaque séance.
-- **100 % local & portable** : base Room v5 + DataStore (incluant le programme actif), export/import `.json` v9 multi-programmes (100 % rétrocompatible `v5`/`v6`/`v7`/`v8` et anciennes `v9`, ouvertes par défaut en `PPL + U`), auto-sauvegarde SAF configurable et réinitialisation propre (avec export JSON préalable et double confirmation).
+- **100 % local & portable** : base Room v5 + DataStore (incluant le programme actif), export/import `.json` v9 multi-programmes (100 % rétrocompatible `v5`/`v6`/`v7`/`v8` et anciennes `v9`, ouvertes par défaut en `PPL + U`), validation en direct lors du collage JSON, presse-papiers & auto-sauvegarde SAF rangés en bloc repliable et réinitialisation protégée (bloc repliable, export JSON préalable et double confirmation).
 
 ---
 

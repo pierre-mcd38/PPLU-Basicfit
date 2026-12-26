@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.basicfit.pplu.MainActivity
+import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.model.TrainingProgram
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.navigation.NavigationLayoutMode
 import com.basicfit.pplu.ui.navigation.ResolvedNavigationTab
@@ -14,6 +16,7 @@ import com.basicfit.pplu.ui.navigation.resolveInitialNavigationTab
 import com.basicfit.pplu.ui.navigation.resolveKeepScreenOnDescription
 import com.basicfit.pplu.ui.navigation.resolveNavTabFontSizeSp
 import com.basicfit.pplu.ui.navigation.resolveNavigationLayoutMode
+import com.basicfit.pplu.ui.navigation.resolveRecommendedWorkoutTabIdx
 import com.basicfit.pplu.ui.navigation.resolveScreenModeDescription
 import com.basicfit.pplu.ui.navigation.resolveTopBarTitle
 import com.basicfit.pplu.ui.navigation.shouldEmitTimerFinishedSnackbar
@@ -139,5 +142,34 @@ class AppNavigationStateTest {
         assertFalse(shouldEmitTimerFinishedSnackbar(0L, 0L))
         assertFalse(shouldEmitTimerFinishedSnackbar(10L, 10L))
         assertTrue(shouldEmitTimerFinishedSnackbar(11L, 10L))
+    }
+
+    @Test
+    fun resolveRecommendedWorkoutTabIdxTracksActiveSessionAndRotation() {
+        val nowMs = 1_700_000_000_000L
+        val emptySnapshot = BackupMigrator.createEmptySnapshot()
+        assertEquals(0, resolveRecommendedWorkoutTabIdx(emptySnapshot, TrainingProgram.PPL_U, nowMs))
+
+        val inProgressSnapshot = emptySnapshot.copy(
+            sessionStartTimes = mapOf("2" to nowMs - 600_000L)
+        )
+        assertEquals(2, resolveRecommendedWorkoutTabIdx(inProgressSnapshot, TrainingProgram.PPL_U, nowMs))
+
+        val ululLogSnapshot = emptySnapshot.copy(
+            sessionLogs = listOf(
+                WorkoutSessionLog(
+                    id = "l1",
+                    workoutIdx = 4, // Upper A
+                    completedAtMs = nowMs - 86_400_000L,
+                    dateLabel = "10/12/26",
+                    durationMin = 50,
+                    completedSets = 18,
+                    totalSets = 18,
+                    exercisesCount = 6,
+                    totalVolumeKg = 2500.0
+                )
+            )
+        )
+        assertEquals(1, resolveRecommendedWorkoutTabIdx(ululLogSnapshot, TrainingProgram.UL_UL, nowMs))
     }
 }

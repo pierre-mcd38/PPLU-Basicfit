@@ -1,10 +1,12 @@
 package com.basicfit.pplu.ui.components
 
 import androidx.compose.ui.graphics.Color
+import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.logic.PlateCalculator
 import com.basicfit.pplu.domain.logic.ProgressionEngine
 import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
+import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.CurrentSetEntry
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
@@ -18,6 +20,13 @@ import com.basicfit.pplu.domain.model.StagnationStatus
 import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.platform.timer.RestTimerState
 import com.basicfit.pplu.ui.theme.ObsidianColors
+
+internal enum class SetInlineFeedback {
+    NONE,
+    INVALID,
+    TARGET_HIT,
+    PR_HIT
+}
 
 internal val TIMER_PRESETS: List<Pair<String, Int>> = listOf(
     "1m30" to 90,
@@ -150,6 +159,135 @@ internal fun formatCoachingLastLine(
     }
     val vLbl = if (selectedVariantIdx == 0) "Principal" else "V$selectedVariantIdx"
     return "Aucune séance archivée ($vLbl)" to false
+}
+
+internal fun formatCoachingLastHeader(
+    lastDate: String?,
+    isPulley: Boolean,
+    lastRatio: Int,
+    lastFeeling: EffortFeeling?,
+    selectedVariantIdx: Int,
+    hasHistory: Boolean
+): String {
+    if (!hasHistory) {
+        val vLbl = if (selectedVariantIdx == 0) "Principal" else "V$selectedVariantIdx"
+        return "Aucune séance archivée ($vLbl)"
+    }
+    val ratioTag = if (isPulley) " • $lastRatio:1" else ""
+    val feelingTag = lastFeeling?.let { " • ${feelingLabel(it)}" }.orEmpty()
+    return "Dernière (${lastDate ?: "Arch."}$ratioTag$feelingTag)"
+}
+
+internal fun formatArchivedSetChips(
+    sets: List<ArchivedSetEntry>,
+    isPulley: Boolean,
+    fromRatio: Int,
+    toRatio: Int
+): List<String> {
+    val normFrom = PulleyCalculator.normalizeRatio(fromRatio)
+    val normTo = PulleyCalculator.normalizeRatio(toRatio)
+    val isConverted = isPulley && normFrom != normTo
+    return sets.mapIndexedNotNull { idx, entry ->
+        val rawKg = entry.kg.trim()
+        val dispKg = if (isConverted) PulleyCalculator.convertPulleyWeight(rawKg, normFrom, normTo) else rawKg
+        formatSingleSetChip(idx + 1, dispKg, entry.reps.trim(), isConverted && rawKg.isNotEmpty())
+    }
+}
+
+internal fun formatCurrentSetChips(sets: List<CurrentSetEntry>): List<String> =
+    sets.mapIndexedNotNull { idx, entry ->
+        formatSingleSetChip(idx + 1, entry.kg.trim(), entry.reps.trim(), isConverted = false)
+    }
+
+private fun formatSingleSetChip(
+    setNumber: Int,
+    kg: String,
+    reps: String,
+    isConverted: Boolean
+): String? = when {
+    PulleyCalculator.isBodyweightSet(kg, reps) -> "S$setNumber · PDC×$reps"
+    kg.isNotEmpty() || reps.isNotEmpty() -> {
+        val prefix = if (isConverted) "≈" else ""
+        "S$setNumber · $prefix${kg.ifEmpty { "0" }}×${reps.ifEmpty { "0" }}"
+    }
+    else -> null
+}
+
+internal fun evaluateSetInlineFeedback(
+    kgRaw: String,
+    repsRaw: String,
+    progAdvice: ProgressionAdvice?,
+    prSummary: PrSummary,
+    lastSetReps: Int?
+): SetInlineFeedback {
+    val kgTrim = kgRaw.trim()
+    val repsTrim = repsRaw.trim()
+    val parsedKg = if (kgTrim.isNotEmpty()) MetricFormatters.parseDecimalInput(kgTrim) else null
+    val parsedReps = if (repsTrim.isNotEmpty()) repsTrim.toIntOrNull() else null
+
+    val invalidKg = kgTrim.isNotEmpty() && (parsedKg == null || parsedKg < 0.0 || parsedKg > 999.0)
+    val invalidReps = repsTrim.isNotEmpty() && (parsedReps == null || parsedReps <= 0 || parsedReps > 200)
+    if (invalidKg || invalidReps) return SetInlineFeedback.INVALID
+
+    val reps = parsedReps ?: return SetInlineFeedback.NONE
+    val kg = parsedKg ?: 0.0
+
+    if (beatsCurrentPr(kgRaw, repsRaw, kg, reps, prSummary)) {
+        return SetInlineFeedback.PR_HIT
+    }
+    if (progAdvice != null && hitsAdviceTarget(kg, reps, progAdvice, lastSetReps)) {
+        return SetInlineFeedback.TARGET_HIT
+    }
+    return SetInlineFeedback.NONE
+}
+
+private fun beatsCurrentPr(
+    kgRaw: String,
+    repsRaw: String,
+    kg: Double,
+    reps: Int,
+    prSummary: PrSummary
+): Boolean {
+    if (prSummary.bestWeightKg > 0.0 && kg > 0.0) {
+        val est1Rm = kg * (1.0 + reps / 30.0)
+        return kg > prSummary.bestWeightKg || est1Rm > prSummary.bestEstimated1Rm + 0.25
+    }
+    return prSummary.bestWeightKg == 0.0 &&
+        prSummary.bestReps > 0 &&
+        PulleyCalculator.isBodyweightSet(kgRaw, repsRaw) &&
+        reps > prSummary.bestReps
+}
+
+private fun hitsAdviceTarget(
+    kg: Double,
+    reps: Int,
+    advice: ProgressionAdvice,
+    lastSetReps: Int?
+): Boolean = when (advice) {
+    is ProgressionAdvice.UpWeight -> {
+        val nextKg = advice.nextKg
+        val kgOk = nextKg == null || kg >= nextKg - 0.01
+        kgOk && reps >= advice.targetRepMin
+    }
+    is ProgressionAdvice.UpReps -> {
+        val targetReps = if (lastSetReps != null && lastSetReps > 0) {
+            minOf(lastSetReps + advice.repDelta, advice.targetRepMax)
+        } else {
+            advice.targetRepMax
+        }
+        reps >= targetReps
+    }
+    is ProgressionAdvice.Maintain -> {
+        val targetKg = advice.targetKg
+        val targetReps = advice.targetReps
+        val kgOk = targetKg == null || kg >= targetKg - 0.01
+        val repsOk = targetReps == null || reps >= targetReps
+        kgOk && repsOk
+    }
+    is ProgressionAdvice.Deload -> {
+        val targetKg = advice.targetKg
+        targetKg != null && kg > 0.0 && kg <= targetKg + 0.01
+    }
 }
 
 internal fun resolveNextCollapsedState(

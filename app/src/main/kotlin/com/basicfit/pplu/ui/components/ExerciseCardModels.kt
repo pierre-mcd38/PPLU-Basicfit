@@ -5,6 +5,7 @@ import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.ExerciseDefinition
 import com.basicfit.pplu.domain.model.ExerciseRecord
+import com.basicfit.pplu.domain.model.PrSummary
 import com.basicfit.pplu.domain.model.ProgressionAdvice
 import com.basicfit.pplu.domain.model.StagnationStatus
 
@@ -102,7 +103,11 @@ internal data class SetInputRowState(
     val lastHint: String?,
     val kg: SetMetricField,
     val reps: SetMetricField,
-    val isDone: Boolean
+    val isDone: Boolean,
+    val progAdvice: ProgressionAdvice? = null,
+    val prSummary: PrSummary = PrSummary(0.0, 0.0, false),
+    val lastSetReps: Int? = null,
+    val highlightNonce: Int = 0
 )
 
 @Immutable

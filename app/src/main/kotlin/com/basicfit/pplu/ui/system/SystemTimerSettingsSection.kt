@@ -220,6 +220,20 @@ internal fun SystemTimerAndCoachingSection(
                 )
             }
 
+            presentation.summaryHint?.let { hint ->
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ObsidianColors.TextMuted
+                )
+            }
+        }
+
+        CollapsibleSettingsBlock(
+            title = "Options avancées chrono & Now Bar",
+            subtitle = "Notifs, pré-alerte -10 s, permissions",
+            initiallyExpanded = !presentation.notifBadgeOk
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -246,14 +260,6 @@ internal fun SystemTimerAndCoachingSection(
                         onSetTimerLiveNotificationEnabled(!alerts.liveNotificationEnabled)
                     },
                     modifier = Modifier.weight(1f)
-                )
-            }
-
-            presentation.summaryHint?.let { hint ->
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ObsidianColors.TextMuted
                 )
             }
 
@@ -288,35 +294,35 @@ internal fun SystemTimerAndCoachingSection(
                     )
                 )
             }
-        }
 
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            StatusBadge(text = presentation.notifBadgeText, ok = presentation.notifBadgeOk)
-            StatusBadge(text = presentation.liveBadgeText, ok = presentation.liveBadgeOk)
-        }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatusBadge(text = presentation.notifBadgeText, ok = presentation.notifBadgeOk)
+                StatusBadge(text = presentation.liveBadgeText, ok = presentation.liveBadgeOk)
+            }
 
-        if (presentation.showNotifPermissionCta) {
+            if (presentation.showNotifPermissionCta) {
+                SystemActionButton(
+                    icon = Icons.Rounded.NotificationsActive,
+                    label = "Autoriser les Notifications",
+                    containerColor = ObsidianColors.PrimaryContainer,
+                    contentColor = ObsidianColors.PrimaryLight,
+                    onClick = onRequestNotificationPermission,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             SystemActionButton(
-                icon = Icons.Rounded.NotificationsActive,
-                label = "Autoriser les Notifications",
-                containerColor = ObsidianColors.PrimaryContainer,
-                contentColor = ObsidianColors.PrimaryLight,
-                onClick = onRequestNotificationPermission,
+                icon = Icons.Rounded.Settings,
+                label = "Réglages Now Bar / Live Updates",
+                containerColor = ObsidianColors.SurfaceVariant,
+                contentColor = ObsidianColors.TextPrimary,
+                onClick = onOpenNowBarSettings,
                 modifier = Modifier.fillMaxWidth()
             )
         }
-
-        SystemActionButton(
-            icon = Icons.Rounded.Settings,
-            label = "Réglages Now Bar / Live Updates",
-            containerColor = ObsidianColors.SurfaceVariant,
-            contentColor = ObsidianColors.TextPrimary,
-            onClick = onOpenNowBarSettings,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 

@@ -2,6 +2,7 @@ package com.basicfit.pplu.ui.system
 
 import com.basicfit.pplu.data.prefs.HealthConnectSettings
 import com.basicfit.pplu.data.prefs.TimerAlertSettings
+import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.MetricFormatters
 import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.model.ImportPreview
@@ -348,3 +349,29 @@ internal fun formatImportMigrationBanner(preview: ImportPreview, targetSchemaVer
     } else {
         null
     }
+
+internal sealed interface PasteJsonValidationState {
+    data object Empty : PasteJsonValidationState
+    data class Valid(val summaryText: String, val migratedFromLegacy: Boolean) : PasteJsonValidationState
+    data class Invalid(val errorMessage: String) : PasteJsonValidationState
+}
+
+internal fun validatePastedBackupText(rawText: String): PasteJsonValidationState {
+    if (rawText.isBlank()) return PasteJsonValidationState.Empty
+    return BackupMigrator.parseAndPrepareImport(rawText).fold(
+        onSuccess = { prepared ->
+            val p = prepared.preview
+            val summary = "v${p.sourceVersion} • ${p.activeProgram.displayName} • " +
+                "${p.sessionLogsCount} séance(s), ${p.activeRecordsCount} exo(s)"
+            PasteJsonValidationState.Valid(
+                summaryText = summary,
+                migratedFromLegacy = p.migratedFromV5
+            )
+        },
+        onFailure = { error ->
+            PasteJsonValidationState.Invalid(
+                errorMessage = error.message?.takeIf { it.isNotBlank() } ?: "Format de sauvegarde invalide"
+            )
+        }
+    )
+}

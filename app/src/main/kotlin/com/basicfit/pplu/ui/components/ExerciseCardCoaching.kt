@@ -69,36 +69,99 @@ internal fun ExerciseCoachingSection(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val (lastLine, hasHistory) = formatCoachingLastLine(
-                lastSummary = state.lastSummary,
+            val hasHistory = state.lastSummary.isNotEmpty()
+            val lastHeader = formatCoachingLastHeader(
                 lastDate = normRecord.lastDate,
                 isPulley = pulley.isPulley,
                 lastRatio = pulley.lastRatio,
                 lastFeeling = normRecord.lastFeeling,
-                selectedVariantIdx = state.selectedVariantIdx
+                selectedVariantIdx = state.selectedVariantIdx,
+                hasHistory = hasHistory
             )
             if (hasHistory) {
-                Text(
-                    text = lastLine,
-                    style = TabularNumericStyle.copy(
-                        fontSize = 12.sp,
-                        color = ObsidianColors.TextSecondary,
-                        fontWeight = FontWeight.Medium
-                    )
+                val lastChips = formatArchivedSetChips(
+                    sets = normRecord.lastSets,
+                    isPulley = false,
+                    fromRatio = pulley.lastRatio,
+                    toRatio = pulley.lastRatio
                 )
-                if (pulley.isConverted) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(
-                        text = "Équivalent ${pulley.curRatio}:1 : ${state.convertedSummary}",
-                        style = TabularNumericStyle.copy(
-                            fontSize = 12.sp,
-                            color = ObsidianColors.PrimaryLight,
-                            fontWeight = FontWeight.Bold
+                        text = lastHeader,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = ObsidianColors.TextSecondary,
+                            fontWeight = FontWeight.SemiBold
                         )
                     )
+                    if (lastChips.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            lastChips.forEach { chip ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = ObsidianColors.Background.copy(alpha = 0.55f),
+                                    border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+                                ) {
+                                    Text(
+                                        text = chip,
+                                        style = TabularNumericStyle.copy(
+                                            fontSize = 11.5.sp,
+                                            color = ObsidianColors.TextPrimary,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (pulley.isConverted) {
+                        val convertedChips = formatArchivedSetChips(
+                            sets = normRecord.lastSets,
+                            isPulley = true,
+                            fromRatio = pulley.lastRatio,
+                            toRatio = pulley.curRatio
+                        )
+                        Text(
+                            text = "Équivalent ${pulley.curRatio}:1",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = ObsidianColors.PrimaryLight,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        if (convertedChips.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                convertedChips.forEach { chip ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = ObsidianColors.PrimaryContainer,
+                                        border = BorderStroke(1.dp, ObsidianColors.Primary.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = chip,
+                                            style = TabularNumericStyle.copy(
+                                                fontSize = 11.5.sp,
+                                                color = ObsidianColors.PrimaryLight,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             } else {
                 Text(
-                    text = lastLine,
+                    text = lastHeader,
                     style = MaterialTheme.typography.bodySmall,
                     color = ObsidianColors.TextMuted
                 )

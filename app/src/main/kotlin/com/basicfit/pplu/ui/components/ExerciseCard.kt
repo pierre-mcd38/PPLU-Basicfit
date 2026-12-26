@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,6 +78,20 @@ fun ExerciseCard(
     var bioExpanded by remember(pos.workoutIdx, pos.origIdx, selectedVariantIdx) { mutableStateOf(false) }
     var isCollapsed by remember(pos.workoutIdx, pos.origIdx) { mutableStateOf(isExerciseCompleted) }
     var wasCompleted by remember(pos.workoutIdx, pos.origIdx) { mutableStateOf(isExerciseCompleted) }
+    var autofillNonce by remember(pos.workoutIdx, pos.origIdx, selectedVariantIdx) { mutableIntStateOf(0) }
+
+    val cardCoachingActions = remember(actions.coaching) {
+        actions.coaching.copy(
+            onPrefillSets = {
+                autofillNonce++
+                actions.coaching.onPrefillSets()
+            },
+            onApplyProgressionTarget = {
+                autofillNonce++
+                actions.coaching.onApplyProgressionTarget()
+            }
+        )
+    }
 
     LaunchedEffect(isExerciseCompleted) {
         isCollapsed = resolveNextCollapsedState(isExerciseCompleted, wasCompleted, isCollapsed)
@@ -188,7 +205,7 @@ fun ExerciseCard(
 
                 ExerciseCoachingSection(
                     state = coachingState,
-                    actions = actions.coaching,
+                    actions = cardCoachingActions,
                     focusManager = focusManager,
                     haptics = haptics
                 )
@@ -217,7 +234,11 @@ fun ExerciseCard(
                                 lastHint = lastHint,
                                 kg = SetMetricField(curSet.kg, placeholders.kg.ifEmpty { "kg" }),
                                 reps = SetMetricField(curSet.reps, placeholders.reps.ifEmpty { "reps" }),
-                                isDone = curSet.done
+                                isDone = curSet.done,
+                                progAdvice = progAdvice,
+                                prSummary = prSummary,
+                                lastSetReps = lastSet.reps.trim().toIntOrNull(),
+                                highlightNonce = autofillNonce
                             ),
                             actions = SetInputRowActions(
                                 onKgChange = { newKg -> actions.sets.onUpdateSetMetric(sIdx, newKg, null) },
@@ -252,6 +273,7 @@ fun ExerciseCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CollapsedExerciseSummaryBar(
     doneSetsCount: Int,
@@ -260,7 +282,7 @@ private fun CollapsedExerciseSummaryBar(
     feeling: EffortFeeling?,
     onExpand: () -> Unit
 ) {
-    val summaryText = formatCollapsedSummaryText(doneSetsCount, activeNumSets, currentSets)
+    val chips = formatCurrentSetChips(currentSets)
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = ObsidianColors.SuccessContainer.copy(alpha = 0.55f),
@@ -274,21 +296,48 @@ private fun CollapsedExerciseSummaryBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = summaryText,
-                style = TabularNumericStyle.copy(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ObsidianColors.SuccessLight
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            if (chips.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    chips.forEach { chip ->
+                        Surface(
+                            shape = RoundedCornerShape(7.dp),
+                            color = ObsidianColors.Background.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.35f))
+                        ) {
+                            Text(
+                                text = chip,
+                                style = TabularNumericStyle.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ObsidianColors.SuccessLight
+                                ),
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = formatCollapsedSummaryText(doneSetsCount, activeNumSets, currentSets),
+                    style = TabularNumericStyle.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ObsidianColors.SuccessLight
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             feeling?.let { f ->
                 Surface(
                     shape = RoundedCornerShape(999.dp),

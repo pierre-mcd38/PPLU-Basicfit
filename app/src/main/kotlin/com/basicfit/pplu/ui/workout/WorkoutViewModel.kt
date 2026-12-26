@@ -25,6 +25,7 @@ import com.basicfit.pplu.platform.share.AutoBackupManager
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerState
 import com.basicfit.pplu.ui.components.UiSnackbarMessage
+import com.basicfit.pplu.ui.navigation.resolveRecommendedWorkoutTabIdx
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +51,9 @@ data class WorkoutUiState(
     val plateBarWeights: Map<EquipmentBarCategory, Double> = EquipmentBarCategory.entries.associateWith { it.defaultBarKg },
     val deloadConfig: DeloadConfig = DeloadConfig(),
     val deloadCompletion: DeloadCompletionStatus = DeloadCompletionStatus(),
-    val timerAlerts: TimerAlertSettings = TimerAlertSettings()
+    val timerAlerts: TimerAlertSettings = TimerAlertSettings(),
+    val recommendedWorkoutTabIdx: Int = 0,
+    val archivePreview: ArchivePreview = ArchivePreview(0, 0, 18)
 )
 
 class WorkoutViewModel(
@@ -143,6 +146,8 @@ class WorkoutViewModel(
         val safeWorkoutIdx = if (left.tabIdx in programIndices) left.tabIdx else programIndices.first()
         val order = snapshot.exerciseOrder[safeWorkoutIdx.toString()] ?: PpluProgram.defaultOrder(safeWorkoutIdx)
         val stats = SetValidationEngine.computeSessionStats(snapshot, safeWorkoutIdx, right.nowMs, right.deloadConfig)
+        val archivePreview = SetValidationEngine.computeArchivePreview(snapshot, safeWorkoutIdx, right.deloadConfig)
+        val recommendedTabIdx = resolveRecommendedWorkoutTabIdx(snapshot, activeProgram, right.nowMs)
         val deloadCompletion = WorkoutAnalyticsEngine.evaluateDeloadCompletion(
             snapshot = snapshot,
             deload = right.deloadConfig,
@@ -161,7 +166,9 @@ class WorkoutViewModel(
             plateBarWeights = right.plateBarWeights,
             deloadConfig = right.deloadConfig,
             deloadCompletion = deloadCompletion,
-            timerAlerts = left.timerAlerts
+            timerAlerts = left.timerAlerts,
+            recommendedWorkoutTabIdx = recommendedTabIdx,
+            archivePreview = archivePreview
         )
     }.stateIn(
         scope = viewModelScope,

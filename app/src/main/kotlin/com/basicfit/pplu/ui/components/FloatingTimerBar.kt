@@ -2,10 +2,14 @@ package com.basicfit.pplu.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +38,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.platform.timer.RestTimerState
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
+import kotlinx.coroutines.delay
 
 @Composable
 fun FloatingTimerBar(
@@ -69,6 +76,16 @@ fun FloatingTimerBar(
     val uiModel = buildFloatingTimerUiModel(timerState)
     val isActive = uiModel.isActive
     var presetsExpanded by remember { mutableStateOf(false) }
+    var adjustSeq by remember { mutableLongStateOf(0L) }
+    var adjustEvent by remember { mutableStateOf<Pair<Long, String>?>(null) }
+
+    LaunchedEffect(adjustEvent) {
+        val current = adjustEvent ?: return@LaunchedEffect
+        delay(700L)
+        if (adjustEvent == current) {
+            adjustEvent = null
+        }
+    }
 
     val borderColor by animateColorAsState(
         targetValue = when {
@@ -142,16 +159,44 @@ fun FloatingTimerBar(
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = uiModel.timeText,
-                            style = TabularNumericStyle.copy(
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = ObsidianColors.TextPrimary
-                            ),
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = uiModel.timeText,
+                                style = TabularNumericStyle.copy(
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = ObsidianColors.TextPrimary
+                                ),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            AnimatedVisibility(
+                                visible = adjustEvent != null,
+                                enter = fadeIn() + slideInVertically { it / 2 },
+                                exit = fadeOut() + slideOutVertically { -it / 2 }
+                            ) {
+                                val deltaLabel = adjustEvent?.second.orEmpty()
+                                val isPositive = deltaLabel.startsWith("+")
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (isPositive) ObsidianColors.PrimaryContainer else ObsidianColors.WarningContainer
+                                ) {
+                                    Text(
+                                        text = deltaLabel,
+                                        style = TabularNumericStyle.copy(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (isPositive) ObsidianColors.PrimaryLight else ObsidianColors.WarningLight
+                                        ),
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             text = uiModel.statusLabel,
                             style = MaterialTheme.typography.labelSmall,
@@ -172,6 +217,8 @@ fun FloatingTimerBar(
                         contentDescription = "Retirer 15 secondes au repos"
                     ) {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        adjustSeq += 1L
+                        adjustEvent = adjustSeq to "−15s"
                         onAdjust(-15)
                     }
 
@@ -207,6 +254,8 @@ fun FloatingTimerBar(
                         contentDescription = "Ajouter 15 secondes au repos"
                     ) {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        adjustSeq += 1L
+                        adjustEvent = adjustSeq to "+15s"
                         onAdjust(15)
                     }
 
@@ -284,8 +333,13 @@ private fun TimerProgressTrack(
     progress: Float?
 ) {
     if (progress != null) {
+        val animatedProgress by animateFloatAsState(
+            targetValue = progress,
+            animationSpec = tween(250),
+            label = "timerProgress"
+        )
         LinearProgressIndicator(
-            progress = { progress },
+            progress = { animatedProgress },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(4.dp)

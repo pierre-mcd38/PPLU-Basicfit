@@ -3,6 +3,7 @@ package com.basicfit.pplu.ui
 import com.basicfit.pplu.data.prefs.AutoBackupSettings
 import com.basicfit.pplu.data.prefs.HealthConnectSettings
 import com.basicfit.pplu.data.prefs.TimerAlertSettings
+import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.model.ImportPreview
 import com.basicfit.pplu.domain.model.PersonalRecordsSummary
 import com.basicfit.pplu.domain.model.TrainingProgram
@@ -15,6 +16,7 @@ import com.basicfit.pplu.platform.health.HealthConnectAvailability
 import com.basicfit.pplu.platform.health.HealthConnectStatus
 import com.basicfit.pplu.platform.timer.NotificationPermissionStatus
 import com.basicfit.pplu.ui.system.HealthConnectActionMode
+import com.basicfit.pplu.ui.system.PasteJsonValidationState
 import com.basicfit.pplu.ui.system.SystemUiState
 import com.basicfit.pplu.ui.system.VolumeProgressTier
 import com.basicfit.pplu.ui.system.WeeklyTrendMetric
@@ -32,6 +34,7 @@ import com.basicfit.pplu.ui.system.resolveFilteredPrGroups
 import com.basicfit.pplu.ui.system.resolveWorkoutShortLabel
 import com.basicfit.pplu.ui.system.selectDisplayedSessionLogs
 import com.basicfit.pplu.ui.system.toggleSelectedEpochDay
+import com.basicfit.pplu.ui.system.validatePastedBackupText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -269,5 +272,25 @@ class SystemPresentationTest {
         val withMig = noMig.copy(sourceVersion = 5, migratedFromV5 = true)
         assertNull(formatImportMigrationBanner(noMig, 9))
         assertTrue(formatImportMigrationBanner(withMig, 9)!!.contains("v5 → v9"))
+    }
+
+    @Test
+    fun validatePastedBackupTextCoversEmptyValidLegacyAndInvalidPayloads() {
+        assertEquals(PasteJsonValidationState.Empty, validatePastedBackupText("   "))
+
+        val validV9 = BackupMigrator.encodeToJson(BackupMigrator.createEmptySnapshot(), prettyPrint = false)
+        val validResult = validatePastedBackupText(validV9)
+        assertTrue(validResult is PasteJsonValidationState.Valid)
+        val v9State = validResult as PasteJsonValidationState.Valid
+        assertFalse(v9State.migratedFromLegacy)
+        assertTrue(v9State.summaryText.contains("v9"))
+
+        val legacyV5 = """{"version":5,"records":{}}"""
+        val legacyResult = validatePastedBackupText(legacyV5)
+        assertTrue(legacyResult is PasteJsonValidationState.Valid)
+        assertTrue((legacyResult as PasteJsonValidationState.Valid).migratedFromLegacy)
+
+        assertTrue(validatePastedBackupText("{not json") is PasteJsonValidationState.Invalid)
+        assertTrue(validatePastedBackupText("""{"foo":"bar"}""") is PasteJsonValidationState.Invalid)
     }
 }

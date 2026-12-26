@@ -11,18 +11,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesomeMotion
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -83,7 +85,7 @@ internal fun PpluTopAppBar(
             if (!isSystemTabSelected) {
                 IconButton(onClick = onToggleKeepScreenOn) {
                     Icon(
-                        imageVector = if (keepScreenOn) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                        imageVector = if (keepScreenOn) Icons.Rounded.LightMode else Icons.Rounded.Bedtime,
                         contentDescription = resolveKeepScreenOnDescription(keepScreenOn),
                         tint = if (keepScreenOn) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary
                     )
@@ -116,6 +118,7 @@ internal fun ProgramBottomNavigationBar(
     programWorkouts: List<WorkoutPlan>,
     selectedWorkoutTabIdx: Int,
     isSystemTabSelected: Boolean,
+    recommendedWorkoutTabIdx: Int? = null,
     onSelectWorkoutTab: (Int) -> Unit,
     onSelectSystemTab: () -> Unit
 ) {
@@ -141,10 +144,9 @@ internal fun ProgramBottomNavigationBar(
                         selected = !isSystemTabSelected && selectedWorkoutTabIdx == idx,
                         onClick = { onSelectWorkoutTab(idx) },
                         icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.FitnessCenter,
+                            NavWorkoutIconWithBadge(
                                 contentDescription = w.shortTab,
-                                modifier = Modifier.size(19.dp)
+                                isRecommended = idx == recommendedWorkoutTabIdx
                             )
                         },
                         label = {
@@ -204,6 +206,7 @@ internal fun ProgramBottomNavigationBar(
                             icon = Icons.Rounded.FitnessCenter,
                             label = w.shortTab,
                             selected = !isSystemTabSelected && selectedWorkoutTabIdx == idx,
+                            isRecommended = idx == recommendedWorkoutTabIdx,
                             onClick = { onSelectWorkoutTab(idx) }
                         )
                     }
@@ -218,9 +221,34 @@ internal fun ProgramBottomNavigationBar(
                     icon = Icons.Rounded.Settings,
                     label = "SYSTÈME",
                     selected = isSystemTabSelected,
+                    isRecommended = false,
                     onClick = onSelectSystemTab
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun NavWorkoutIconWithBadge(
+    contentDescription: String,
+    isRecommended: Boolean
+) {
+    Box(contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = Icons.Rounded.FitnessCenter,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(19.dp)
+        )
+        if (isRecommended) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 5.dp, y = (-3).dp)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(ObsidianColors.PrimaryLight)
+            )
         }
     }
 }
@@ -230,6 +258,7 @@ private fun ScrollableNavTabItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
+    isRecommended: Boolean,
     onClick: () -> Unit
 ) {
     Column(
@@ -247,12 +276,24 @@ private fun ScrollableNavTabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
-            modifier = Modifier.size(18.dp)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
+                modifier = Modifier.size(18.dp)
+            )
+            if (isRecommended) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 5.dp, y = (-3).dp)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(ObsidianColors.PrimaryLight)
+                )
+            }
+        }
         Text(
             text = label,
             fontSize = 10.sp,

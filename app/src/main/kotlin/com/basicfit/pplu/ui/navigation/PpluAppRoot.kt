@@ -212,6 +212,7 @@ fun PpluAppRoot(
                     programWorkouts = programWorkouts,
                     selectedWorkoutTabIdx = safeWorkoutTabIdx,
                     isSystemTabSelected = isSystemTabSelected,
+                    recommendedWorkoutTabIdx = workoutState.recommendedWorkoutTabIdx,
                     onSelectWorkoutTab = { posIdx ->
                         isSystemTabSelected = false
                         activeWorkoutTabIdx = posIdx

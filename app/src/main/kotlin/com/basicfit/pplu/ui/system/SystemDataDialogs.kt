@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -28,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +45,8 @@ import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.ui.theme.ObsidianColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun PasteJsonDialog(
@@ -50,6 +55,21 @@ internal fun PasteJsonDialog(
     onAnalyze: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val validation by produceState<PasteJsonValidationState>(
+        initialValue = PasteJsonValidationState.Empty,
+        pasteText
+    ) {
+        value = withContext(Dispatchers.Default) {
+            validatePastedBackupText(pasteText)
+        }
+    }
+    val borderColor = when (validation) {
+        is PasteJsonValidationState.Valid -> ObsidianColors.Success
+        is PasteJsonValidationState.Invalid -> ObsidianColors.Danger
+        PasteJsonValidationState.Empty -> ObsidianColors.OutlineSubtle
+    }
+    val isValid = validation is PasteJsonValidationState.Valid
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = ObsidianColors.Surface,
@@ -68,16 +88,83 @@ internal fun PasteJsonDialog(
                     minLines = 5,
                     maxLines = 8,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ObsidianColors.Primary,
-                        unfocusedBorderColor = ObsidianColors.OutlineSubtle
+                        focusedBorderColor = if (validation is PasteJsonValidationState.Empty) {
+                            ObsidianColors.Primary
+                        } else {
+                            borderColor
+                        },
+                        unfocusedBorderColor = borderColor
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+                when (val current = validation) {
+                    is PasteJsonValidationState.Valid -> {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ObsidianColors.SuccessContainer,
+                            border = BorderStroke(1.dp, ObsidianColors.Success.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = ObsidianColors.SuccessLight,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (current.migratedFromLegacy) {
+                                        "Valide (migration auto) • ${current.summaryText}"
+                                    } else {
+                                        "Valide • ${current.summaryText}"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ObsidianColors.SuccessLight,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                    is PasteJsonValidationState.Invalid -> {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ObsidianColors.DangerContainer,
+                            border = BorderStroke(1.dp, ObsidianColors.Danger.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = ObsidianColors.Danger,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = current.errorMessage,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ObsidianColors.Danger,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                    PasteJsonValidationState.Empty -> Unit
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = onAnalyze) {
-                Text("Analyser", color = ObsidianColors.PrimaryLight, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onAnalyze, enabled = isValid) {
+                Text(
+                    "Analyser",
+                    color = if (isValid) ObsidianColors.PrimaryLight else ObsidianColors.TextMuted,
+                    fontWeight = FontWeight.Bold
+                )
             }
         },
         dismissButton = {

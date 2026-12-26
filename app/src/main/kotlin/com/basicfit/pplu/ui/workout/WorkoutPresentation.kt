@@ -16,6 +16,42 @@ internal enum class QuickJumpStatus {
     COMPLETED
 }
 
+internal enum class ArchiveButtonTier {
+    EMPTY,
+    IN_PROGRESS,
+    COMPLETE
+}
+
+internal data class ArchiveButtonUiModel(
+    val tier: ArchiveButtonTier,
+    val label: String,
+    val enabled: Boolean
+)
+
+internal fun buildArchiveButtonUiModel(
+    stats: SessionStats,
+    preview: ArchivePreview,
+    workoutShortTab: String? = null
+): ArchiveButtonUiModel = when {
+    preview.filledExercises == 0 -> ArchiveButtonUiModel(
+        tier = ArchiveButtonTier.EMPTY,
+        label = "Archiver (aucune série saisie)",
+        enabled = false
+    )
+    stats.pct >= 100 -> ArchiveButtonUiModel(
+        tier = ArchiveButtonTier.COMPLETE,
+        label = workoutShortTab?.let { "Séance $it complète — Archiver" }
+            ?: "Séance complète — Archiver",
+        enabled = true
+    )
+    else -> ArchiveButtonUiModel(
+        tier = ArchiveButtonTier.IN_PROGRESS,
+        label = workoutShortTab?.let { "Archiver $it (${stats.doneSets}/${stats.totalSets})" }
+            ?: "Valider & Archiver (${stats.doneSets}/${stats.totalSets})",
+        enabled = true
+    )
+}
+
 internal data class QuickJumpItemUiModel(
     val posIdx: Int,
     val origIdx: Int,

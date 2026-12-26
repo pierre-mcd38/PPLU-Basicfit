@@ -1,5 +1,7 @@
 package com.basicfit.pplu.ui.workout
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -179,21 +181,51 @@ fun WorkoutScreen(
                     deloadConfig = state.deloadConfig,
                     variantHasHistory = variantHasHistory
                 ),
-                actions = cardActions
+                actions = cardActions,
+                modifier = Modifier.animateItem()
             )
         }
 
         item(key = "workout-footer-$wIdx") {
+            val footerArchive = buildArchiveButtonUiModel(
+                stats = state.sessionStats,
+                preview = state.archivePreview,
+                workoutShortTab = workout.shortTab
+            )
+            val footerContainer by animateColorAsState(
+                targetValue = when (footerArchive.tier) {
+                    ArchiveButtonTier.EMPTY -> ObsidianColors.SurfaceVariant
+                    ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.Primary
+                    ArchiveButtonTier.COMPLETE -> ObsidianColors.Success
+                },
+                label = "footerArchiveBg"
+            )
+            val footerContent by animateColorAsState(
+                targetValue = when (footerArchive.tier) {
+                    ArchiveButtonTier.EMPTY -> ObsidianColors.TextMuted
+                    ArchiveButtonTier.IN_PROGRESS -> ObsidianColors.OnAccent
+                    ArchiveButtonTier.COMPLETE -> ObsidianColors.Background
+                },
+                label = "footerArchiveContent"
+            )
             Button(
                 onClick = requestArchive,
+                enabled = footerArchive.enabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ObsidianColors.Primary,
-                    contentColor = ObsidianColors.OnAccent
-                )
+                    containerColor = footerContainer,
+                    contentColor = footerContent,
+                    disabledContainerColor = ObsidianColors.SurfaceVariant,
+                    disabledContentColor = ObsidianColors.TextMuted
+                ),
+                border = if (footerArchive.tier == ArchiveButtonTier.EMPTY) {
+                    BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+                } else {
+                    null
+                }
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
@@ -202,7 +234,7 @@ fun WorkoutScreen(
                 )
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(
-                    text = "Valider & Archiver la séance ${workout.shortTab}",
+                    text = footerArchive.label,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 14.sp,
                     maxLines = 1,

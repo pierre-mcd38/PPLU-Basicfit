@@ -29,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -77,10 +79,62 @@ internal fun NoteInputBar(
 ) {
     var localNote by remember(identityKey) { mutableStateOf(noteValue) }
     var isFocused by remember(identityKey) { mutableStateOf(false) }
+    var isExpanded by remember(identityKey) { mutableStateOf(noteValue.isNotBlank()) }
+    var pendingAutoFocus by remember(identityKey) { mutableStateOf(false) }
+    val focusRequester = remember(identityKey) { FocusRequester() }
+
     LaunchedEffect(noteValue, isFocused) {
         if (!isFocused && noteValue != localNote) {
             localNote = noteValue
         }
+        if (noteValue.isNotBlank()) {
+            isExpanded = true
+        }
+    }
+
+    LaunchedEffect(isExpanded, pendingAutoFocus) {
+        if (isExpanded && pendingAutoFocus) {
+            pendingAutoFocus = false
+            focusRequester.requestFocus()
+        }
+    }
+
+    if (!isExpanded && localNote.isBlank()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(ObsidianColors.SurfaceVariant.copy(alpha = 0.4f))
+                .border(1.dp, ObsidianColors.OutlineSubtle, RoundedCornerShape(12.dp))
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Ajouter une note ou un réglage machine"
+                }
+                .clickable {
+                    pendingAutoFocus = true
+                    isExpanded = true
+                }
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.EditNote,
+                contentDescription = null,
+                tint = ObsidianColors.TextMuted,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = "+ Note machine",
+                style = MaterialTheme.typography.labelMedium,
+                color = ObsidianColors.TextSecondary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        return
     }
 
     BasicTextField(
@@ -98,6 +152,7 @@ internal fun NoteInputBar(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .focusRequester(focusRequester)
             .onFocusChanged { isFocused = it.isFocused }
             .semantics { contentDescription = "Note et réglages machine" }
             .clip(RoundedCornerShape(12.dp))
