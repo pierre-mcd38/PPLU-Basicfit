@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import com.basicfit.pplu.MainActivity
+import com.basicfit.pplu.PpluApplication
 import com.basicfit.pplu.R
 import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.platform.shortcut.AppShortcutUpdater
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,6 +19,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AppShortcutUpdaterTest {
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        runBlocking {
+            (context.applicationContext as? PpluApplication)?.awaitStartupSyncForTest()
+        }
+    }
 
     @Test
     fun syncShortcutsSwitchesBetweenPpluAndUlulWithExpectedLabelsAndIntents() {

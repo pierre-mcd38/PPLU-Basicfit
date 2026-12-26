@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.basicfit.pplu.PpluApplication
 import com.basicfit.pplu.data.local.PpluDatabase
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
@@ -81,7 +82,10 @@ class SystemViewModelTest {
             .build()
         repository = WorkoutRepository(db.ppluDao())
         preferencesStore = UserPreferencesStore(context)
-        runBlocking { preferencesStore.clearAllForTest() }
+        runBlocking {
+            (context.applicationContext as? PpluApplication)?.awaitStartupSyncForTest()
+            preferencesStore.clearAllForTest()
+        }
         widgetRefreshCount.set(0)
         syncedShortcutsPrograms.clear()
 

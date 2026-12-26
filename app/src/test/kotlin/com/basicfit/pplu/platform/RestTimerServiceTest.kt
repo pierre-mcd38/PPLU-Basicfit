@@ -7,11 +7,13 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import com.basicfit.pplu.PpluApplication
 import com.basicfit.pplu.data.prefs.TimerAlertSettings
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.platform.timer.TimerAlertKind
 import com.basicfit.pplu.platform.timer.TimerAlertPlayer
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,6 +37,9 @@ class RestTimerServiceTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        runBlocking {
+            (context.applicationContext as? PpluApplication)?.awaitStartupSyncForTest()
+        }
         RestTimerService.elapsedClockMs = { android.os.SystemClock.elapsedRealtime() }
         RestTimerService.saveAlertSettings(context, TimerAlertSettings())
         RestTimerService.preAlertTriggerCountForTest = 0

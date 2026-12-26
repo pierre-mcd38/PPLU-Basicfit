@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.test.core.app.ApplicationProvider
+import com.basicfit.pplu.PpluApplication
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.health.HealthConnectAvailability
@@ -34,7 +35,10 @@ class HealthConnectManagerTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         preferencesStore = UserPreferencesStore(context)
-        runBlocking { preferencesStore.clearAllForTest() }
+        runBlocking {
+            (context.applicationContext as? PpluApplication)?.awaitStartupSyncForTest()
+            preferencesStore.clearAllForTest()
+        }
     }
 
     private fun sampleLog(

@@ -1,6 +1,7 @@
 package com.basicfit.pplu
 
 import android.app.Application
+import androidx.annotation.VisibleForTesting
 import com.basicfit.pplu.data.local.PpluDatabase
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
@@ -13,6 +14,7 @@ import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.platform.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -43,17 +45,23 @@ class PpluApplication : Application() {
         private set
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var startupSyncJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
         RestTimerService.ensureChannels(this)
         container = AppContainer(this)
-        appScope.launch {
+        startupSyncJob = appScope.launch {
             runCatching { container.preferencesStore.syncTimerAlertMirror() }
             runCatching {
                 val activeProgram = container.preferencesStore.activeProgram.first()
                 container.syncAppShortcuts(activeProgram)
             }
         }
+    }
+
+    @VisibleForTesting
+    internal suspend fun awaitStartupSyncForTest() {
+        startupSyncJob?.join()
     }
 }
