@@ -1,6 +1,10 @@
 package com.basicfit.pplu.domain
 
 import com.basicfit.pplu.domain.logic.BackupMigrator
+import com.basicfit.pplu.domain.logic.ExercisePerformanceMerger
+import com.basicfit.pplu.domain.model.ArchivedSetEntry
+import com.basicfit.pplu.domain.model.EffortFeeling
+import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.TrainingProgram
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -80,5 +84,96 @@ class BackupMigratorMultiProgramTest {
         assertTrue(reEncoded.contains("\"activeProgram\": \"ul_ul\""))
         val reParsed = BackupMigrator.parseAndPrepareImport(reEncoded).getOrThrow()
         assertEquals(preparedUlUl.snapshot, reParsed.snapshot)
+    }
+
+    @Test
+    fun migrateV8ToV9TagsLegacyHistoryEntriesWithOriginWorkoutIdx() {
+        val v8Json = """
+            {
+              "version": 8,
+              "updatedAt": 4200,
+              "records": {
+                "0_2_1": {
+                  "lastSets": [{"kg": "32", "reps": "10"}],
+                  "lastDate": "10/12/26",
+                  "history": [
+                    {"date": "10/12/26", "sets": [{"kg": "32", "reps": "10"}]}
+                  ]
+                },
+                "3_0_0": {
+                  "lastSets": [{"kg": "34", "reps": "8"}],
+                  "lastDate": "12/12/26",
+                  "history": [
+                    {"date": "12/12/26", "sets": [{"kg": "34", "reps": "8"}]}
+                  ]
+                }
+              }
+            }
+        """.trimIndent()
+        val prepared = BackupMigrator.parseAndPrepareImport(v8Json).getOrThrow()
+        val history = prepared.snapshot.exercisePerformances["incline_press_db"]?.history.orEmpty()
+        assertEquals(2, history.size)
+        assertEquals(3, history[0].workoutIdx)
+        assertEquals("12/12/26", history[0].date)
+        assertEquals(0, history[1].workoutIdx)
+        assertEquals("10/12/26", history[1].date)
+    }
+
+    @Test
+    fun mergeHistoryListsKeepsSameDayIdenticalSetsFromDistinctWorkoutsAndDeduplicatesMatching() {
+        val sharedSets = listOf(ArchivedSetEntry("80", "8"), ArchivedSetEntry("80", "8"))
+        val pushEntry = HistoryEntry(
+            date = "20/12/26",
+            sets = sharedSets,
+            feeling = EffortFeeling.TARGET,
+            workoutIdx = 0
+        )
+        val upperAEntry = HistoryEntry(
+            date = "20/12/26",
+            sets = sharedSets,
+            feeling = EffortFeeling.TARGET,
+            workoutIdx = 4
+        )
+        val legacyNullEntry = HistoryEntry(
+            date = "20/12/26",
+            sets = sharedSets,
+            feeling = EffortFeeling.TARGET,
+            workoutIdx = null
+        )
+
+        val distinctMerged = ExercisePerformanceMerger.mergeHistoryLists(
+            primary = listOf(upperAEntry),
+            secondary = listOf(pushEntry)
+        )
+        assertEquals(2, distinctMerged.size)
+        assertEquals(setOf(0, 4), distinctMerged.map { it.workoutIdx }.toSet())
+
+        val nullToTagged = ExercisePerformanceMerger.mergeHistoryLists(
+            primary = listOf(legacyNullEntry),
+            secondary = listOf(pushEntry)
+        )
+        assertEquals(1, nullToTagged.size)
+        assertEquals(0, nullToTagged.single().workoutIdx)
+
+        val taggedToNull = ExercisePerformanceMerger.mergeHistoryLists(
+            primary = listOf(pushEntry),
+            secondary = listOf(legacyNullEntry)
+        )
+        assertEquals(1, taggedToNull.size)
+        assertEquals(0, taggedToNull.single().workoutIdx)
+
+        val duplicateSameWorkout = ExercisePerformanceMerger.mergeHistoryLists(
+            primary = listOf(pushEntry),
+            secondary = listOf(pushEntry)
+        )
+        assertEquals(1, duplicateSameWorkout.size)
+        assertEquals(0, duplicateSameWorkout.single().workoutIdx)
+
+        val duplicateNulls = ExercisePerformanceMerger.mergeHistoryLists(
+            primary = listOf(legacyNullEntry),
+            secondary = listOf(legacyNullEntry)
+        )
+        assertEquals(1, duplicateNulls.size)
+        assertEquals(null, duplicateNulls.single().workoutIdx)
     }
 }

@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -57,7 +60,9 @@ import com.basicfit.pplu.domain.logic.PulleyCalculator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.ExerciseVariant
+import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.HistoryPoint
+import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
 import kotlinx.coroutines.flow.SharedFlow
@@ -211,139 +216,59 @@ fun HistoryBottomSheet(
                 }
             }
 
+            val trimmedNote = record.note.trim()
+            if (trimmedNote.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = ObsidianColors.InfoContainer.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, ObsidianColors.Info.copy(alpha = 0.3f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.StickyNote2,
+                            contentDescription = null,
+                            tint = ObsidianColors.InfoLight,
+                            modifier = Modifier.size(16.dp).padding(top = 1.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Note & réglages",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ObsidianColors.InfoLight,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = trimmedNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ObsidianColors.TextPrimary
+                            )
+                        }
+                    }
+                }
+            }
+
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 itemsIndexed(record.history) { hIdx, entry ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = entry.date,
-                                        style = TabularNumericStyle.copy(
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = ObsidianColors.WarningLight
-                                        )
-                                    )
-                                    if (isPulley) {
-                                        val r = PulleyCalculator.normalizeRatio(entry.pulleyRatio)
-                                        Text(
-                                            text = "$r:1",
-                                            style = TabularNumericStyle.copy(
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = ObsidianColors.InfoLight
-                                            )
-                                        )
-                                    }
-                                    entry.feeling?.let { feeling ->
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = feelingContainerColor(feeling)
-                                        ) {
-                                            Text(
-                                                text = feelingLabel(feeling),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = feelingAccentColor(feeling),
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                            )
-                                        }
-                                    }
-                                    if (entry.isDeload) {
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = ObsidianColors.WarningContainer
-                                        ) {
-                                            Text(
-                                                text = "Deload",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = ObsidianColors.WarningLight,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                Text(
-                                    text = PulleyCalculator.formatSetsSummary(entry.sets),
-                                    style = TabularNumericStyle.copy(
-                                        fontSize = 12.5.sp,
-                                        color = ObsidianColors.TextPrimary
-                                    )
-                                )
+                    HistoryEntryRow(
+                        entry = entry,
+                        isPulley = isPulley,
+                        onRestore = onRestoreEntry?.let { cb ->
+                            {
+                                cb(hIdx)
+                                onDismiss()
                             }
-
-                            if (onRestoreEntry != null || onDeleteEntry != null) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    if (onRestoreEntry != null) {
-                                        Surface(
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = ObsidianColors.PrimaryContainer,
-                                            modifier = Modifier.clickable {
-                                                onRestoreEntry(hIdx)
-                                                onDismiss()
-                                            }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.ContentCopy,
-                                                    contentDescription = "Copier",
-                                                    tint = ObsidianColors.PrimaryLight,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Text(
-                                                    text = "Copier",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = ObsidianColors.PrimaryLight
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    if (onDeleteEntry != null) {
-                                        IconButton(
-                                            onClick = { pendingDeleteIdx = hIdx },
-                                            modifier = Modifier.size(34.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.DeleteOutline,
-                                                contentDescription = "Supprimer",
-                                                tint = ObsidianColors.Danger,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                        },
+                        onDelete = onDeleteEntry?.let { { pendingDeleteIdx = hIdx } }
+                    )
                 }
             }
 
@@ -395,6 +320,156 @@ fun HistoryBottomSheet(
                 }
             }
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HistoryEntryRow(
+    entry: HistoryEntry,
+    isPulley: Boolean,
+    onRestore: (() -> Unit)?,
+    onDelete: (() -> Unit)?
+) {
+    val originShortTab = entry.workoutIdx?.let { PpluProgram.workoutAt(it)?.shortTab }
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = ObsidianColors.SurfaceVariant.copy(alpha = 0.7f),
+        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = entry.date,
+                        style = TabularNumericStyle.copy(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ObsidianColors.WarningLight
+                        )
+                    )
+                    if (originShortTab != null) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = ObsidianColors.PrimaryContainer
+                        ) {
+                            Text(
+                                text = originShortTab,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ObsidianColors.PrimaryLight,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                    if (isPulley) {
+                        val r = PulleyCalculator.normalizeRatio(entry.pulleyRatio)
+                        Text(
+                            text = "$r:1",
+                            style = TabularNumericStyle.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ObsidianColors.InfoLight
+                            )
+                        )
+                    }
+                    entry.feeling?.let { feeling ->
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = feelingContainerColor(feeling)
+                        ) {
+                            Text(
+                                text = feelingLabel(feeling),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = feelingAccentColor(feeling),
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                    if (entry.isDeload) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = ObsidianColors.WarningContainer
+                        ) {
+                            Text(
+                                text = "Deload",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ObsidianColors.WarningLight,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = PulleyCalculator.formatSetsSummary(entry.sets),
+                    style = TabularNumericStyle.copy(
+                        fontSize = 12.5.sp,
+                        color = ObsidianColors.TextPrimary
+                    )
+                )
+            }
+
+            if (onRestore != null || onDelete != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (onRestore != null) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ObsidianColors.PrimaryContainer,
+                            modifier = Modifier.clickable(onClick = onRestore)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copier",
+                                    tint = ObsidianColors.PrimaryLight,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Copier",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ObsidianColors.PrimaryLight
+                                )
+                            }
+                        }
+                    }
+
+                    if (onDelete != null) {
+                        IconButton(
+                            onClick = onDelete,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Supprimer",
+                                tint = ObsidianColors.Danger,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

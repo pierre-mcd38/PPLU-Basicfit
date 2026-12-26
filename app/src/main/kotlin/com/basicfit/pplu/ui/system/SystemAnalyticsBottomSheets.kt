@@ -378,6 +378,13 @@ private fun SessionExerciseDetailCard(ex: ArchivedSessionExerciseDetail) {
                     color = ObsidianColors.TextSecondary
                 )
             )
+            if (ex.note.isNotBlank()) {
+                Text(
+                    text = "Note : ${ex.note}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ObsidianColors.InfoLight
+                )
+            }
         }
     }
 }
@@ -391,6 +398,9 @@ internal fun PersonalRecordsBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedWorkoutIdx by remember { mutableStateOf<Int?>(null) }
+    val effectiveSelectedWorkoutIdx = selectedWorkoutIdx?.takeIf { idx ->
+        summary.groups.any { it.workoutIdx == idx }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -445,23 +455,23 @@ internal fun PersonalRecordsBottomSheet(
                     ) {
                         FilterChipPill(
                             label = "Tous",
-                            selected = selectedWorkoutIdx == null,
+                            selected = effectiveSelectedWorkoutIdx == null,
                             onClick = { selectedWorkoutIdx = null }
                         )
                         summary.groups.forEach { group ->
                             FilterChipPill(
                                 label = group.workoutShortTab,
-                                selected = selectedWorkoutIdx == group.workoutIdx,
+                                selected = effectiveSelectedWorkoutIdx == group.workoutIdx,
                                 onClick = { selectedWorkoutIdx = group.workoutIdx }
                             )
                         }
                     }
                 }
 
-                val displayedGroups = if (selectedWorkoutIdx == null) {
+                val displayedGroups = if (effectiveSelectedWorkoutIdx == null) {
                     summary.groups
                 } else {
-                    summary.groups.filter { it.workoutIdx == selectedWorkoutIdx }
+                    summary.groups.filter { it.workoutIdx == effectiveSelectedWorkoutIdx }
                 }
 
                 LazyColumn(
@@ -471,7 +481,7 @@ internal fun PersonalRecordsBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     displayedGroups.forEach { group ->
-                        if (selectedWorkoutIdx == null) {
+                        if (effectiveSelectedWorkoutIdx == null) {
                             item(key = "pr-group-${group.workoutIdx}") {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),

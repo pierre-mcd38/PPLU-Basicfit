@@ -227,11 +227,14 @@ object BackupMigrator {
             }
         }
 
+        val ambiguousKeys = collectAmbiguousLegacyHistoryKeys(snapshot.records)
+
         snapshot.records.forEach { (rawKey, rec) ->
             val parsedKey = RecordKey.parse(rawKey)
             val exerciseId = parsedKey?.let { PpluProgram.canonicalExerciseIdOrFallback(it) } ?: rawKey
 
-            val perf = rec.toPerformance()
+            val taggedRecord = tagLegacyRecordHistory(rec, exerciseId, parsedKey, ambiguousKeys)
+            val perf = taggedRecord.toPerformance()
             if (ExercisePerformanceMerger.hasMeaningfulPerformance(perf)) {
                 val existing = mergedPerformances[exerciseId]
                 mergedPerformances[exerciseId] = if (existing == null) {
@@ -253,6 +256,39 @@ object BackupMigrator {
             sessionDrafts = mergedDrafts,
             records = emptyMap()
         )
+    }
+
+    private fun collectAmbiguousLegacyHistoryKeys(
+        records: Map<String, ExerciseRecord>
+    ): Set<Pair<String, String>> {
+        val workoutsByKey = mutableMapOf<Pair<String, String>, MutableSet<Int>>()
+        records.forEach { (rawKey, rec) ->
+            val parsedKey = RecordKey.parse(rawKey) ?: return@forEach
+            val exerciseId = PpluProgram.canonicalExerciseIdOrFallback(parsedKey)
+            rec.history.forEach { entry ->
+                val key = exerciseId to ExercisePerformanceMerger.historySignature(entry)
+                workoutsByKey.getOrPut(key) { mutableSetOf() }.add(parsedKey.workoutIdx)
+            }
+        }
+        return workoutsByKey.filterValues { it.size > 1 }.keys
+    }
+
+    private fun tagLegacyRecordHistory(
+        rec: ExerciseRecord,
+        exerciseId: String,
+        parsedKey: RecordKey?,
+        ambiguousKeys: Set<Pair<String, String>>
+    ): ExerciseRecord {
+        if (rec.history.isEmpty()) return rec
+        val updatedHistory = rec.history.map { entry ->
+            val key = exerciseId to ExercisePerformanceMerger.historySignature(entry)
+            when {
+                key in ambiguousKeys -> entry.copy(workoutIdx = null)
+                entry.workoutIdx == null && parsedKey != null -> entry.copy(workoutIdx = parsedKey.workoutIdx)
+                else -> entry
+            }
+        }
+        return rec.copy(history = updatedHistory)
     }
 
     private fun remapV6ToV7Records(oldRec: Map<String, ExerciseRecord>): Map<String, ExerciseRecord> {

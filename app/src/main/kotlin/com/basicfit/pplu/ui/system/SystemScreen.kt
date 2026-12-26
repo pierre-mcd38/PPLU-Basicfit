@@ -174,7 +174,10 @@ fun SystemScreen(
                 }
 
                 item(key = "sys-volume") {
-                    SystemWeeklyVolumeSection(weeklyVolume = state.analytics.weeklyVolume)
+                    SystemWeeklyVolumeSection(
+                        weeklyVolume = state.analytics.weeklyVolume,
+                        activeProgram = state.activeProgram
+                    )
                 }
 
                 item(key = "sys-biomechanics") {

@@ -693,8 +693,13 @@ private fun DeloadActiveBanner(
                         tint = ObsidianColors.WarningLight,
                         modifier = Modifier.size(16.dp)
                     )
+                    val deloadTitle = if (!deloadCompletion.shouldSuggestExit && deloadConfig.activatedAtMs != null) {
+                        "Semaine Deload active • ${deloadCompletion.deloadSessionsCount}/${deloadCompletion.cycleSessionsThreshold}"
+                    } else {
+                        "Semaine Deload active"
+                    }
                     Text(
-                        text = "Semaine Deload active",
+                        text = deloadTitle,
                         style = MaterialTheme.typography.labelLarge,
                         color = ObsidianColors.WarningLight,
                         fontWeight = FontWeight.ExtraBold
@@ -719,7 +724,7 @@ private fun DeloadActiveBanner(
             }
 
             if (deloadCompletion.shouldSuggestExit) {
-                val reason = if (deloadCompletion.deloadSessionsCount >= 4) {
+                val reason = if (deloadCompletion.deloadSessionsCount >= deloadCompletion.cycleSessionsThreshold) {
                     "${deloadCompletion.deloadSessionsCount} séances Deload"
                 } else {
                     "${deloadCompletion.elapsedDays} j"

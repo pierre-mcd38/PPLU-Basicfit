@@ -555,11 +555,12 @@ private fun TimerAlertToggleButton(
 
 @Composable
 internal fun SystemWeeklyVolumeSection(
-    weeklyVolume: List<WeeklyMuscleVolume>
+    weeklyVolume: List<WeeklyMuscleVolume>,
+    activeProgram: TrainingProgram = TrainingProgram.PPL_U
 ) {
     SystemSectionCard(
         title = "Volume Hebdomadaire Scientifique",
-        badge = "7 derniers jours",
+        badge = "7j • ${activeProgram.shortBadge}",
         badgeColor = ObsidianColors.InfoLight,
         badgeBg = ObsidianColors.InfoContainer
     ) {

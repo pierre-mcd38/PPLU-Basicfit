@@ -50,21 +50,24 @@ object WorkoutAnalyticsEngine {
         nowMs: Long,
         cycleSessionsThreshold: Int = DELOAD_CYCLE_SESSIONS_THRESHOLD
     ): DeloadCompletionStatus {
+        val threshold = cycleSessionsThreshold.coerceAtLeast(1)
         val activatedAtMs = deload.activatedAtMs
         if (!deload.enabled || activatedAtMs == null || activatedAtMs <= 0L) {
-            return DeloadCompletionStatus()
+            return DeloadCompletionStatus(cycleSessionsThreshold = threshold)
         }
         val deloadSessionsCount = snapshot.sessionLogs.count {
-            it.isDeload && it.completedAtMs >= activatedAtMs
+            it.workoutIdx in PpluProgram.allWorkouts.indices &&
+                it.isDeload &&
+                it.completedAtMs >= activatedAtMs
         }
         val elapsedDays = ((nowMs - activatedAtMs).coerceAtLeast(0L) / DAY_MS).toInt()
-        val threshold = cycleSessionsThreshold.coerceAtLeast(1)
         val shouldSuggestExit = deloadSessionsCount >= threshold ||
             elapsedDays >= DELOAD_CYCLE_DAYS_THRESHOLD
         return DeloadCompletionStatus(
             shouldSuggestExit = shouldSuggestExit,
             deloadSessionsCount = deloadSessionsCount,
-            elapsedDays = elapsedDays
+            elapsedDays = elapsedDays,
+            cycleSessionsThreshold = threshold
         )
     }
 
@@ -301,8 +304,13 @@ object WorkoutAnalyticsEngine {
         variant: ExerciseVariant
     ): ArchivedSessionExerciseDetail? {
         val rec = snapshot.recordFor(log.workoutIdx, origIdx, vIdx)
-        val matchingEntries = rec.history.filter {
-            it.date.trim() == targetDate && (it.workoutIdx == null || it.workoutIdx == log.workoutIdx)
+        val sameDateEntries = rec.history.filter { it.date.trim() == targetDate }
+        val exactEntries = sameDateEntries.filter { it.workoutIdx == log.workoutIdx }
+        val matchingEntries = when {
+            exactEntries.isNotEmpty() -> exactEntries
+            PpluProgram.programForWorkoutIdx(log.workoutIdx) == TrainingProgram.PPL_U ->
+                sameDateEntries.filter { it.workoutIdx == null }
+            else -> emptyList()
         }
         val entry = matchingEntries.firstOrNull { it.isDeload == log.isDeload }
             ?: matchingEntries.firstOrNull()
@@ -323,7 +331,8 @@ object WorkoutAnalyticsEngine {
             pulleyRatio = entry.pulleyRatio,
             feeling = entry.feeling,
             isDeload = entry.isDeload,
-            prLabel = prLabel
+            prLabel = prLabel,
+            note = rec.note.trim()
         )
     }
 
@@ -340,7 +349,7 @@ object WorkoutAnalyticsEngine {
             val ex = PpluProgram.exerciseAt(key.workoutIdx, key.exerciseOrigIdx) ?: return@forEach
             val variant = ex.variants.getOrNull(key.variantIdx) ?: return@forEach
             val rec = ExerciseRecord.compose(perf, null)
-            buildVariantPersonalRecord(key, ex, variant, rec)?.let { pr ->
+            buildVariantPersonalRecord(exerciseId, key, ex, variant, rec)?.let { pr ->
                 recordsByWorkout.getOrPut(key.workoutIdx) { mutableListOf() }.add(pr)
             }
         }
@@ -381,10 +390,9 @@ object WorkoutAnalyticsEngine {
         if (slots.isEmpty()) return null
         if (slots.size == 1) return slots.first()
 
-        val lastWorkoutIdx = perf.history.firstOrNull()?.workoutIdx
-        if (lastWorkoutIdx != null) {
-            slots.firstOrNull { it.workoutIdx == lastWorkoutIdx }?.let { return it }
-        }
+        perf.history.firstNotNullOfOrNull { entry ->
+            entry.workoutIdx?.let { wIdx -> slots.firstOrNull { it.workoutIdx == wIdx } }
+        }?.let { return it }
         slots.firstOrNull { slot ->
             selectedVariants["${slot.workoutIdx}_${slot.exerciseOrigIdx}"] == slot.variantIdx
         }?.let { return it }
@@ -392,6 +400,7 @@ object WorkoutAnalyticsEngine {
     }
 
     private fun buildVariantPersonalRecord(
+        exerciseId: String,
         key: RecordKey,
         ex: ExerciseDefinition,
         variant: ExerciseVariant,
@@ -441,7 +450,8 @@ object WorkoutAnalyticsEngine {
             pulleyRatio = pulleyRatio,
             bestWeightDate = bestWeightDate,
             best1RmDate = best1RmDate,
-            sessionsCount = sessionsCount
+            sessionsCount = sessionsCount,
+            exerciseId = exerciseId
         )
     }
 

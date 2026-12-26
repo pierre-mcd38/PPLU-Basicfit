@@ -10,11 +10,16 @@ import androidx.test.core.app.ApplicationProvider
 import com.basicfit.pplu.data.local.PpluDatabase
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
+import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.EquipmentBarCategory
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
+import com.basicfit.pplu.domain.model.ArchivedSetEntry
 import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.domain.model.ExercisePerformance
+import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.TrainingProgram
+import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.ui.components.UiSnackbarMessage
@@ -400,4 +405,90 @@ class SystemViewModelTest {
         awaitCondition { viewModel.uiState.value.activeProgram == TrainingProgram.PPL_U }
         assertEquals(TrainingProgram.PPL_U, preferencesStore.activeProgram.first())
     }
+
+    @Test
+    fun programSwitchPreservesStreakLogsAverageDurationTonnageAndConsolidatedPrs() = runBlocking {
+        val raw = BackupMigrator.encodeToJson(buildMixedProgramSnapshot(System.currentTimeMillis()))
+        viewModel.prepareImportFromRawText(raw)
+        awaitCondition { viewModel.uiState.value.pendingImport != null }
+        viewModel.confirmPendingImport(ImportMode.REPLACE)
+        awaitCondition {
+            viewModel.uiState.value.analytics.recentLogs.size == 2 &&
+                viewModel.uiState.value.personalRecords.totalRecords == 2
+        }
+
+        val ppluState = viewModel.uiState.value
+        assertEquals(TrainingProgram.PPL_U, ppluState.activeProgram)
+        assertEquals(78, ppluState.analytics.weeklyVolume.sumOf { it.targetSets })
+        assertEquals(45, ppluState.analytics.averageDurationMin)
+        assertEquals(2, ppluState.analytics.streakWeeks)
+
+        // Switch PPL+U -> UL+UL
+        viewModel.setActiveProgram(TrainingProgram.UL_UL)
+        awaitCondition { viewModel.uiState.value.activeProgram == TrainingProgram.UL_UL }
+        val ululState = viewModel.uiState.value
+        assertEquals(75, ululState.analytics.weeklyVolume.sumOf { it.targetSets })
+        assertEquals(ppluState.analytics.streakWeeks, ululState.analytics.streakWeeks)
+        assertEquals(ppluState.analytics.sessionsThisWeek, ululState.analytics.sessionsThisWeek)
+        assertEquals(ppluState.analytics.volume7DaysKg, ululState.analytics.volume7DaysKg, 0.01)
+        assertEquals(ppluState.analytics.averageDurationMin, ululState.analytics.averageDurationMin)
+        assertEquals(ppluState.analytics.recentLogs, ululState.analytics.recentLogs)
+        assertEquals(2, ululState.personalRecords.totalRecords)
+
+        // Switch back UL+UL -> PPL+U
+        viewModel.setActiveProgram(TrainingProgram.PPL_U)
+        awaitCondition { viewModel.uiState.value.activeProgram == TrainingProgram.PPL_U }
+        val backState = viewModel.uiState.value
+        assertEquals(ppluState.analytics.streakWeeks, backState.analytics.streakWeeks)
+        assertEquals(2, backState.personalRecords.totalRecords)
+        assertEquals(78, backState.analytics.weeklyVolume.sumOf { it.targetSets })
+    }
+
+    private fun buildMixedProgramSnapshot(now: Long) = BackupMigrator.createEmptySnapshot().copy(
+        updatedAt = now,
+        exercisePerformances = mapOf(
+            "chest_press_machine" to ExercisePerformance(
+                lastSets = listOf(ArchivedSetEntry("90", "8")),
+                lastDate = "20/12/26",
+                note = "Siège 2",
+                history = listOf(
+                    HistoryEntry(date = "20/12/26", sets = listOf(ArchivedSetEntry("90", "8")), workoutIdx = 4),
+                    HistoryEntry(date = "13/12/26", sets = listOf(ArchivedSetEntry("85", "8")), workoutIdx = 0)
+                )
+            ),
+            "pec_deck" to ExercisePerformance(
+                lastSets = listOf(ArchivedSetEntry("50", "12")),
+                lastDate = "13/12/26",
+                history = listOf(
+                    HistoryEntry(date = "13/12/26", sets = listOf(ArchivedSetEntry("50", "12")), workoutIdx = 3)
+                )
+            )
+        ),
+        sessionLogs = listOf(
+            WorkoutSessionLog(
+                id = "4_now",
+                workoutIdx = 4,
+                completedAtMs = now - 3_600_000L,
+                dateLabel = "20/12/26",
+                durationMin = 50,
+                completedSets = 21,
+                totalSets = 21,
+                exercisesCount = 7,
+                totalVolumeKg = 5000.0,
+                setsByVolumeGroup = mapOf(0 to 6, 1 to 6)
+            ),
+            WorkoutSessionLog(
+                id = "0_prev",
+                workoutIdx = 0,
+                completedAtMs = now - 7L * 24L * 60L * 60L * 1000L,
+                dateLabel = "13/12/26",
+                durationMin = 40,
+                completedSets = 18,
+                totalSets = 18,
+                exercisesCount = 6,
+                totalVolumeKg = 4000.0,
+                setsByVolumeGroup = mapOf(0 to 6, 2 to 6)
+            )
+        )
+    )
 }

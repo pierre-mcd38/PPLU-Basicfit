@@ -25,7 +25,8 @@ data class DeloadConfig(
 data class DeloadCompletionStatus(
     val shouldSuggestExit: Boolean = false,
     val deloadSessionsCount: Int = 0,
-    val elapsedDays: Int = 0
+    val elapsedDays: Int = 0,
+    val cycleSessionsThreshold: Int = 4
 )
 
 /**
@@ -196,7 +197,8 @@ data class ArchivedSessionExerciseDetail(
     val pulleyRatio: Int? = null,
     val feeling: EffortFeeling? = null,
     val isDeload: Boolean = false,
-    val prLabel: String? = null
+    val prLabel: String? = null,
+    val note: String = ""
 )
 
 /**
@@ -228,7 +230,8 @@ data class VariantPersonalRecord(
     val pulleyRatio: Int? = null,
     val bestWeightDate: String? = null,
     val best1RmDate: String? = null,
-    val sessionsCount: Int = 0
+    val sessionsCount: Int = 0,
+    val exerciseId: String = ""
 )
 
 /**

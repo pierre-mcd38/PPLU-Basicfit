@@ -56,18 +56,14 @@ object ExercisePerformanceMerger {
     ): List<HistoryEntry> {
         if (primary.isEmpty() && secondary.isEmpty()) return emptyList()
 
-        val deduped = LinkedHashMap<String, HistoryEntry>()
+        val dedupedBuckets = LinkedHashMap<String, MutableList<HistoryEntry>>()
         (primary + secondary).forEach { entry ->
-            val sig = historySignature(entry)
-            val existing = deduped[sig]
-            if (existing == null) {
-                deduped[sig] = entry
-            } else if (existing.workoutIdx == null && entry.workoutIdx != null) {
-                deduped[sig] = existing.copy(workoutIdx = entry.workoutIdx)
-            }
+            val bucket = dedupedBuckets.getOrPut(historySignature(entry)) { mutableListOf() }
+            addOrMergeHistoryEntry(bucket, entry)
         }
 
-        return deduped.values
+        return dedupedBuckets.values
+            .flatten()
             .mapIndexed { index, entry -> Triple(index, parseDateEpochDay(entry.date), entry) }
             .sortedWith(
                 compareByDescending<Triple<Int, Long?, HistoryEntry>> { it.second != null }
@@ -75,6 +71,27 @@ object ExercisePerformanceMerger {
                     .thenBy { it.first }
             )
             .map { it.third }
+    }
+
+    private fun addOrMergeHistoryEntry(
+        bucket: MutableList<HistoryEntry>,
+        entry: HistoryEntry
+    ) {
+        val exactIdx = bucket.indexOfFirst { it.workoutIdx == entry.workoutIdx }
+        if (exactIdx >= 0) return
+
+        if (entry.workoutIdx == null) {
+            if (bucket.any { it.workoutIdx != null }) return
+            bucket.add(entry)
+            return
+        }
+
+        val nullIdx = bucket.indexOfFirst { it.workoutIdx == null }
+        if (nullIdx >= 0) {
+            bucket[nullIdx] = entry
+        } else {
+            bucket.add(entry)
+        }
     }
 
     /**
@@ -150,7 +167,7 @@ object ExercisePerformanceMerger {
         }
     }
 
-    private fun historySignature(entry: HistoryEntry): String = buildString {
+    internal fun historySignature(entry: HistoryEntry): String = buildString {
         append(entry.date.trim())
         append('|')
         append(entry.pulleyRatio ?: -1)

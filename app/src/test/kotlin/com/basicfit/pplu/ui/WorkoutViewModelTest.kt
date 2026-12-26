@@ -416,4 +416,66 @@ class WorkoutViewModelTest {
                 viewModel.uiState.value.activeWorkoutIdx == 0
         }
     }
+
+    @Test
+    fun deloadCyclePersistsAndCountsSessionsAcrossPplUAndUlUlSwitch() = runBlocking {
+        viewModel.setDeloadConfig(enabled = true, mode = DeloadMode.LOAD_MINUS_15)
+        awaitCondition {
+            viewModel.uiState.value.deloadConfig.enabled &&
+                viewModel.uiState.value.deloadConfig.activatedAtMs != null
+        }
+        val initialActivatedAt = viewModel.uiState.value.deloadConfig.activatedAtMs
+
+        // Archive 2 Deload sessions in PPL+U (PUSH = 0, PULL = 1)
+        viewModel.updateSetMetric(0, 0, 0, 0, kg = "70", reps = "8", immediate = true)
+        awaitCondition {
+            viewModel.uiState.value.snapshot.recordFor(0, 0, 0).currentSets.getOrNull(0)?.kg == "70"
+        }
+        viewModel.archiveSession(0)
+        awaitCondition { viewModel.uiState.value.deloadCompletion.deloadSessionsCount == 1 }
+
+        viewModel.updateSetMetric(1, 0, 0, 0, kg = "60", reps = "10", immediate = true)
+        awaitCondition {
+            viewModel.uiState.value.snapshot.recordFor(1, 0, 0).currentSets.getOrNull(0)?.kg == "60"
+        }
+        viewModel.archiveSession(1)
+        awaitCondition {
+            viewModel.uiState.value.deloadCompletion.deloadSessionsCount == 2 &&
+                !viewModel.uiState.value.deloadCompletion.shouldSuggestExit
+        }
+
+        // Switch active program PPL+U -> UL+UL mid-deload
+        preferencesStore.setActiveProgram(TrainingProgram.UL_UL)
+        awaitCondition {
+            viewModel.uiState.value.activeProgram == TrainingProgram.UL_UL &&
+                viewModel.uiState.value.deloadConfig.enabled &&
+                viewModel.uiState.value.deloadConfig.activatedAtMs == initialActivatedAt &&
+                viewModel.uiState.value.deloadCompletion.deloadSessionsCount == 2
+        }
+
+        // Archive 2 Deload sessions in UL+UL (UPPER A = 4, LOWER A = 5)
+        viewModel.updateSetMetric(4, 0, 0, 0, kg = "70", reps = "8", immediate = true)
+        awaitCondition {
+            viewModel.uiState.value.snapshot.recordFor(4, 0, 0).currentSets.getOrNull(0)?.kg == "70"
+        }
+        viewModel.archiveSession(4)
+        awaitCondition {
+            viewModel.uiState.value.deloadCompletion.deloadSessionsCount == 3 &&
+                !viewModel.uiState.value.deloadCompletion.shouldSuggestExit
+        }
+
+        viewModel.updateSetMetric(5, 0, 0, 0, kg = "90", reps = "8", immediate = true)
+        awaitCondition {
+            viewModel.uiState.value.snapshot.recordFor(5, 0, 0).currentSets.getOrNull(0)?.kg == "90"
+        }
+        viewModel.archiveSession(5)
+        awaitCondition {
+            val status = viewModel.uiState.value.deloadCompletion
+            viewModel.uiState.value.deloadConfig.enabled &&
+                viewModel.uiState.value.deloadConfig.activatedAtMs == initialActivatedAt &&
+                status.deloadSessionsCount == 4 &&
+                status.cycleSessionsThreshold == 4 &&
+                status.shouldSuggestExit
+        }
+    }
 }
