@@ -20,6 +20,7 @@ import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PersonalRecordsSummary
 import com.basicfit.pplu.domain.model.PreparedImport
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.health.HealthConnectManager
 import com.basicfit.pplu.platform.health.HealthConnectStatus
@@ -37,11 +38,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class SystemUiState(
+    val activeProgram: TrainingProgram = TrainingProgram.PPL_U,
     val keepScreenOn: Boolean = false,
     val notifStatus: NotificationPermissionStatus = NotificationPermissionStatus(),
     val pendingImport: PreparedImport? = null,
@@ -96,13 +99,21 @@ class SystemViewModel(
         val timerAlerts: TimerAlertSettings
     )
 
+    private data class LeftSysInputs(
+        val snapshot: BackupSnapshot,
+        val keepScreenOn: Boolean,
+        val autoBackup: AutoBackupSettings,
+        val activeProgram: TrainingProgram
+    )
+
     val uiState: StateFlow<SystemUiState> = combine(
         combine(
             repository.snapshotFlow,
             preferencesStore.keepScreenOn,
-            preferencesStore.autoBackupSettings
-        ) { snapshot, keepScreenOn, autoBackup ->
-            Triple(snapshot, keepScreenOn, autoBackup)
+            preferencesStore.autoBackupSettings,
+            preferencesStore.activeProgram
+        ) { snapshot, keepScreenOn, autoBackup, activeProgram ->
+            LeftSysInputs(snapshot, keepScreenOn, autoBackup, activeProgram)
         },
         combine(
             combine(
@@ -134,18 +145,27 @@ class SystemViewModel(
             )
         }
     ) { left, right ->
-        val (snapshot, keepScreenOn, autoBackup) = left
+        val snapshot = left.snapshot
+        val activeProgram = left.activeProgram
         SystemUiState(
-            keepScreenOn = keepScreenOn,
+            activeProgram = activeProgram,
+            keepScreenOn = left.keepScreenOn,
             notifStatus = right.notifStatus,
             pendingImport = right.pendingImport,
             totalRecords = snapshot.exercisePerformances.size,
             totalHistoryEntries = snapshot.exercisePerformances.values.sumOf { it.history.size },
             lastUpdatedAt = snapshot.updatedAt,
             snapshot = snapshot,
-            analytics = WorkoutAnalyticsEngine.computeDashboard(snapshot, System.currentTimeMillis()),
-            personalRecords = WorkoutAnalyticsEngine.computePersonalRecords(snapshot),
-            autoBackup = autoBackup,
+            analytics = WorkoutAnalyticsEngine.computeDashboard(
+                snapshot = snapshot,
+                nowMs = System.currentTimeMillis(),
+                activeProgram = activeProgram
+            ),
+            personalRecords = WorkoutAnalyticsEngine.computePersonalRecords(
+                snapshot = snapshot,
+                activeProgram = activeProgram
+            ),
+            autoBackup = left.autoBackup,
             isAutoBackupRunning = right.isAutoBackupRunning,
             deloadConfig = right.deloadConfig,
             healthConnectStatus = right.healthConnectStatus,
@@ -216,6 +236,16 @@ class SystemViewModel(
                 healthConnectExportingState.value = false
                 refreshHealthConnectStatus()
             }
+        }
+    }
+
+    fun setActiveProgram(program: TrainingProgram) {
+        if (program == uiState.value.activeProgram) return
+        viewModelScope.launch {
+            preferencesStore.setActiveProgram(program)
+            onWidgetRefresh?.invoke()
+            autoBackupManager?.backupNow(onlyIfEnabled = true)
+            emitMessage("Programme ${program.displayName} activé • Tes données et ta flamme sont conservées")
         }
     }
 
@@ -298,7 +328,10 @@ class SystemViewModel(
 
     fun exportJsonToUri(context: Context, uri: Uri, onSuccess: (() -> Unit)? = null) {
         viewModelScope.launch {
-            val json = withContext(Dispatchers.IO) { repository.exportJsonSnapshot(prettyPrint = true) }
+            val activeProgram = preferencesStore.activeProgram.first()
+            val json = withContext(Dispatchers.IO) {
+                repository.exportJsonSnapshot(prettyPrint = true, activeProgram = activeProgram)
+            }
             val result = withContext(Dispatchers.IO) { AndroidFileTransfer.writeTextToUri(context, uri, json) }
             if (result.isSuccess) {
                 onSuccess?.invoke()
@@ -311,20 +344,15 @@ class SystemViewModel(
 
     fun shareJsonBackup(context: Context) {
         viewModelScope.launch {
-            val json = withContext(Dispatchers.IO) { repository.exportJsonSnapshot(prettyPrint = true) }
+            val activeProgram = preferencesStore.activeProgram.first()
+            val json = withContext(Dispatchers.IO) {
+                repository.exportJsonSnapshot(prettyPrint = true, activeProgram = activeProgram)
+            }
             runCatching {
                 AndroidFileTransfer.shareJsonFile(context, json)
             }.onFailure {
                 emitMessage("Impossible d'ouvrir le partage : ${it.message}")
             }
-        }
-    }
-
-    fun copyJsonToClipboard(context: Context) {
-        viewModelScope.launch {
-            val json = withContext(Dispatchers.IO) { repository.exportJsonSnapshot(prettyPrint = false) }
-            AndroidFileTransfer.copyToClipboard(context, "Sauvegarde PPLU", json)
-            emitMessage("Code JSON copié dans le presse-papiers")
         }
     }
 
@@ -355,7 +383,11 @@ class SystemViewModel(
     fun confirmPendingImport(mode: ImportMode) {
         val prepared = pendingImportState.value ?: return
         viewModelScope.launch {
-            repository.importPreparedBackup(prepared, mode)
+            val wasEmpty = repository.getSnapshot().updatedAt == 0L
+            val imported = repository.importPreparedBackup(prepared, mode)
+            if (mode == ImportMode.REPLACE || wasEmpty) {
+                preferencesStore.setActiveProgram(imported.resolvedActiveProgram())
+            }
             pendingImportState.value = null
             onWidgetRefresh?.invoke()
             emitMessage(

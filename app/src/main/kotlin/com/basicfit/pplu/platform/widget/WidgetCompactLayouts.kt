@@ -28,7 +28,9 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.basicfit.pplu.MainActivity
 import com.basicfit.pplu.R
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
+import com.basicfit.pplu.domain.program.PpluProgram
 
 /**
  * Format C (4x1) — Barre Express compacte sur une ligne.
@@ -70,7 +72,7 @@ internal fun ExpressBarLayout(
                     maxLines = 1
                 )
                 Text(
-                    text = "${summary.sessionsThisWeek}/4 sem.",
+                    text = "${summary.sessionsThisWeek}/${summary.weeklySessionsTarget.coerceAtLeast(1)} sem.",
                     style = TextStyle(
                         color = ColorProvider(tokens.statusColor),
                         fontSize = 10.sp,
@@ -86,10 +88,13 @@ internal fun ExpressBarLayout(
                 modifier = GlanceModifier.defaultWeight(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val letters = listOf("P", "P", "L", "U")
-                letters.forEachIndexed { idx, letter ->
-                    val isDone = idx in summary.completedWorkoutIndicesThisWeek
-                    val isNext = idx == summary.nextWorkoutIdx
+                val activeProgram = TrainingProgram.fromId(summary.activeProgramId)
+                val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
+                programIndices.forEachIndexed { pos, globalIdx ->
+                    val workout = PpluProgram.workoutAt(globalIdx) ?: return@forEachIndexed
+                    val code = workout.compactCode.ifBlank { workout.shortTab.take(2) }
+                    val isDone = globalIdx in summary.completedWorkoutIndicesThisWeek
+                    val isNext = globalIdx == summary.nextWorkoutIdx
                     val pillBg = when {
                         isDone -> R.drawable.widget_pill_done
                         isNext -> R.drawable.widget_pill_next
@@ -104,21 +109,21 @@ internal fun ExpressBarLayout(
                         modifier = GlanceModifier
                             .defaultWeight()
                             .background(ImageProvider(pillBg))
-                            .clickable(actionStartActivity(MainActivity.createOpenWorkoutIntent(context, idx)))
+                            .clickable(actionStartActivity(MainActivity.createOpenWorkoutIntent(context, globalIdx)))
                             .padding(vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = letter,
+                            text = code,
                             style = TextStyle(
                                 color = ColorProvider(pillColor),
-                                fontSize = 10.sp,
+                                fontSize = if (code.length > 1) 9.sp else 10.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             maxLines = 1
                         )
                     }
-                    if (idx < letters.lastIndex) {
+                    if (pos < programIndices.lastIndex) {
                         Spacer(modifier = GlanceModifier.width(4.dp))
                     }
                 }
@@ -173,8 +178,9 @@ internal fun SquareFlameLayout(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val activeProgram = TrainingProgram.fromId(summary.activeProgramId)
                 Text(
-                    text = "PPLU",
+                    text = activeProgram.shortBadge,
                     style = TextStyle(
                         color = ColorProvider(Color(0xFF94A3B8)),
                         fontSize = 11.sp,
@@ -190,7 +196,7 @@ internal fun SquareFlameLayout(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "${summary.sessionsThisWeek}/4",
+                        text = "${summary.sessionsThisWeek}/${summary.weeklySessionsTarget.coerceAtLeast(1)}",
                         style = TextStyle(
                             color = ColorProvider(Color(0xFFE2E8F0)),
                             fontSize = 10.sp,

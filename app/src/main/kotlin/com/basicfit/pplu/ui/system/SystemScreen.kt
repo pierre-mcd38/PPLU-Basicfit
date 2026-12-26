@@ -41,8 +41,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.basicfit.pplu.BuildConfig
+import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.logic.SetValidationEngine
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.VariantPersonalRecord
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
@@ -76,6 +78,7 @@ fun SystemScreen(
     var showPersonalRecordsSheet by remember { mutableStateOf(false) }
     var selectedPrRecord by remember { mutableStateOf<VariantPersonalRecord?>(null) }
     var recapShareLog by remember { mutableStateOf<WorkoutSessionLog?>(null) }
+    var pendingProgramSwitch by remember { mutableStateOf<TrainingProgram?>(null) }
     var activeSubTab by rememberSaveable { mutableStateOf(SystemSubTab.TRACKING) }
     var resetStep by remember { mutableIntStateOf(0) }
     var pendingExportForReset by remember { mutableStateOf(false) }
@@ -178,6 +181,15 @@ fun SystemScreen(
                     SystemBiomechanicsSection()
                 }
             } else {
+                item(key = "sys-program") {
+                    SystemTrainingProgramSection(
+                        activeProgram = state.activeProgram,
+                        onSelectProgram = { target ->
+                            pendingProgramSwitch = target
+                        }
+                    )
+                }
+
                 item(key = "sys-timer-nowbar") {
                     SystemTimerAndCoachingSection(
                         state = state,
@@ -201,7 +213,18 @@ fun SystemScreen(
                         onImportJsonClick = {
                             openJsonLauncher.launch(arrayOf("application/json", "text/plain", "text/html", "*/*"))
                         },
-                        onCopyJsonClick = { viewModel.copyJsonToClipboard(context) },
+                        onCopyJsonClick = {
+                            val json = BackupMigrator.encodeToJson(
+                                state.snapshot.copy(activeProgram = state.activeProgram.id),
+                                prettyPrint = false
+                            )
+                            AndroidFileTransfer.copyToClipboard(context, "Sauvegarde PPLU", json)
+                            android.widget.Toast.makeText(
+                                context,
+                                "Code JSON copié dans le presse-papiers",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        },
                         onOpenPasteDialogClick = {
                             pasteText = AndroidFileTransfer.readFromClipboard(context).orEmpty()
                             showPasteDialog = true
@@ -282,6 +305,18 @@ fun SystemScreen(
                 pendingDeleteLog = null
             },
             onDismiss = { pendingDeleteLog = null }
+        )
+    }
+
+    pendingProgramSwitch?.let { targetProgram ->
+        ProgramSwitchConfirmationDialog(
+            currentProgram = state.activeProgram,
+            targetProgram = targetProgram,
+            onConfirm = {
+                viewModel.setActiveProgram(targetProgram)
+                pendingProgramSwitch = null
+            },
+            onDismiss = { pendingProgramSwitch = null }
         )
     }
 

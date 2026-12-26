@@ -17,6 +17,7 @@ import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.EffortFeeling
 import com.basicfit.pplu.domain.model.SessionStats
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.platform.health.HealthConnectManager
@@ -43,6 +44,7 @@ import kotlinx.coroutines.launch
 
 data class WorkoutUiState(
     val snapshot: BackupSnapshot = BackupMigrator.createEmptySnapshot(),
+    val activeProgram: TrainingProgram = TrainingProgram.PPL_U,
     val activeWorkoutIdx: Int = 0,
     val isScreenMode: Boolean = false,
     val keepScreenOn: Boolean = false,
@@ -95,7 +97,8 @@ class WorkoutViewModel(
         val snapshot: BackupSnapshot,
         val tabIdx: Int,
         val screenMode: Boolean,
-        val timerAlerts: TimerAlertSettings
+        val timerAlerts: TimerAlertSettings,
+        val activeProgram: TrainingProgram
     )
 
     private data class RightUiInputs(
@@ -111,9 +114,10 @@ class WorkoutViewModel(
             repository.snapshotFlow,
             selectedTabState,
             screenModeState,
-            preferencesStore.timerAlertSettings
-        ) { snapshot, tabIdx, screenMode, timerAlerts ->
-            LeftUiInputs(snapshot, tabIdx, screenMode, timerAlerts)
+            preferencesStore.timerAlertSettings,
+            preferencesStore.activeProgram
+        ) { snapshot, tabIdx, screenMode, timerAlerts, activeProgram ->
+            LeftUiInputs(snapshot, tabIdx, screenMode, timerAlerts, activeProgram)
         },
         combine(
             preferencesStore.keepScreenOn,
@@ -126,21 +130,25 @@ class WorkoutViewModel(
         }
     ) { left, right ->
         val snapshot = left.snapshot
+        val activeProgram = left.activeProgram
+        val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
         val tabIdx = left.tabIdx
         val screenMode = left.screenMode
 
-        val safeWorkoutIdx = tabIdx.coerceIn(0, PpluProgram.workouts.lastIndex)
+        val safeWorkoutIdx = if (tabIdx in programIndices) tabIdx else programIndices.first()
         val order = snapshot.exerciseOrder[safeWorkoutIdx.toString()] ?: PpluProgram.defaultOrder(safeWorkoutIdx)
         val isCustomOrd = order != PpluProgram.defaultOrder(safeWorkoutIdx)
         val stats = SetValidationEngine.computeSessionStats(snapshot, safeWorkoutIdx, right.nowMs, right.deloadConfig)
         val deloadCompletion = WorkoutAnalyticsEngine.evaluateDeloadCompletion(
             snapshot = snapshot,
             deload = right.deloadConfig,
-            nowMs = right.nowMs
+            nowMs = right.nowMs,
+            cycleSessionsThreshold = programIndices.size
         )
 
         WorkoutUiState(
             snapshot = snapshot,
+            activeProgram = activeProgram,
             activeWorkoutIdx = safeWorkoutIdx,
             isScreenMode = screenMode,
             keepScreenOn = right.keepScreenOn,
@@ -161,10 +169,12 @@ class WorkoutViewModel(
     suspend fun resolveInitialTab(): Int {
         val snapshot = repository.getSnapshot()
         val lastTab = preferencesStore.lastTabIndex.first()
+        val activeProgram = preferencesStore.activeProgram.first()
         return WorkoutAnalyticsEngine.suggestInitialWorkoutIdx(
             snapshot = snapshot,
             lastSavedTab = lastTab,
-            nowMs = System.currentTimeMillis()
+            nowMs = System.currentTimeMillis(),
+            activeProgram = activeProgram
         )
     }
 
@@ -175,7 +185,7 @@ class WorkoutViewModel(
     }
 
     fun selectWorkout(workoutIdx: Int) {
-        selectedTabState.value = workoutIdx.coerceIn(0, PpluProgram.workouts.lastIndex)
+        selectedTabState.value = workoutIdx.coerceIn(0, PpluProgram.allWorkouts.lastIndex)
     }
 
     fun toggleScreenMode() {
@@ -438,7 +448,7 @@ class WorkoutViewModel(
             flushPendingEdits()
             val deload = uiState.value.deloadConfig
             val res = repository.archiveWorkoutSession(workoutIdx, deload)
-            val shortName = PpluProgram.workouts.getOrNull(workoutIdx)?.shortTab ?: ""
+            val shortName = PpluProgram.workoutAt(workoutIdx)?.shortTab ?: ""
             if (res.archivedExercisesCount == 0) {
                 emitMessage("Saisissez au moins une série avant d'archiver")
             } else {

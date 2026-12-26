@@ -391,7 +391,7 @@ private fun SelectedCalendarDayCard(
             }
 
             logs.forEach { log ->
-                val workoutLabel = PpluProgram.workouts.getOrNull(log.workoutIdx)?.shortTab ?: "SÉANCE"
+                val workoutLabel = PpluProgram.workoutAt(log.workoutIdx)?.shortTab ?: "SÉANCE"
                 val metaParts = buildList {
                     add("${log.completedSets}/${log.totalSets} séries")
                     log.durationMin?.takeIf { it > 0 }?.let { add("$it min") }
@@ -512,7 +512,7 @@ private fun SessionLogRow(
     onShareRecapClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
-    val workoutLabel = PpluProgram.workouts.getOrNull(log.workoutIdx)?.shortTab ?: "SÉANCE"
+    val workoutLabel = PpluProgram.workoutAt(log.workoutIdx)?.shortTab ?: "SÉANCE"
     val durationTxt = log.durationMin?.let { "$it min" }
     val volumeTxt = if (log.totalVolumeKg > 0.0) formatTonnageLabel(log.totalVolumeKg) else null
     val metaParts = buildList {

@@ -65,7 +65,7 @@ fun RecapStoryBottomSheet(
     val scope = rememberCoroutineScope()
     var isSharing by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val workoutShortTab = PpluProgram.workouts.getOrNull(log.workoutIdx)?.shortTab ?: "SÉANCE"
+    val workoutShortTab = PpluProgram.workoutAt(log.workoutIdx)?.shortTab ?: "SÉANCE"
 
     val previewBitmap by produceState<ImageBitmap?>(initialValue = null, log, streakWeeks) {
         value = withContext(Dispatchers.Default) {

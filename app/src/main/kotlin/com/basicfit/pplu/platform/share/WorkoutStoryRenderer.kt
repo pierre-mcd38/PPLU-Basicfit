@@ -77,8 +77,8 @@ internal object WorkoutStoryRenderer {
     }
 
     fun render(snapshot: BackupSnapshot, workoutIdx: Int): Bitmap {
-        val safeIdx = workoutIdx.coerceIn(PpluProgram.workouts.indices)
-        val workout = PpluProgram.workouts[safeIdx]
+        val safeIdx = workoutIdx.coerceIn(PpluProgram.allWorkouts.indices)
+        val workout = PpluProgram.workoutAt(safeIdx) ?: PpluProgram.allWorkouts.first()
         val order = snapshot.exerciseOrder[safeIdx.toString()] ?: PpluProgram.defaultOrder(safeIdx)
 
         val bitmap = createBitmap(StoryCanvasColors.WIDTH, StoryCanvasColors.HEIGHT)

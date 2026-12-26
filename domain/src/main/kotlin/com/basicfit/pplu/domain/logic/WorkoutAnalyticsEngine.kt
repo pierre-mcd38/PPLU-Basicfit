@@ -15,6 +15,7 @@ import com.basicfit.pplu.domain.model.PersonalRecordsSummary
 import com.basicfit.pplu.domain.model.RecordKey
 import com.basicfit.pplu.domain.model.SessionMuscleBreakdown
 import com.basicfit.pplu.domain.model.StreakStatus
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.VariantPersonalRecord
 import com.basicfit.pplu.domain.model.WeeklyMuscleVolume
 import com.basicfit.pplu.domain.model.WeeklyTrendBucket
@@ -46,7 +47,8 @@ object WorkoutAnalyticsEngine {
     fun evaluateDeloadCompletion(
         snapshot: BackupSnapshot,
         deload: DeloadConfig,
-        nowMs: Long
+        nowMs: Long,
+        cycleSessionsThreshold: Int = DELOAD_CYCLE_SESSIONS_THRESHOLD
     ): DeloadCompletionStatus {
         val activatedAtMs = deload.activatedAtMs
         if (!deload.enabled || activatedAtMs == null || activatedAtMs <= 0L) {
@@ -56,7 +58,8 @@ object WorkoutAnalyticsEngine {
             it.isDeload && it.completedAtMs >= activatedAtMs
         }
         val elapsedDays = ((nowMs - activatedAtMs).coerceAtLeast(0L) / DAY_MS).toInt()
-        val shouldSuggestExit = deloadSessionsCount >= DELOAD_CYCLE_SESSIONS_THRESHOLD ||
+        val threshold = cycleSessionsThreshold.coerceAtLeast(1)
+        val shouldSuggestExit = deloadSessionsCount >= threshold ||
             elapsedDays >= DELOAD_CYCLE_DAYS_THRESHOLD
         return DeloadCompletionStatus(
             shouldSuggestExit = shouldSuggestExit,
@@ -65,15 +68,20 @@ object WorkoutAnalyticsEngine {
         )
     }
 
+    /**
+     * Suggère l'index d'onglet local (0..N-1 pour les séances du programme actif, N pour Système).
+     */
     fun suggestInitialWorkoutIdx(
         snapshot: BackupSnapshot,
         lastSavedTab: Int,
-        nowMs: Long
+        nowMs: Long,
+        activeProgram: TrainingProgram = TrainingProgram.PPL_U
     ): Int {
+        val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
         val activeSession = snapshot.sessionStartTimes
             .mapNotNull { (k, startedAtMs) ->
                 val wIdx = k.toIntOrNull() ?: return@mapNotNull null
-                if (wIdx !in PpluProgram.workouts.indices) return@mapNotNull null
+                if (wIdx !in programIndices) return@mapNotNull null
                 val elapsed = nowMs - startedAtMs
                 if (startedAtMs > 0L && elapsed in 0L..SetValidationEngine.SESSION_STALE_MS) {
                     wIdx to startedAtMs
@@ -84,31 +92,37 @@ object WorkoutAnalyticsEngine {
             .maxByOrNull { it.second }
 
         if (activeSession != null) {
-            return activeSession.first
+            return programIndices.indexOf(activeSession.first)
         }
 
         val latestLog = snapshot.sessionLogs
-            .filter { it.workoutIdx in PpluProgram.workouts.indices && it.completedAtMs > 0L }
+            .filter { it.workoutIdx in programIndices && it.completedAtMs > 0L }
             .maxByOrNull { it.completedAtMs }
 
         if (latestLog != null) {
-            return (latestLog.workoutIdx + 1) % PpluProgram.workouts.size
+            val nextGlobalIdx = PpluProgram.nextWorkoutIdxInProgram(activeProgram, latestLog.workoutIdx)
+            return programIndices.indexOf(nextGlobalIdx)
         }
 
-        return lastSavedTab.coerceIn(0, 4)
+        if (snapshot.sessionLogs.any { it.workoutIdx in PpluProgram.allWorkouts.indices && it.completedAtMs > 0L }) {
+            return 0
+        }
+
+        return lastSavedTab.coerceIn(0, programIndices.size)
     }
 
     fun computeDashboard(
         snapshot: BackupSnapshot,
         nowMs: Long,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        activeProgram: TrainingProgram = TrainingProgram.PPL_U
     ): AnalyticsDashboard {
         val today = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate()
         val currentWeekMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val sevenDaysStart = today.minusDays(6)
 
         val logsSorted = snapshot.sessionLogs
-            .filter { it.workoutIdx in PpluProgram.workouts.indices && it.completedAtMs > 0L }
+            .filter { it.workoutIdx in PpluProgram.allWorkouts.indices && it.completedAtMs > 0L }
             .sortedByDescending { it.completedAtMs }
 
         val logsWithDate = logsSorted.map { log ->
@@ -139,7 +153,8 @@ object WorkoutAnalyticsEngine {
 
         val volume7DaysKg = recent7DaysLogs.sumOf { (log, _) -> log.totalVolumeKg }
 
-        val actualSetsByGroup = IntArray(PpluProgram.volumeData.size)
+        val volumeMetrics = PpluProgram.volumeDataFor(activeProgram)
+        val actualSetsByGroup = IntArray(volumeMetrics.size)
         recent7DaysLogs.forEach { (log, _) ->
             log.setsByVolumeGroup.forEach { (groupIdx, count) ->
                 if (groupIdx in actualSetsByGroup.indices && count > 0) {
@@ -148,7 +163,7 @@ object WorkoutAnalyticsEngine {
             }
         }
 
-        val weeklyVolume = PpluProgram.volumeData.mapIndexed { idx, metric ->
+        val weeklyVolume = volumeMetrics.mapIndexed { idx, metric ->
             WeeklyMuscleVolume(
                 groupIndex = idx,
                 muscle = metric.muscle,
@@ -215,7 +230,7 @@ object WorkoutAnalyticsEngine {
         snapshot: BackupSnapshot,
         log: WorkoutSessionLog
     ): ArchivedSessionDetail {
-        val workout = PpluProgram.workouts.getOrNull(log.workoutIdx)
+        val workout = PpluProgram.workoutAt(log.workoutIdx)
         val shortTab = workout?.shortTab ?: "SÉANCE"
         val title = workout?.title ?: "Séance archivée"
         val muscleBreakdown = buildMuscleBreakdown(log)
@@ -230,11 +245,12 @@ object WorkoutAnalyticsEngine {
         )
     }
 
-    private fun buildMuscleBreakdown(log: WorkoutSessionLog): List<SessionMuscleBreakdown> =
-        log.setsByVolumeGroup.entries
+    private fun buildMuscleBreakdown(log: WorkoutSessionLog): List<SessionMuscleBreakdown> {
+        val volumeMetrics = PpluProgram.volumeDataFor(PpluProgram.programForWorkoutIdx(log.workoutIdx))
+        return log.setsByVolumeGroup.entries
             .sortedBy { it.key }
             .mapNotNull { (groupIdx, count) ->
-                val metric = PpluProgram.volumeData.getOrNull(groupIdx)
+                val metric = volumeMetrics.getOrNull(groupIdx)
                 if (count > 0 && metric != null) {
                     SessionMuscleBreakdown(
                         groupIndex = groupIdx,
@@ -246,6 +262,7 @@ object WorkoutAnalyticsEngine {
                     null
                 }
             }
+    }
 
     private fun buildSessionExercises(
         snapshot: BackupSnapshot,
@@ -310,12 +327,16 @@ object WorkoutAnalyticsEngine {
         )
     }
 
-    fun computePersonalRecords(snapshot: BackupSnapshot): PersonalRecordsSummary {
+    fun computePersonalRecords(
+        snapshot: BackupSnapshot,
+        activeProgram: TrainingProgram = TrainingProgram.PPL_U
+    ): PersonalRecordsSummary {
         val norm = if (snapshot.records.isNotEmpty()) BackupMigrator.normalize(snapshot) else snapshot
         val recordsByWorkout = linkedMapOf<Int, MutableList<VariantPersonalRecord>>()
 
         norm.exercisePerformances.forEach { (exerciseId, perf) ->
-            val key = pickRepresentativeSlot(exerciseId, perf, norm.selectedVariants) ?: return@forEach
+            val key = pickRepresentativeSlot(exerciseId, perf, norm.selectedVariants, activeProgram)
+                ?: return@forEach
             val ex = PpluProgram.exerciseAt(key.workoutIdx, key.exerciseOrigIdx) ?: return@forEach
             val variant = ex.variants.getOrNull(key.variantIdx) ?: return@forEach
             val rec = ExerciseRecord.compose(perf, null)
@@ -324,7 +345,11 @@ object WorkoutAnalyticsEngine {
             }
         }
 
-        val groups = PpluProgram.workouts.mapIndexedNotNull { wIdx, workout ->
+        val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
+        val orderedWorkoutIndices = programIndices + PpluProgram.allWorkouts.indices.filterNot { it in programIndices }
+
+        val groups = orderedWorkoutIndices.mapNotNull { wIdx ->
+            val workout = PpluProgram.workoutAt(wIdx) ?: return@mapNotNull null
             val records = recordsByWorkout[wIdx]
                 ?.sortedWith(compareBy<VariantPersonalRecord> { it.exerciseOrigIdx }.thenBy { it.variantIdx })
                 .orEmpty()
@@ -348,9 +373,11 @@ object WorkoutAnalyticsEngine {
     private fun pickRepresentativeSlot(
         exerciseId: String,
         perf: ExercisePerformance,
-        selectedVariants: Map<String, Int>
+        selectedVariants: Map<String, Int>,
+        activeProgram: TrainingProgram
     ): RecordKey? {
-        val slots = PpluProgram.slotsForExerciseId(exerciseId)
+        val programSlots = PpluProgram.slotsForExerciseId(exerciseId, activeProgram)
+        val slots = programSlots.ifEmpty { PpluProgram.slotsForExerciseId(exerciseId) }
         if (slots.isEmpty()) return null
         if (slots.size == 1) return slots.first()
 
@@ -422,67 +449,31 @@ object WorkoutAnalyticsEngine {
         snapshot: BackupSnapshot,
         nowMs: Long,
         deload: DeloadConfig = DeloadConfig(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        activeProgram: TrainingProgram = TrainingProgram.PPL_U
     ): WidgetDashboardSummary {
-        val dashboard = computeDashboard(snapshot, nowMs, zoneId)
+        val dashboard = computeDashboard(snapshot, nowMs, zoneId, activeProgram)
         val today = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate()
         val currentWeekMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
 
-        val activeSession = snapshot.sessionStartTimes
-            .mapNotNull { (k, startedAtMs) ->
-                val wIdx = k.toIntOrNull() ?: return@mapNotNull null
-                if (wIdx !in PpluProgram.workouts.indices) return@mapNotNull null
-                val elapsed = nowMs - startedAtMs
-                if (startedAtMs > 0L && elapsed in 0L..SetValidationEngine.SESSION_STALE_MS) {
-                    wIdx to startedAtMs
-                } else {
-                    null
-                }
-            }
-            .maxByOrNull { it.second }
-
-        val nextWorkoutIdx: Int
-        val isSessionInProgress: Boolean
-        val inProgressDoneSets: Int
-        val inProgressTotalSets: Int
-
-        if (activeSession != null) {
-            nextWorkoutIdx = activeSession.first
-            isSessionInProgress = true
-            val stats = SetValidationEngine.computeSessionStats(snapshot, nextWorkoutIdx, nowMs, deload)
-            inProgressDoneSets = stats.doneSets
-            inProgressTotalSets = stats.totalSets
+        val activeWorkoutIdx = findActiveProgramWorkoutIdx(snapshot.sessionStartTimes, programIndices, nowMs)
+        val isSessionInProgress = activeWorkoutIdx != null
+        val nextWorkoutIdx = activeWorkoutIdx
+            ?: dashboard.recentLogs.firstOrNull { it.workoutIdx in programIndices }
+                ?.let { PpluProgram.nextWorkoutIdxInProgram(activeProgram, it.workoutIdx) }
+            ?: programIndices.first()
+        val inProgressStats = if (isSessionInProgress) {
+            SetValidationEngine.computeSessionStats(snapshot, nextWorkoutIdx, nowMs, deload)
         } else {
-            val latestLog = dashboard.recentLogs.firstOrNull()
-            nextWorkoutIdx = if (latestLog != null) {
-                (latestLog.workoutIdx + 1) % PpluProgram.workouts.size
-            } else {
-                0
-            }
-            isSessionInProgress = false
-            inProgressDoneSets = 0
-            inProgressTotalSets = 0
+            null
         }
+        val workout = PpluProgram.workoutAt(nextWorkoutIdx) ?: PpluProgram.allWorkouts.first()
 
-        val workout = PpluProgram.workouts[nextWorkoutIdx]
-
-        val logsThisWeek = dashboard.recentLogs
-            .mapNotNull { log ->
-                val date = Instant.ofEpochMilli(log.completedAtMs).atZone(zoneId).toLocalDate()
-                if (!date.isBefore(currentWeekMonday) && !date.isAfter(today)) {
-                    log to date
-                } else {
-                    null
-                }
-            }
-
-        val completedWorkoutIndicesThisWeek = logsThisWeek
-            .map { it.first.workoutIdx }
-            .toSet()
-
-        val trainedWeekdaysThisWeek = logsThisWeek
-            .map { it.second.dayOfWeek.value }
-            .toSet()
+        val logsThisWeek = dashboard.recentLogs.mapNotNull { log ->
+            val date = Instant.ofEpochMilli(log.completedAtMs).atZone(zoneId).toLocalDate()
+            if (!date.isBefore(currentWeekMonday) && !date.isAfter(today)) log to date else null
+        }
 
         val streakStatus = when {
             dashboard.streakWeeks > 0 && dashboard.sessionsThisWeek > 0 -> StreakStatus.SECURED_THIS_WEEK
@@ -496,18 +487,41 @@ object WorkoutAnalyticsEngine {
             nextWorkoutTitle = workout.title,
             nextWorkoutSubTab = workout.subTab,
             isSessionInProgress = isSessionInProgress,
-            inProgressDoneSets = inProgressDoneSets,
-            inProgressTotalSets = inProgressTotalSets,
+            inProgressDoneSets = inProgressStats?.doneSets ?: 0,
+            inProgressTotalSets = inProgressStats?.totalSets ?: 0,
             streakWeeks = dashboard.streakWeeks,
             streakStatus = streakStatus,
             sessionsThisWeek = dashboard.sessionsThisWeek,
-            completedWorkoutIndicesThisWeek = completedWorkoutIndicesThisWeek,
+            completedWorkoutIndicesThisWeek = logsThisWeek
+                .map { it.first.workoutIdx }
+                .filter { it in programIndices }
+                .toSet(),
             lastSessionDateLabel = dashboard.recentLogs.firstOrNull()?.dateLabel,
             volume7DaysKg = dashboard.volume7DaysKg,
-            trainedWeekdaysThisWeek = trainedWeekdaysThisWeek,
-            todayDayOfWeekIso = today.dayOfWeek.value
+            trainedWeekdaysThisWeek = logsThisWeek.map { it.second.dayOfWeek.value }.toSet(),
+            todayDayOfWeekIso = today.dayOfWeek.value,
+            activeProgramId = activeProgram.id,
+            weeklySessionsTarget = programIndices.size
         )
     }
+
+    private fun findActiveProgramWorkoutIdx(
+        sessionStartTimes: Map<String, Long>,
+        programIndices: List<Int>,
+        nowMs: Long
+    ): Int? = sessionStartTimes
+        .mapNotNull { (k, startedAtMs) ->
+            val wIdx = k.toIntOrNull() ?: return@mapNotNull null
+            if (wIdx !in programIndices) return@mapNotNull null
+            val elapsed = nowMs - startedAtMs
+            if (startedAtMs > 0L && elapsed in 0L..SetValidationEngine.SESSION_STALE_MS) {
+                wIdx to startedAtMs
+            } else {
+                null
+            }
+        }
+        .maxByOrNull { it.second }
+        ?.first
 
     private fun computeStreakWeeks(
         currentWeekMonday: LocalDate,

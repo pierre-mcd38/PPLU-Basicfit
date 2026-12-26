@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.basicfit.pplu.domain.model.BackupSnapshot
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.platform.share.StoryCardRenderer
 import com.basicfit.pplu.ui.theme.ObsidianColors
@@ -60,12 +63,18 @@ import kotlinx.coroutines.withContext
 fun StoryPreviewBottomSheet(
     snapshot: BackupSnapshot,
     initialWorkoutIdx: Int,
+    activeProgram: TrainingProgram = PpluProgram.programForWorkoutIdx(initialWorkoutIdx),
     streakWeeks: Int = 0,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selectedWorkoutIdx by remember { mutableIntStateOf(initialWorkoutIdx.coerceIn(0, 3)) }
+    val programIndices = remember(activeProgram) { PpluProgram.workoutIndicesFor(activeProgram) }
+    var selectedWorkoutIdx by remember(activeProgram, initialWorkoutIdx) {
+        mutableIntStateOf(
+            if (initialWorkoutIdx in programIndices) initialWorkoutIdx else programIndices.first()
+        )
+    }
     var isRecapMode by remember { mutableStateOf(false) }
     var isSharing by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -143,30 +152,39 @@ fun StoryPreviewBottomSheet(
                 }
             }
 
+            val tabsScrollModifier = if (programIndices.size > 4) {
+                Modifier.horizontalScroll(rememberScrollState())
+            } else {
+                Modifier
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(ObsidianColors.SurfaceVariant)
+                    .then(tabsScrollModifier)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                PpluProgram.workouts.forEachIndexed { idx, w ->
-                    val active = idx == selectedWorkoutIdx
+                programIndices.forEach { globalIdx ->
+                    val w = PpluProgram.workoutAt(globalIdx) ?: return@forEach
+                    val active = globalIdx == selectedWorkoutIdx
                     Box(
                         modifier = Modifier
-                            .weight(1f)
+                            .then(if (programIndices.size <= 4) Modifier.weight(1f) else Modifier)
                             .clip(RoundedCornerShape(9.dp))
                             .background(if (active) ObsidianColors.Primary else Color.Transparent)
-                            .clickable { selectedWorkoutIdx = idx }
-                            .padding(vertical = 8.dp),
+                            .clickable { selectedWorkoutIdx = globalIdx }
+                            .then(if (programIndices.size > 4) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier.padding(vertical = 8.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = w.shortTab,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (active) Color.White else ObsidianColors.TextSecondary
+                            color = if (active) Color.White else ObsidianColors.TextSecondary,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -196,7 +214,7 @@ fun StoryPreviewBottomSheet(
                         )
                     } else if (isRecapMode && latestLogForWorkout == null) {
                         Text(
-                            text = "Aucune séance ${PpluProgram.workouts[selectedWorkoutIdx].shortTab} archivée pour générer un recap.",
+                            text = "Aucune séance ${PpluProgram.workoutAt(selectedWorkoutIdx)?.shortTab ?: "SÉANCE"} archivée pour générer un recap.",
                             style = MaterialTheme.typography.bodySmall,
                             color = ObsidianColors.TextMuted,
                             modifier = Modifier.padding(36.dp)
@@ -270,7 +288,11 @@ fun StoryPreviewBottomSheet(
                             scope.launch {
                                 try {
                                     val intent = withContext(Dispatchers.IO) {
-                                        StoryCardRenderer.buildAllWorkoutStoriesShareIntent(context, snapshot)
+                                        StoryCardRenderer.buildAllWorkoutStoriesShareIntent(
+                                            context = context,
+                                            snapshot = snapshot,
+                                            activeProgram = activeProgram
+                                        )
                                     }
                                     context.startActivity(intent)
                                 } finally {
@@ -291,7 +313,7 @@ fun StoryPreviewBottomSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.size(6.dp))
-                    Text("Pack 4 PNG", color = ObsidianColors.InfoLight, fontWeight = FontWeight.Bold)
+                    Text("Pack ${programIndices.size} PNG", color = ObsidianColors.InfoLight, fontWeight = FontWeight.Bold)
                 }
             }
         }

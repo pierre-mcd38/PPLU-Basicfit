@@ -1,6 +1,10 @@
 package com.basicfit.pplu.domain
 
+import com.basicfit.pplu.domain.logic.PlateCalculator
+import com.basicfit.pplu.domain.logic.PulleyCalculator
+import com.basicfit.pplu.domain.logic.WarmupCalculator
 import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.program.PpluProgram
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -306,10 +310,91 @@ class PpluProgramTest {
         )
 
         val actualShared = PpluProgram.allCanonicalExerciseIds()
-            .filter { PpluProgram.slotsForExerciseId(it).size > 1 }
-            .associateWith { PpluProgram.slotsForExerciseId(it) }
+            .filter { PpluProgram.slotsForExerciseId(it, TrainingProgram.PPL_U).size > 1 }
+            .associateWith { PpluProgram.slotsForExerciseId(it, TrainingProgram.PPL_U) }
 
         assertEquals(66, PpluProgram.allCanonicalExerciseIds().size)
         assertEquals(expectedShared, actualShared)
+    }
+
+    @Test
+    fun ululProgramMatchesExactCompositionSharesAllCanonicalIdsAndBalancesVolume() {
+        val ululIndices = PpluProgram.workoutIndicesFor(TrainingProgram.UL_UL)
+        val ululWorkouts = PpluProgram.workoutsFor(TrainingProgram.UL_UL)
+        assertEquals(listOf(4, 5, 6, 7), ululIndices)
+        assertEquals(listOf("upper_a", "lower_a", "upper_b", "lower_b"), ululWorkouts.map { it.id })
+        assertEquals(listOf(7, 6, 7, 5), ululWorkouts.map { it.exercises.size })
+        assertEquals(8, PpluProgram.allWorkouts.size)
+        assertEquals(listOf("UA", "LA", "UB", "LB"), ululWorkouts.map { it.compactCode })
+
+        val expectedLabels = mapOf(120 to "2 min", 150 to "2m30", 180 to "3 min")
+        val ppluIds = PpluProgram.workouts.flatMap { w -> w.exercises.flatMap { e -> e.variants.map { it.id } } }.toSet()
+
+        ululIndices.forEachIndexed { localIdx, wIdx ->
+            val workout = PpluProgram.allWorkouts[wIdx]
+            assertEquals(TrainingProgram.UL_UL, PpluProgram.programForWorkoutIdx(wIdx))
+            assertEquals(ululIndices[(localIdx + 1) % ululIndices.size], PpluProgram.nextWorkoutIdxInProgram(TrainingProgram.UL_UL, wIdx))
+            val idsInWorkout = mutableSetOf<String>()
+
+            workout.exercises.forEach { ex ->
+                assertEquals(3, ex.numSets)
+                assertEquals(3, ex.variants.size)
+                assertEquals(expectedLabels[ex.restSec], ex.rest)
+                assertTrue(ex.repMin in 6..10)
+                assertTrue(ex.repMax in 8..12)
+                assertTrue(ex.variants.map { it.shortLabel }.toSet().size == 3)
+                ex.variants.forEach { v ->
+                    assertTrue("UL+UL variant ${v.name} must reuse canonical id from Lot 1", v.id in ppluIds)
+                    assertTrue("Duplicate id '${v.id}' inside workout $wIdx", idsInWorkout.add(v.id))
+                    assertTrue("shortLabel '${v.shortLabel}' <= 14 chars", v.shortLabel.length in 1..14)
+                    assertEquals(v.rest == null, v.restSec == null)
+                    if (v.restSec != null) {
+                        assertTrue("Override restSec must be >= base", v.restSec!! >= ex.restSec)
+                        assertEquals(expectedLabels[v.restSec], v.rest)
+                    }
+                    assertTrue(v.grip.isNotBlank() && v.bio.isNotBlank())
+                }
+            }
+        }
+
+        // Volume groups sum exactly to 75 sets in UL + UL
+        val ululVolume = PpluProgram.volumeDataFor(TrainingProgram.UL_UL)
+        assertEquals(7, ululVolume.size)
+        val totals = IntArray(ululVolume.size)
+        ululIndices.forEach { wIdx ->
+            PpluProgram.allWorkouts[wIdx].exercises.forEachIndexed { origIdx, ex ->
+                val g = requireNotNull(PpluProgram.volumeGroupIndexFor(wIdx, origIdx))
+                totals[g] += ex.numSets
+            }
+        }
+        assertEquals(75, totals.sum())
+        ululVolume.forEachIndexed { idx, metric ->
+            assertEquals("UL+UL group $idx (${metric.muscle}) mismatch", metric.sets, totals[idx])
+        }
+
+        // Order locks & swaps in UL + UL
+        assertFalse(PpluProgram.isOrderLocked(4, 0))
+        assertTrue(PpluProgram.isValidWorkoutOrder(4, listOf(1, 0, 3, 2, 6, 4, 5)))
+        assertFalse(PpluProgram.isValidWorkoutOrder(4, listOf(0, 2, 1, 3, 4, 5, 6)))
+        assertTrue(PpluProgram.isOrderLocked(5, 0))
+        assertFalse(PpluProgram.isOrderLocked(5, 1))
+        assertTrue(PpluProgram.isOrderLocked(7, 0))
+        assertTrue(PpluProgram.isOrderLocked(7, 1))
+        assertTrue(PpluProgram.isOrderLocked(7, 2))
+        assertTrue(PpluProgram.isValidWorkoutOrder(7, listOf(0, 1, 2, 4, 3)))
+
+        // Antagonist cold muscle warmup checks for UL + UL
+        assertTrue(WarmupCalculator.isColdMuscle(4, 0, 0))
+        assertTrue(WarmupCalculator.isColdMuscle(4, 1, 1))
+        assertFalse(WarmupCalculator.isColdMuscle(4, 2, 2))
+        assertTrue(WarmupCalculator.isColdMuscle(5, 1, 1))
+        assertTrue(WarmupCalculator.isColdMuscle(6, 1, 1))
+        assertTrue(WarmupCalculator.isColdMuscle(7, 1, 1))
+
+        // Pulley & Plate calculator compatibility for renamed variant in UPPER B
+        val upperBWideRow = requireNotNull(PpluProgram.variantAt(6, 3, 0))
+        assertTrue(PulleyCalculator.isPulleyVariant(upperBWideRow))
+        assertTrue(PlateCalculator.isPlateCompatibleVariant(PpluProgram.variantAt(7, 0, 0)))
+        assertTrue(PlateCalculator.isPlateCompatibleVariant(PpluProgram.variantAt(7, 0, 2)))
     }
 }

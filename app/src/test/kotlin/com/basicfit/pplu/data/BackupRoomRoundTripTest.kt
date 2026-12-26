@@ -11,6 +11,7 @@ import com.basicfit.pplu.data.mapper.BackupRoomMapper
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.model.ImportMode
+import com.basicfit.pplu.domain.model.TrainingProgram
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -301,5 +302,28 @@ class BackupRoomRoundTripTest {
         assertEquals("Hack Squat cran 2", snapshot.recordFor(2, 0, 0).note)
         assertEquals(2, snapshot.recordFor(0, 0, 0).history.size)
         assertEquals(200L, snapshot.updatedAt)
+    }
+
+    @Test
+    fun ululDataRoundTripsThroughRoomAndSharesCanonicalPerformanceWithPplU() = runTest {
+        // Edit durable note & archive in PUSH (0_0_0), verify instant sharing in UPPER A (4_0_0)
+        repository.updateNote(0, 0, 0, "Poignées hautes")
+        repository.updateSetMetric(0, 0, 0, 0, kg = "80", reps = "8")
+        repository.updateSetMetric(4, 0, 0, 0, kg = "82.5", reps = "6")
+        repository.archiveWorkoutSession(0)
+
+        val afterPush = repository.getSnapshot()
+        assertEquals("Poignées hautes", afterPush.recordFor(4, 0, 0).note)
+        assertEquals("80", afterPush.recordFor(4, 0, 0).lastSets[0].kg)
+        assertEquals("82.5", afterPush.recordFor(4, 0, 0).currentSets[0].kg)
+
+        val exportedUlUl = repository.exportJsonSnapshot(
+            prettyPrint = true,
+            activeProgram = TrainingProgram.UL_UL
+        )
+        val reParsed = BackupMigrator.parseAndPrepareImport(exportedUlUl).getOrThrow()
+        assertEquals(TrainingProgram.UL_UL, reParsed.preview.activeProgram)
+        assertEquals("Poignées hautes", reParsed.snapshot.recordFor(4, 0, 0).note)
+        assertEquals("82.5", reParsed.snapshot.recordFor(4, 0, 0).currentSets[0].kg)
     }
 }

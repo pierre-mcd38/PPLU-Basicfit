@@ -47,7 +47,11 @@ class AutoBackupManager(
         }
 
         val writeResult = runCatching {
-            val json = repository.exportJsonSnapshot(prettyPrint = true)
+            val activeProgram = preferencesStore.activeProgram.first()
+            val json = repository.exportJsonSnapshot(
+                prettyPrint = true,
+                activeProgram = activeProgram
+            )
             val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
             val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
 

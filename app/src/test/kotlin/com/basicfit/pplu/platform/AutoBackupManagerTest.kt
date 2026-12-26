@@ -16,6 +16,7 @@ import com.basicfit.pplu.data.local.PpluDatabase
 import com.basicfit.pplu.data.prefs.UserPreferencesStore
 import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.platform.share.AutoBackupManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -127,13 +128,15 @@ class AutoBackupManagerTest {
         val parsed1 = BackupMigrator.parseAndPrepareImport(targetFile.readText()).getOrThrow()
         assertEquals("Note test 1", parsed1.snapshot.recordFor(0, 0, 0).note)
 
-        // Second backup updates the existing file in place without creating duplicates
+        // Second backup updates the existing file in place without creating duplicates and persists activeProgram
+        preferencesStore.setActiveProgram(TrainingProgram.UL_UL)
         repository.updateNote(0, 0, 0, "Note test 2")
         val secondRes = manager.backupNow(onlyIfEnabled = true)
         assertTrue("Second backup failed: ${secondRes.exceptionOrNull()}", secondRes.isSuccess)
         assertEquals(1, tempDir.listFiles()?.size)
         val parsed2 = BackupMigrator.parseAndPrepareImport(targetFile.readText()).getOrThrow()
         assertEquals("Note test 2", parsed2.snapshot.recordFor(0, 0, 0).note)
+        assertEquals(TrainingProgram.UL_UL, parsed2.snapshot.resolvedActiveProgram())
 
         val settings = preferencesStore.autoBackupSettings.first()
         assertNull(settings.lastError)

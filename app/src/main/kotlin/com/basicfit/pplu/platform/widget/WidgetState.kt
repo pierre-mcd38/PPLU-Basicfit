@@ -49,10 +49,12 @@ internal object WidgetSummaryLoader {
         val app = context.applicationContext as PpluApplication
         val snapshot = app.container.repository.getSnapshot()
         val deload = app.container.preferencesStore.deloadConfig.first()
+        val activeProgram = app.container.preferencesStore.activeProgram.first()
         WorkoutAnalyticsEngine.computeWidgetSummary(
             snapshot = snapshot,
             nowMs = nowMs,
-            deload = deload
+            deload = deload,
+            activeProgram = activeProgram
         )
     }
 }

@@ -81,7 +81,7 @@ fun WorkoutScreen(
     modifier: Modifier = Modifier
 ) {
     val wIdx = state.activeWorkoutIdx
-    val workout = PpluProgram.workouts[wIdx]
+    val workout = PpluProgram.workoutAt(wIdx) ?: return
     val order = state.snapshot.exerciseOrder[wIdx.toString()] ?: PpluProgram.defaultOrder(wIdx)
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
@@ -591,7 +591,7 @@ private fun WorkoutQuickJumpBar(
     deloadConfig: DeloadConfig,
     onJumpToExercise: (Int) -> Unit
 ) {
-    val workout = PpluProgram.workouts[workoutIdx]
+    val workout = PpluProgram.workoutAt(workoutIdx) ?: return
     Row(
         modifier = Modifier
             .fillMaxWidth()

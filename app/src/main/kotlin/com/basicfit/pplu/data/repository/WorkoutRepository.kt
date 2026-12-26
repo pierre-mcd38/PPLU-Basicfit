@@ -28,6 +28,7 @@ import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.model.WorkoutSlotDraft
 import com.basicfit.pplu.domain.program.PpluProgram
@@ -93,8 +94,11 @@ class WorkoutRepository(private val dao: PpluDao) {
         return BackupRoomMapper.toDomainSnapshot(bundle)
     }
 
-    suspend fun exportJsonSnapshot(prettyPrint: Boolean = true): String {
-        val snapshot = getSnapshot()
+    suspend fun exportJsonSnapshot(
+        prettyPrint: Boolean = true,
+        activeProgram: TrainingProgram = TrainingProgram.PPL_U
+    ): String {
+        val snapshot = getSnapshot().copy(activeProgram = activeProgram.id)
         return BackupMigrator.encodeToJson(snapshot, prettyPrint = prettyPrint)
     }
 

@@ -14,6 +14,7 @@ import com.basicfit.pplu.domain.logic.EquipmentBarCategory
 import com.basicfit.pplu.domain.logic.WorkoutAnalyticsEngine
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerService
 import com.basicfit.pplu.ui.components.UiSnackbarMessage
@@ -370,5 +371,33 @@ class SystemViewModelTest {
         awaitCondition { viewModel.uiState.value.timerAlerts.doneNotificationEnabled }
         assertTrue(RestTimerService.readAlertSettings(context).doneNotificationEnabled)
         assertFalse(RestTimerService.readAlertSettings(context).liveNotificationEnabled)
+    }
+
+    @Test
+    fun setActiveProgramPersistsRefreshesWidgetsAndImportRestoresProgram() = runBlocking {
+        assertEquals(TrainingProgram.PPL_U, viewModel.uiState.value.activeProgram)
+        val beforeRefresh = widgetRefreshCount.get()
+
+        viewModel.setActiveProgram(TrainingProgram.UL_UL)
+        awaitCondition {
+            viewModel.uiState.value.activeProgram == TrainingProgram.UL_UL &&
+                widgetRefreshCount.get() > beforeRefresh
+        }
+        assertEquals(TrainingProgram.UL_UL, preferencesStore.activeProgram.first())
+        assertEquals(75, viewModel.uiState.value.analytics.weeklyVolume.sumOf { it.targetSets })
+
+        // Import REPLACE with explicit ppl_u switches active program back
+        val legacyBackup = """
+            {
+              "version": 8,
+              "updatedAt": 9000,
+              "records": {}
+            }
+        """.trimIndent()
+        viewModel.prepareImportFromRawText(legacyBackup)
+        awaitCondition { viewModel.uiState.value.pendingImport != null }
+        viewModel.confirmPendingImport(ImportMode.REPLACE)
+        awaitCondition { viewModel.uiState.value.activeProgram == TrainingProgram.PPL_U }
+        assertEquals(TrainingProgram.PPL_U, preferencesStore.activeProgram.first())
     }
 }

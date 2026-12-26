@@ -11,6 +11,7 @@ import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.HistoryEntry
 import com.basicfit.pplu.domain.model.SessionPrHighlight
 import com.basicfit.pplu.domain.model.StreakStatus
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -605,5 +606,82 @@ class WorkoutAnalyticsEngineTest {
             WorkoutSessionLog(id = "u", workoutIdx = 3, dateLabel = "12/12/26")
         )
         assertEquals("34", upperDetail.exercises.single().sets.first().kg)
+    }
+
+    @Test
+    fun ululRotationDashboardAndWidgetKeepStreakAcrossProgramSwitch() {
+        val now = millisAt("2026-12-10", 19)
+        val ppluLog = WorkoutSessionLog(
+            id = "pplu_0",
+            workoutIdx = 0,
+            completedAtMs = millisAt("2026-12-03", 18),
+            dateLabel = "03/12/26",
+            completedSets = 18,
+            totalSets = 18,
+            exercisesCount = 6,
+            totalVolumeKg = 4500.0,
+            setsByVolumeGroup = mapOf(0 to 6, 2 to 6, 4 to 6)
+        )
+        val snapOnlyPplu = BackupMigrator.createEmptySnapshot().copy(sessionLogs = listOf(ppluLog))
+
+        // Switching to UL + UL with no UL + UL logs opens tab 0 (UPPER A) and preserves streak
+        assertEquals(
+            0,
+            WorkoutAnalyticsEngine.suggestInitialWorkoutIdx(snapOnlyPplu, lastSavedTab = 2, nowMs = now, activeProgram = TrainingProgram.UL_UL)
+        )
+        val ululWidgetFromPplu = WorkoutAnalyticsEngine.computeWidgetSummary(
+            snapshot = snapOnlyPplu,
+            nowMs = now,
+            zoneId = zone,
+            activeProgram = TrainingProgram.UL_UL
+        )
+        assertEquals(4, ululWidgetFromPplu.nextWorkoutIdx)
+        assertEquals("UPPER A", ululWidgetFromPplu.nextWorkoutShortTab)
+        assertEquals("ul_ul", ululWidgetFromPplu.activeProgramId)
+        assertEquals(4, ululWidgetFromPplu.weeklySessionsTarget)
+        assertEquals(1, ululWidgetFromPplu.streakWeeks)
+        assertEquals(StreakStatus.AT_RISK, ululWidgetFromPplu.streakStatus)
+        assertTrue(ululWidgetFromPplu.completedWorkoutIndicesThisWeek.isEmpty())
+
+        // Add UL + UL UPPER A (4) log this week -> next is LOWER A (5, local tab 1), streak secured
+        val ululLog = WorkoutSessionLog(
+            id = "ulul_4",
+            workoutIdx = 4,
+            completedAtMs = millisAt("2026-12-08", 18),
+            dateLabel = "08/12/26",
+            completedSets = 21,
+            totalSets = 21,
+            exercisesCount = 7,
+            totalVolumeKg = 5200.0,
+            setsByVolumeGroup = mapOf(0 to 6, 1 to 6, 2 to 3, 3 to 3, 4 to 3)
+        )
+        val mixedSnap = snapOnlyPplu.copy(sessionLogs = listOf(ululLog, ppluLog))
+        assertEquals(
+            1,
+            WorkoutAnalyticsEngine.suggestInitialWorkoutIdx(mixedSnap, lastSavedTab = 0, nowMs = now, activeProgram = TrainingProgram.UL_UL)
+        )
+        val ululDash = WorkoutAnalyticsEngine.computeDashboard(mixedSnap, now, zone, activeProgram = TrainingProgram.UL_UL)
+        assertEquals(2, ululDash.streakWeeks)
+        assertEquals(1, ululDash.sessionsThisWeek)
+        assertEquals(9, ululDash.weeklyVolume[0].targetSets)
+        assertEquals(6, ululDash.weeklyVolume[0].actualSets)
+        assertEquals(75, ululDash.weeklyVolume.sumOf { it.targetSets })
+
+        // Active LOWER B (7) session wins in UL + UL
+        val activeLowerB = mixedSnap.copy(sessionStartTimes = mapOf("7" to (now - 10 * 60_000L)))
+        assertEquals(
+            3,
+            WorkoutAnalyticsEngine.suggestInitialWorkoutIdx(activeLowerB, lastSavedTab = 0, nowMs = now, activeProgram = TrainingProgram.UL_UL)
+        )
+        val ululActiveWidget = WorkoutAnalyticsEngine.computeWidgetSummary(
+            snapshot = activeLowerB,
+            nowMs = now,
+            zoneId = zone,
+            activeProgram = TrainingProgram.UL_UL
+        )
+        assertEquals(7, ululActiveWidget.nextWorkoutIdx)
+        assertEquals("LOWER B", ululActiveWidget.nextWorkoutShortTab)
+        assertTrue(ululActiveWidget.isSessionInProgress)
+        assertEquals(setOf(4), ululActiveWidget.completedWorkoutIndicesThisWeek)
     }
 }

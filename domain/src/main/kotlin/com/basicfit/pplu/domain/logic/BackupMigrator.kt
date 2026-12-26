@@ -6,6 +6,7 @@ import com.basicfit.pplu.domain.model.ExerciseRecord
 import com.basicfit.pplu.domain.model.ImportPreview
 import com.basicfit.pplu.domain.model.PreparedImport
 import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.model.WorkoutSlotDraft
 import com.basicfit.pplu.domain.program.PpluProgram
@@ -42,12 +43,13 @@ object BackupMigrator {
         updatedAt = 0L,
         selectedVariants = emptyMap(),
         sessionStartTimes = emptyMap(),
-        exerciseOrder = PpluProgram.workouts.indices.associate { wIdx ->
+        exerciseOrder = PpluProgram.allWorkouts.indices.associate { wIdx ->
             wIdx.toString() to PpluProgram.defaultOrder(wIdx)
         },
         exercisePerformances = emptyMap(),
         sessionDrafts = emptyMap(),
-        records = emptyMap()
+        records = emptyMap(),
+        activeProgram = TrainingProgram.PPL_U.id
     )
 
     fun extractJsonCandidate(rawInput: String): String {
@@ -347,7 +349,7 @@ object BackupMigrator {
         val cleanedStartTimes = migrated.sessionStartTimes.filterValues { it > 0L }
 
         val normalizedOrder = linkedMapOf<String, List<Int>>()
-        PpluProgram.workouts.forEachIndexed { wIdx, _ ->
+        PpluProgram.allWorkouts.forEachIndexed { wIdx, _ ->
             val key = wIdx.toString()
             val cur = migrated.exerciseOrder[key]
             normalizedOrder[key] = if (PpluProgram.isValidWorkoutOrder(wIdx, cur)) {
@@ -395,6 +397,7 @@ object BackupMigrator {
         }
 
         val normalizedLogs = normalizeSessionLogs(migrated.sessionLogs)
+        val normalizedProgram = TrainingProgram.fromId(migrated.activeProgram).id
 
         return migrated.copy(
             version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
@@ -404,7 +407,8 @@ object BackupMigrator {
             exercisePerformances = normalizedPerformances,
             sessionDrafts = normalizedDrafts,
             records = emptyMap(),
-            sessionLogs = normalizedLogs
+            sessionLogs = normalizedLogs,
+            activeProgram = normalizedProgram
         )
     }
 
@@ -412,7 +416,7 @@ object BackupMigrator {
         if (logs.isEmpty()) return emptyList()
         val seenKeys = HashSet<String>()
         return logs.asSequence()
-            .filter { it.workoutIdx in PpluProgram.workouts.indices && it.completedAtMs > 0L }
+            .filter { it.workoutIdx in PpluProgram.allWorkouts.indices && it.completedAtMs > 0L }
             .map { log ->
                 val resolvedId = log.id.ifBlank { "${log.workoutIdx}_${log.completedAtMs}" }
                 log.copy(id = resolvedId)
@@ -478,7 +482,8 @@ object BackupMigrator {
                     totalHistoryEntries = totalHistoryEntries,
                     activeSessionsCount = normalized.sessionStartTimes.size,
                     selectedVariantsCount = normalized.selectedVariants.size,
-                    sessionLogsCount = normalized.sessionLogs.size
+                    sessionLogsCount = normalized.sessionLogs.size,
+                    activeProgram = normalized.resolvedActiveProgram()
                 )
             )
         }
@@ -497,6 +502,11 @@ object BackupMigrator {
         val mergedPerformances = mergePerformanceMaps(normLocal.exercisePerformances, normIncoming.exercisePerformances)
         val mergedDrafts = mergeDraftMaps(normLocal.sessionDrafts, normIncoming.sessionDrafts)
         val mergedSessionLogs = normalizeSessionLogs(normIncoming.sessionLogs + normLocal.sessionLogs)
+        val mergedProgram = if (normLocal.updatedAt == 0L && normIncoming.updatedAt > 0L) {
+            normIncoming.activeProgram
+        } else {
+            normLocal.activeProgram
+        }
 
         return BackupSnapshot(
             version = BackupSnapshot.CURRENT_SCHEMA_VERSION,
@@ -507,7 +517,8 @@ object BackupMigrator {
             exercisePerformances = mergedPerformances,
             sessionDrafts = mergedDrafts,
             records = emptyMap(),
-            sessionLogs = mergedSessionLogs
+            sessionLogs = mergedSessionLogs,
+            activeProgram = mergedProgram
         )
     }
 

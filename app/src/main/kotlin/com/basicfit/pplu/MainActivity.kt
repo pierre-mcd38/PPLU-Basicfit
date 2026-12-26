@@ -15,14 +15,23 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.FitnessCenter
@@ -57,13 +66,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.basicfit.pplu.domain.model.WorkoutPlan
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.components.FloatingTimerBar
@@ -140,7 +153,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_WORKOUT_IDX = "extra_workout_idx"
 
         fun createOpenWorkoutIntent(context: Context, workoutIdx: Int): Intent {
-            val safeIdx = workoutIdx.coerceIn(0, PpluProgram.workouts.lastIndex)
+            val safeIdx = workoutIdx.coerceIn(0, PpluProgram.allWorkouts.lastIndex)
             return Intent(context, MainActivity::class.java).apply {
                 action = ACTION_OPEN_WORKOUT
                 putExtra(EXTRA_WORKOUT_IDX, safeIdx)
@@ -152,9 +165,9 @@ class MainActivity : ComponentActivity() {
             if (intent == null) return null
             if (intent.action != ACTION_OPEN_WORKOUT && !intent.hasExtra(EXTRA_WORKOUT_IDX)) return null
             val rawInt = intent.getIntExtra(EXTRA_WORKOUT_IDX, -1)
-            if (rawInt in PpluProgram.workouts.indices) return rawInt
+            if (rawInt in PpluProgram.allWorkouts.indices) return rawInt
             val rawStr = intent.getStringExtra(EXTRA_WORKOUT_IDX)?.trim()?.toIntOrNull()
-            return rawStr?.takeIf { it in PpluProgram.workouts.indices }
+            return rawStr?.takeIf { it in PpluProgram.allWorkouts.indices }
         }
     }
 }
@@ -191,7 +204,12 @@ private fun PpluRootScreen(
     val systemState by systemVm.uiState.collectAsStateWithLifecycle()
     val deepLinkTarget by deepLinkWorkoutFlow.collectAsStateWithLifecycle()
 
-    var activeMainTab by rememberSaveable { mutableIntStateOf(0) }
+    val activeProgram = workoutState.activeProgram
+    val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
+    val programWorkouts = PpluProgram.workoutsFor(activeProgram)
+
+    var isSystemTabSelected by rememberSaveable { mutableStateOf(false) }
+    var activeWorkoutTabIdx by rememberSaveable { mutableIntStateOf(0) }
     var initializedTab by rememberSaveable { mutableStateOf(false) }
     var handledDeepLinkId by rememberSaveable { mutableLongStateOf(0L) }
     var showStorySheet by remember { mutableStateOf(false) }
@@ -199,23 +217,34 @@ private fun PpluRootScreen(
     var lastFinishedTimerId by remember { mutableLongStateOf(0L) }
     var askedNotifOnce by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(deepLinkTarget) {
+    val safeWorkoutTabIdx = activeWorkoutTabIdx.coerceIn(0, programIndices.lastIndex.coerceAtLeast(0))
+    val currentWorkoutIdx = programIndices[safeWorkoutTabIdx]
+
+    LaunchedEffect(deepLinkTarget, programIndices) {
         val target = deepLinkTarget ?: return@LaunchedEffect
         if (target.first != handledDeepLinkId) {
             handledDeepLinkId = target.first
             initializedTab = true
-            activeMainTab = target.second
-            workoutVm.selectWorkout(target.second)
-            workoutVm.persistSelectedTab(target.second)
+            isSystemTabSelected = false
+            val mappedPos = programIndices.indexOf(target.second).takeIf { it >= 0 }
+                ?: target.second.coerceIn(0, programIndices.lastIndex)
+            val resolvedGlobalIdx = programIndices[mappedPos]
+            activeWorkoutTabIdx = mappedPos
+            workoutVm.selectWorkout(resolvedGlobalIdx)
+            workoutVm.persistSelectedTab(mappedPos)
         }
     }
 
     LaunchedEffect(Unit) {
         if (!initializedTab && deepLinkTarget == null) {
             val initialTab = workoutVm.resolveInitialTab()
-            activeMainTab = initialTab
-            if (initialTab < 4) {
-                workoutVm.selectWorkout(initialTab)
+            val latestProgramIndices = PpluProgram.workoutIndicesFor(workoutVm.uiState.value.activeProgram)
+            if (initialTab >= latestProgramIndices.size) {
+                isSystemTabSelected = true
+            } else {
+                isSystemTabSelected = false
+                activeWorkoutTabIdx = initialTab.coerceIn(0, latestProgramIndices.lastIndex)
+                workoutVm.selectWorkout(latestProgramIndices[activeWorkoutTabIdx])
             }
             initializedTab = true
         }
@@ -245,9 +274,9 @@ private fun PpluRootScreen(
         }
     }
 
-    LaunchedEffect(activeMainTab) {
-        if (activeMainTab < 4) {
-            workoutVm.selectWorkout(activeMainTab)
+    LaunchedEffect(activeProgram, safeWorkoutTabIdx, isSystemTabSelected) {
+        if (!isSystemTabSelected) {
+            workoutVm.selectWorkout(currentWorkoutIdx)
         }
     }
 
@@ -325,8 +354,8 @@ private fun PpluRootScreen(
                     titleContentColor = ObsidianColors.TextPrimary
                 ),
                 title = {
-                    val title = if (activeMainTab < 4) {
-                        PpluProgram.workouts[activeMainTab].shortTab
+                    val title = if (!isSystemTabSelected) {
+                        programWorkouts[safeWorkoutTabIdx].shortTab
                     } else {
                         "SYSTÈME"
                     }
@@ -338,7 +367,7 @@ private fun PpluRootScreen(
                     )
                 },
                 navigationIcon = {
-                    if (activeMainTab < 4) {
+                    if (!isSystemTabSelected) {
                         IconButton(onClick = { workoutVm.toggleKeepScreenOn() }) {
                             Icon(
                                 imageVector = if (workoutState.keepScreenOn) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
@@ -349,7 +378,7 @@ private fun PpluRootScreen(
                     }
                 },
                 actions = {
-                    if (activeMainTab < 4) {
+                    if (!isSystemTabSelected) {
                         IconButton(onClick = { workoutVm.toggleScreenMode() }) {
                             Icon(
                                 imageVector = if (workoutState.isScreenMode) Icons.Rounded.ViewAgenda else Icons.Rounded.AutoAwesomeMotion,
@@ -384,77 +413,21 @@ private fun PpluRootScreen(
                     )
                 }
 
-                Surface(
-                    color = ObsidianColors.Surface,
-                    border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
-                ) {
-                    NavigationBar(
-                        containerColor = ObsidianColors.Surface,
-                        tonalElevation = 0.dp
-                    ) {
-                        PpluProgram.workouts.forEachIndexed { idx, w ->
-                            NavigationBarItem(
-                                selected = activeMainTab == idx,
-                                onClick = {
-                                    activeMainTab = idx
-                                    workoutVm.selectWorkout(idx)
-                                    workoutVm.persistSelectedTab(idx)
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FitnessCenter,
-                                        contentDescription = w.shortTab,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = w.shortTab,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = ObsidianColors.PrimaryLight,
-                                    selectedTextColor = ObsidianColors.PrimaryLight,
-                                    indicatorColor = ObsidianColors.PrimaryContainer,
-                                    unselectedIconColor = ObsidianColors.TextMuted,
-                                    unselectedTextColor = ObsidianColors.TextMuted
-                                )
-                            )
-                        }
-                        NavigationBarItem(
-                            selected = activeMainTab == 4,
-                            onClick = {
-                                activeMainTab = 4
-                                workoutVm.persistSelectedTab(4)
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = "Système",
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = "SYSTÈME",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = ObsidianColors.InfoLight,
-                                selectedTextColor = ObsidianColors.InfoLight,
-                                indicatorColor = ObsidianColors.InfoContainer,
-                                unselectedIconColor = ObsidianColors.TextMuted,
-                                unselectedTextColor = ObsidianColors.TextMuted
-                            )
-                        )
+                ProgramBottomNavigationBar(
+                    programWorkouts = programWorkouts,
+                    selectedWorkoutTabIdx = safeWorkoutTabIdx,
+                    isSystemTabSelected = isSystemTabSelected,
+                    onSelectWorkoutTab = { posIdx ->
+                        isSystemTabSelected = false
+                        activeWorkoutTabIdx = posIdx
+                        workoutVm.selectWorkout(programIndices[posIdx])
+                        workoutVm.persistSelectedTab(posIdx)
+                    },
+                    onSelectSystemTab = {
+                        isSystemTabSelected = true
+                        workoutVm.persistSelectedTab(programIndices.size)
                     }
-                }
+                )
             }
         }
     ) { innerPadding ->
@@ -463,7 +436,7 @@ private fun PpluRootScreen(
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding())
         ) {
-            if (activeMainTab < 4) {
+            if (!isSystemTabSelected) {
                 WorkoutScreen(
                     state = workoutState,
                     viewModel = workoutVm,
@@ -483,7 +456,8 @@ private fun PpluRootScreen(
     if (showStorySheet) {
         StoryPreviewBottomSheet(
             snapshot = workoutState.snapshot,
-            initialWorkoutIdx = workoutState.activeWorkoutIdx,
+            activeProgram = activeProgram,
+            initialWorkoutIdx = currentWorkoutIdx,
             streakWeeks = systemState.analytics.streakWeeks,
             onDismiss = { showStorySheet = false }
         )
@@ -495,6 +469,162 @@ private fun PpluRootScreen(
             streakWeeks = systemState.analytics.streakWeeks,
             isJustArchived = true,
             onDismiss = { pendingRecapLog = null }
+        )
+    }
+}
+
+@Composable
+private fun ProgramBottomNavigationBar(
+    programWorkouts: List<WorkoutPlan>,
+    selectedWorkoutTabIdx: Int,
+    isSystemTabSelected: Boolean,
+    onSelectWorkoutTab: (Int) -> Unit,
+    onSelectSystemTab: () -> Unit
+) {
+    Surface(
+        color = ObsidianColors.Surface,
+        border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+    ) {
+        if (programWorkouts.size <= 4) {
+            NavigationBar(
+                containerColor = ObsidianColors.Surface,
+                tonalElevation = 0.dp
+            ) {
+                programWorkouts.forEachIndexed { idx, w ->
+                    NavigationBarItem(
+                        selected = !isSystemTabSelected && selectedWorkoutTabIdx == idx,
+                        onClick = { onSelectWorkoutTab(idx) },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.FitnessCenter,
+                                contentDescription = w.shortTab,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = w.shortTab,
+                                fontSize = if (w.shortTab.length > 6) 9.5.sp else 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = ObsidianColors.PrimaryLight,
+                            selectedTextColor = ObsidianColors.PrimaryLight,
+                            indicatorColor = ObsidianColors.PrimaryContainer,
+                            unselectedIconColor = ObsidianColors.TextMuted,
+                            unselectedTextColor = ObsidianColors.TextMuted
+                        )
+                    )
+                }
+                NavigationBarItem(
+                    selected = isSystemTabSelected,
+                    onClick = onSelectSystemTab,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "Système",
+                            modifier = Modifier.size(19.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = "SYSTÈME",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = ObsidianColors.InfoLight,
+                        selectedTextColor = ObsidianColors.InfoLight,
+                        indicatorColor = ObsidianColors.InfoContainer,
+                        unselectedIconColor = ObsidianColors.TextMuted,
+                        unselectedTextColor = ObsidianColors.TextMuted
+                    )
+                )
+            }
+        } else {
+            // Barre adaptative pour les programmes à 5 séances ou plus : défilement horizontal + Système épinglé
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    programWorkouts.forEachIndexed { idx, w ->
+                        ScrollableNavTabItem(
+                            icon = Icons.Rounded.FitnessCenter,
+                            label = w.shortTab,
+                            selected = !isSystemTabSelected && selectedWorkoutTabIdx == idx,
+                            isSystem = false,
+                            onClick = { onSelectWorkoutTab(idx) }
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(34.dp)
+                        .background(ObsidianColors.OutlineSubtle)
+                )
+                ScrollableNavTabItem(
+                    icon = Icons.Rounded.Settings,
+                    label = "SYSTÈME",
+                    selected = isSystemTabSelected,
+                    isSystem = true,
+                    onClick = onSelectSystemTab
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScrollableNavTabItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean,
+    isSystem: Boolean,
+    onClick: () -> Unit
+) {
+    val activeColor = if (isSystem) ObsidianColors.InfoLight else ObsidianColors.PrimaryLight
+    val activeBg = if (isSystem) ObsidianColors.InfoContainer else ObsidianColors.PrimaryContainer
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) activeBg else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) activeColor else ObsidianColors.TextMuted,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) activeColor else ObsidianColors.TextMuted,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

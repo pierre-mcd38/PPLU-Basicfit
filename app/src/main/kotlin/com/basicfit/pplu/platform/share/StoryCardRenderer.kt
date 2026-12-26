@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.basicfit.pplu.domain.model.BackupSnapshot
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import java.io.File
@@ -34,7 +35,7 @@ object StoryCardRenderer {
     }
 
     fun buildSingleWorkoutShareIntent(context: Context, snapshot: BackupSnapshot, workoutIdx: Int): Intent? {
-        val workout = PpluProgram.workouts.getOrNull(workoutIdx) ?: return null
+        val workout = PpluProgram.workoutAt(workoutIdx) ?: return null
         val bmp = renderWorkoutBitmap(snapshot, workoutIdx)
         val uri = writeBitmapToCacheUri(context, bmp, "PPLU_${workout.id}_story.png")
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -47,20 +48,29 @@ object StoryCardRenderer {
         return Intent.createChooser(intent, "Partager la fiche ${workout.shortTab}")
     }
 
-    fun buildAllWorkoutStoriesShareIntent(context: Context, snapshot: BackupSnapshot): Intent {
-        val uris = ArrayList<Uri>(PpluProgram.workouts.size)
-        PpluProgram.workouts.forEachIndexed { idx, w ->
-            val bmp = renderWorkoutBitmap(snapshot, idx)
+    fun buildAllWorkoutStoriesShareIntent(
+        context: Context,
+        snapshot: BackupSnapshot,
+        activeProgram: TrainingProgram = TrainingProgram.PPL_U
+    ): Intent {
+        val indices = PpluProgram.workoutIndicesFor(activeProgram)
+        val uris = ArrayList<Uri>(indices.size)
+        val names = mutableListOf<String>()
+        indices.forEach { wIdx ->
+            val w = PpluProgram.workoutAt(wIdx) ?: return@forEach
+            val bmp = renderWorkoutBitmap(snapshot, wIdx)
             uris.add(writeBitmapToCacheUri(context, bmp, "PPLU_${w.id}_story.png"))
+            names.add(w.shortTab)
         }
+        val count = uris.size
         val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = "image/png"
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-            putExtra(Intent.EXTRA_SUBJECT, "Pack 4 Fiches PPLU (9:16)")
-            putExtra(Intent.EXTRA_TEXT, "4 Fiches HD 1080×1920 (Push, Pull, Legs, Upper)")
+            putExtra(Intent.EXTRA_SUBJECT, "Pack $count Fiches ${activeProgram.displayName} (9:16)")
+            putExtra(Intent.EXTRA_TEXT, "$count Fiches HD 1080×1920 (${names.joinToString(", ")})")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        return Intent.createChooser(intent, "Partager les 4 fiches PNG")
+        return Intent.createChooser(intent, "Partager les $count fiches PNG")
     }
 
     fun buildPostSessionRecapShareIntent(
@@ -68,8 +78,8 @@ object StoryCardRenderer {
         log: WorkoutSessionLog,
         streakWeeks: Int = 0
     ): Intent {
-        val safeIdx = log.workoutIdx.coerceIn(PpluProgram.workouts.indices)
-        val workout = PpluProgram.workouts[safeIdx]
+        val safeIdx = log.workoutIdx.coerceIn(PpluProgram.allWorkouts.indices)
+        val workout = PpluProgram.workoutAt(safeIdx) ?: PpluProgram.allWorkouts.first()
         val bmp = renderPostSessionRecapBitmap(log, streakWeeks)
         val safeId = log.id.ifBlank { "${safeIdx}_${log.completedAtMs}" }.replace(Regex("[^a-zA-Z0-9_-]"), "_")
         val uri = writeBitmapToCacheUri(context, bmp, "PPLU_${workout.id}_recap_$safeId.png")

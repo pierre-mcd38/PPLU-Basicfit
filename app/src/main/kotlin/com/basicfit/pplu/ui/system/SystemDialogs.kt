@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.basicfit.pplu.domain.model.BackupSnapshot
 import com.basicfit.pplu.domain.model.ImportMode
 import com.basicfit.pplu.domain.model.PreparedImport
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.theme.ObsidianColors
@@ -93,12 +94,54 @@ internal fun PasteJsonDialog(
 }
 
 @Composable
+internal fun ProgramSwitchConfirmationDialog(
+    currentProgram: TrainingProgram,
+    targetProgram: TrainingProgram,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianColors.Surface,
+        title = { Text("Passer en ${targetProgram.displayName} ?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "${targetProgram.sessionsSummary} (${targetProgram.balanceSummary}).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ObsidianColors.TextPrimary
+                )
+                Text(
+                    text = "Aucune donnée, progression, record ni flamme n'est perdue. Les exercices communs conservent leurs charges et historiques, et tu peux revenir vers ${currentProgram.displayName} librement à tout moment.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ObsidianColors.TextSecondary
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    "Activer ${targetProgram.displayName}",
+                    color = ObsidianColors.PrimaryLight,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annuler", color = ObsidianColors.TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
 internal fun DeleteSessionLogDialog(
     targetLog: WorkoutSessionLog,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val workoutLabel = PpluProgram.workouts.getOrNull(targetLog.workoutIdx)?.shortTab ?: "Séance"
+    val workoutLabel = PpluProgram.workoutAt(targetLog.workoutIdx)?.shortTab ?: "Séance"
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = ObsidianColors.Surface,
@@ -311,6 +354,7 @@ internal fun ImportConfirmationDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text("Date : $dateStr", style = MaterialTheme.typography.bodySmall, color = ObsidianColors.TextPrimary)
+                        Text("Programme : ${preview.activeProgram.displayName}", style = MaterialTheme.typography.bodySmall, color = ObsidianColors.PrimaryLight, fontWeight = FontWeight.SemiBold)
                         Text("Variantes actives : ${preview.activeRecordsCount} (${preview.recordCount} fiches)", style = MaterialTheme.typography.bodySmall, color = ObsidianColors.TextSecondary)
                         Text("Séances archivées (historique) : ${preview.totalHistoryEntries}", style = MaterialTheme.typography.bodySmall, color = ObsidianColors.TextSecondary)
                         if (preview.sessionLogsCount > 0) {

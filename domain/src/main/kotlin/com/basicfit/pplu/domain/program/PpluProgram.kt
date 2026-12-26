@@ -3,12 +3,15 @@ package com.basicfit.pplu.domain.program
 import com.basicfit.pplu.domain.model.BiomechanicsRule
 import com.basicfit.pplu.domain.model.ExerciseDefinition
 import com.basicfit.pplu.domain.model.ExerciseVariant
+import com.basicfit.pplu.domain.model.ProgramDefinition
 import com.basicfit.pplu.domain.model.RecordKey
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.VolumeMetric
 import com.basicfit.pplu.domain.model.WorkoutPlan
 
 /**
- * Catalogue statique complet du programme PPLU 4 jours Basic-Fit.
+ * Catalogue statique complet multi-programmes Basic-Fit (PPL + U et UL + UL).
+ * Extensible à N séances par programme sans figer d'indices globaux.
  * 3 séries effectives par exercice (6–12 reps) — Hypertrophie optimale & amplitude complète.
  */
 object PpluProgram {
@@ -21,6 +24,7 @@ object PpluProgram {
             tab = "1. PUSH (6 Exos)",
             title = "SÉANCE 1 : PUSH",
             subtitle = "2 Pectoraux • 2 Épaules • 2 Triceps (3 séries effectives • Amplitude complète)",
+            compactCode = "P",
             exercises = listOf(
                 ExerciseDefinition(
                     muscle = "Pectoraux (Faisceau moyen)",
@@ -245,6 +249,7 @@ object PpluProgram {
             tab = "2. PULL (6 Exos)",
             title = "SÉANCE 2 : PULL",
             subtitle = "2 Grand Dorsal • 2 Haut du Dos/Post. • 2 Biceps & Avant-bras",
+            compactCode = "P",
             exercises = listOf(
                 ExerciseDefinition(
                     muscle = "Grand Dorsal (Largeur)",
@@ -467,6 +472,7 @@ object PpluProgram {
             tab = "3. LEGS (7 Exos)",
             title = "SÉANCE 3 : LEGS (HAUTE INTENSITÉ)",
             subtitle = "6 Quads • 6 Ischios/Fessiers • 3 Adducteurs • 3 Mollets • 3 Abdos",
+            compactCode = "L",
             exercises = listOf(
                 ExerciseDefinition(
                     muscle = "Quadriceps (3 Vastes) & Fessiers",
@@ -726,6 +732,7 @@ object PpluProgram {
             tab = "4. UPPER (7 Exos)",
             title = "SÉANCE 4 : UPPER",
             subtitle = "Alternance Pecs / Dos • Épaules • Biceps Étiré • Triceps Pushdown",
+            compactCode = "U",
             exercises = listOf(
                 ExerciseDefinition(
                     muscle = "Pectoraux (Claviculaire)",
@@ -980,6 +987,513 @@ object PpluProgram {
         )
     )
 
+    private val CANONICAL_VARIANTS: Map<String, ExerciseVariant> by lazy {
+        buildMap {
+            workouts.forEach { workout ->
+                workout.exercises.forEach { ex ->
+                    ex.variants.forEach { variant ->
+                        if (variant.id.isNotBlank() && !containsKey(variant.id)) {
+                            put(variant.id, variant.copy(rest = null, restSec = null))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun reuseVariant(
+        id: String,
+        overrideName: String? = null,
+        overrideRest: String? = null,
+        overrideRestSec: Int? = null
+    ): ExerciseVariant {
+        val base = requireNotNull(CANONICAL_VARIANTS[id]) { "Identifiant canonique inconnu : $id" }
+        return base.copy(
+            name = overrideName ?: base.name,
+            rest = overrideRest,
+            restSec = overrideRestSec
+        )
+    }
+
+    private val ululWorkouts: List<WorkoutPlan> by lazy {
+        listOf(
+            WorkoutPlan(
+                id = "upper_a",
+                shortTab = "UPPER A",
+                subTab = "7 Exos • 21 S.",
+                tab = "1. UPPER A (7 Exos)",
+                title = "SÉANCE 1 : UPPER A",
+                subtitle = "2 Pectoraux • 2 Dos • Épaules Lat. • Triceps Overhead • Biceps Pupitre",
+                compactCode = "UA",
+                exercises = listOf(
+                    ExerciseDefinition(
+                        muscle = "Pectoraux (Faisceau moyen)",
+                        sets = "3 x 6-8",
+                        numSets = 3,
+                        repMin = 6,
+                        repMax = 8,
+                        rir = "RIR 1-2",
+                        rest = "3 min",
+                        restSec = 180,
+                        variants = listOf(
+                            reuseVariant("chest_press_machine"),
+                            reuseVariant("flat_bench_db"),
+                            reuseVariant("flat_bench_smith")
+                        ),
+                        bio = "Descends lentement (2s) jusqu'à l'étirement complet des pectoraux en bas, puis pousse de manière explosive sans décoller les épaules du dossier.",
+                        orderGroup = "upper_a_primary"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Grand Dorsal (Largeur)",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1-2",
+                        rest = "2m30",
+                        restSec = 150,
+                        variants = listOf(
+                            reuseVariant("lat_pulldown_machine"),
+                            reuseVariant("pullups", overrideRest = "3 min", overrideRestSec = 180),
+                            reuseVariant("lat_pulldown_unilateral")
+                        ),
+                        bio = "Laisse les épaules monter en haut pour un étirement complet du grand dorsal, puis tire les coudes vers le bas et les hanches le long de la trajectoire convergente.",
+                        orderGroup = "upper_a_primary"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Haut des Pectoraux (Claviculaire)",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("low_cable_fly"),
+                            reuseVariant("incline_press_db", overrideRest = "2m30", overrideRestSec = 150),
+                            reuseVariant("incline_press_smith", overrideRest = "2m30", overrideRestSec = 150)
+                        ),
+                        bio = "Trajectoire diagonale de bas en haut alignée sur les fibres claviculaires : laisse les bras s'étirer pleinement en bas/arrière (2s) puis rassemble les mains devant le haut du sternum.",
+                        orderGroup = "upper_a_secondary"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Trapèzes Moyens & Rhomboïdes",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1",
+                        rest = "2m30",
+                        restSec = 150,
+                        variants = listOf(
+                            reuseVariant("tbar_row_supported"),
+                            reuseVariant("wide_cable_row"),
+                            reuseVariant("incline_db_row")
+                        ),
+                        bio = "Poitrine calée sur l'appui : laisse les omoplates s'écarter complètement en bas (étirement maximal), puis tire coudes ouverts en resserrant fort le haut du dos.",
+                        orderGroup = "upper_a_secondary"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Deltoïdes Latéraux",
+                        sets = "3 x 10-12",
+                        numSets = 3,
+                        repMin = 10,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("lateral_raise_cable"),
+                            reuseVariant("lateral_raise_machine"),
+                            reuseVariant("lateral_raise_db")
+                        ),
+                        bio = "Poulie réglée à hauteur de hanche pour placer la tension maximale en position étirée : croise légèrement devant la cuisse puis élève dans le plan scapulaire (30° avant) jusqu'à l'horizontale.",
+                        orderGroup = "upper_a_isolations"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Triceps (Chef Long — Étirement)",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("triceps_overhead_rope"),
+                            reuseVariant("triceps_overhead_unilateral"),
+                            reuseVariant("triceps_overhead_ez")
+                        ),
+                        bio = "Dos à la poulie, buste légèrement penché et coudes fixes pointés vers l'avant/haut : laisse les avant-bras plier au maximum derrière la tête pour un étirement complet du chef long, puis étends à fond.",
+                        orderGroup = "upper_a_isolations"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Biceps (Flexion complète)",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("preacher_curl_ez"),
+                            reuseVariant("preacher_curl_machine"),
+                            reuseVariant("preacher_curl_db")
+                        ),
+                        bio = "Bras plaqués sur le pupitre pour une stabilité maximale : descends lentement (2s) jusqu'à l'extension complète contrôlée (sans claquer le coude) pour maximiser l'étirement.",
+                        orderGroup = "upper_a_isolations"
+                    )
+                )
+            ),
+            WorkoutPlan(
+                id = "lower_a",
+                shortTab = "LOWER A",
+                subTab = "6 Exos • 18 S.",
+                tab = "2. LOWER A (6 Exos)",
+                title = "SÉANCE 2 : LOWER A (DOMINANTE QUADS)",
+                subtitle = "6 Quads • 3 Ischios • 3 Adducteurs • 3 Mollets • 3 Abdos",
+                compactCode = "LA",
+                exercises = listOf(
+                    ExerciseDefinition(
+                        muscle = "Quadriceps (3 Vastes) & Fessiers",
+                        sets = "3 x 6-8",
+                        numSets = 3,
+                        repMin = 6,
+                        repMax = 8,
+                        rir = "RIR 1-2",
+                        rest = "3 min",
+                        restSec = 180,
+                        variants = listOf(
+                            reuseVariant("hack_squat"),
+                            reuseVariant("leg_press_45"),
+                            reuseVariant("smith_squat_heels_elevated")
+                        ),
+                        bio = "Amplitude complète (mollets contre ischios) sous contrôle (2s) : maximise la flexion de genou et l'étirement des quadriceps et fessiers sans fatigue lombaire.",
+                        orderGroup = null
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Ischio-jambiers (Flexion genou)",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 0-1",
+                        rest = "2m30",
+                        restSec = 150,
+                        variants = listOf(
+                            reuseVariant("seated_leg_curl"),
+                            reuseVariant("lying_leg_curl"),
+                            reuseVariant("seated_leg_curl_unilateral")
+                        ),
+                        bio = "Hanches fléchies (buste légèrement penché en avant) pour étirer les ischios au maximum : flexion explosive et retour contrôlé sur 2s.",
+                        orderGroup = "lower_a_isolations"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Quadriceps (Droit Fémoral)",
+                        sets = "3 x 10-12",
+                        numSets = 3,
+                        repMin = 10,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("leg_extension"),
+                            reuseVariant("leg_extension_unilateral"),
+                            reuseVariant("bulgarian_split_squat", overrideRest = "3 min", overrideRestSec = 180)
+                        ),
+                        bio = "Reculer le dossier ouvre l'angle de la hanche et cible spécifiquement le droit fémoral (seul chef du quadriceps peu recruté par le Hack Squat).",
+                        orderGroup = "lower_a_isolations"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Adducteurs (Intérieur cuisse)",
+                        sets = "3 x 10-12",
+                        numSets = 3,
+                        repMin = 10,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("hip_adduction_machine"),
+                            reuseVariant("hip_adduction_cable"),
+                            reuseVariant("leg_press_45_sumo", overrideRest = "2m30", overrideRestSec = 150)
+                        ),
+                        bio = "Laisse les boudins s'ouvrir lentement (2s) jusqu'à un étirement profond de l'intérieur des cuisses, marque une micro-pause puis resserre avec contrôle.",
+                        orderGroup = "lower_a_isolations"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Mollets (Jambes tendues)",
+                        sets = "3 x 8-12",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("calf_raise_leg_press"),
+                            reuseVariant("calf_raise_standing_machine"),
+                            reuseVariant("calf_raise_smith")
+                        ),
+                        bio = "Genoux tendus (sans hyperextension) : marque 2 secondes complètes d'arrêt en bas en étirement profond pour dissiper le rebond du tendon d'Achille.",
+                        orderGroup = "lower_a_finishers"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Sangle Abdominale",
+                        sets = "3 x 10-12",
+                        numSets = 3,
+                        repMin = 10,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("cable_crunch"),
+                            reuseVariant("hanging_leg_raise"),
+                            reuseVariant("crunch_machine")
+                        ),
+                        bio = "Enroule la colonne lombaire (sternum vers pubis) hanches fixes sans tirer avec les bras, puis remonte en contrôlant l'étirement.",
+                        orderGroup = "lower_a_finishers"
+                    )
+                )
+            ),
+            WorkoutPlan(
+                id = "upper_b",
+                shortTab = "UPPER B",
+                subTab = "7 Exos • 21 S.",
+                tab = "3. UPPER B (7 Exos)",
+                title = "SÉANCE 3 : UPPER B",
+                subtitle = "Pecs Incliné • 2 Dos • Épaules Ant./Post. • Biceps Étiré • Triceps Pushdown",
+                compactCode = "UB",
+                exercises = listOf(
+                    ExerciseDefinition(
+                        muscle = "Pectoraux (Claviculaire)",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1-2",
+                        rest = "2m30",
+                        restSec = 150,
+                        variants = listOf(
+                            reuseVariant("incline_press_db"),
+                            reuseVariant("incline_press_machine"),
+                            reuseVariant("incline_press_smith")
+                        ),
+                        bio = "Banc incliné à 30° : descends profondément (2s) de chaque côté du haut des pectoraux pour un étirement maximal du faisceau claviculaire.",
+                        orderGroup = "upper_b_primary"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Grand Dorsal (Épaisseur basse)",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1-2",
+                        rest = "2m30",
+                        restSec = 150,
+                        variants = listOf(
+                            reuseVariant("chest_supported_row_machine"),
+                            reuseVariant("seated_cable_row_vbar"),
+                            reuseVariant("single_arm_db_row")
+                        ),
+                        bio = "Poitrine collée au boudin, laisse les épaules partir en protraction en avant pour étirer le grand dorsal, puis tire les coudes vers les hanches.",
+                        orderGroup = "upper_b_primary"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Deltoïdes Antérieurs & Moyens",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1-2",
+                        rest = "2m30",
+                        restSec = 150,
+                        variants = listOf(
+                            reuseVariant("shoulder_press_machine"),
+                            reuseVariant("shoulder_press_db"),
+                            reuseVariant("shoulder_press_smith")
+                        ),
+                        bio = "Pousse dans le plan scapulaire (coudes à 30° devant soi) avec une descente contrôlée (2s) en amplitude complète jusqu'à hauteur des épaules/oreilles.",
+                        orderGroup = "upper_b_secondary"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Haut du Dos (Trapèzes & Rhomboïdes)",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1",
+                        rest = "2m30",
+                        restSec = 150,
+                        variants = listOf(
+                            reuseVariant(
+                                "wide_cable_row",
+                                overrideName = "Rowing coudes ouverts poulie basse barre large / MAG"
+                            ),
+                            reuseVariant("tbar_row_supported"),
+                            reuseVariant("upper_back_row_machine")
+                        ),
+                        bio = "Laisse les omoplates partir en protraction complète en avant, puis tire vers le bas du sternum coudes ouverts à 45-60°.",
+                        orderGroup = "upper_b_secondary"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Deltoïdes Postérieurs",
+                        sets = "3 x 10-12",
+                        numSets = 3,
+                        repMin = 10,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("reverse_pec_deck"),
+                            reuseVariant("cross_cable_rear_delt"),
+                            reuseVariant("seated_facepull")
+                        ),
+                        bio = "Pousse les mains vers l'arrière et l'extérieur en gardant les omoplates stables (sans les écraser excessivement) pour isoler le deltoïde postérieur.",
+                        orderGroup = "upper_b_isolations"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Biceps (Chef Long — Étirement)",
+                        sets = "3 x 10-12",
+                        numSets = 3,
+                        repMin = 10,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("bayesian_curl"),
+                            reuseVariant("incline_curl_db"),
+                            reuseVariant("cable_curl_ez")
+                        ),
+                        bio = "Fais un pas en avant dos à la poulie pour placer le coude derrière le buste : étirement maximal du chef long du biceps sous tension continue tout au long du mouvement.",
+                        orderGroup = "upper_b_isolations"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Triceps (Chefs Latéral & Médial)",
+                        sets = "3 x 10-12",
+                        numSets = 3,
+                        repMin = 10,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("triceps_pushdown_bar"),
+                            reuseVariant("triceps_pushdown_unilateral"),
+                            reuseVariant("triceps_pushdown_rope")
+                        ),
+                        bio = "Coudes verrouillés contre les côtes et épaules fixes : laisse remonter les avant-bras jusqu'à flexion complète puis verrouille fermement en bas.",
+                        orderGroup = "upper_b_isolations"
+                    )
+                )
+            ),
+            WorkoutPlan(
+                id = "lower_b",
+                shortTab = "LOWER B",
+                subTab = "5 Exos • 15 S.",
+                tab = "4. LOWER B (5 Exos)",
+                title = "SÉANCE 4 : LOWER B (CHAÎNE POSTÉRIEURE)",
+                subtitle = "6 Ischios/Fessiers • 3 Quads Volume • 3 Mollets • 3 Abdos",
+                compactCode = "LB",
+                exercises = listOf(
+                    ExerciseDefinition(
+                        muscle = "Chaîne Postérieure (Ischios & Fessiers)",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1-2",
+                        rest = "3 min",
+                        restSec = 180,
+                        variants = listOf(
+                            reuseVariant("rdl_smith"),
+                            reuseVariant("hip_thrust_machine"),
+                            reuseVariant("good_morning_lever")
+                        ),
+                        bio = "Genoux très légèrement déverrouillés et dos plat : pousse les hanches loin en arrière en descendant lentement (2-3s) jusqu'à l'étirement maximal des ischios (mi-tibia), puis contracte les fessiers pour remonter.",
+                        orderGroup = null
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Quadriceps & Fessiers (Volume)",
+                        sets = "3 x 8-10",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 10,
+                        rir = "RIR 1-2",
+                        rest = "3 min",
+                        restSec = 180,
+                        variants = listOf(
+                            reuseVariant("leg_press_45"),
+                            reuseVariant("bulgarian_split_squat"),
+                            reuseVariant("hack_squat")
+                        ),
+                        bio = "Bas du dos et bassin plaqués au dossier en permanence : descends en amplitude complète sous contrôle (2s) pour stimuler les quadriceps et fessiers en volume.",
+                        orderGroup = null
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Ischio-jambiers (Flexion genou)",
+                        sets = "3 x 10-12",
+                        numSets = 3,
+                        repMin = 10,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2m30",
+                        restSec = 150,
+                        variants = listOf(
+                            reuseVariant("lying_leg_curl"),
+                            reuseVariant("seated_leg_curl"),
+                            reuseVariant("seated_leg_curl_unilateral")
+                        ),
+                        bio = "Maintiens fermement les hanches collées au banc sans cambrer les lombaires, fléchis complètement les genoux et retiens 2s le retour.",
+                        orderGroup = null
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Mollets (Jambes tendues)",
+                        sets = "3 x 8-12",
+                        numSets = 3,
+                        repMin = 8,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("calf_raise_standing_machine"),
+                            reuseVariant("calf_raise_leg_press"),
+                            reuseVariant("calf_raise_smith")
+                        ),
+                        bio = "Genoux tendus et gainés : descends talons au plus bas avec 2s de pause en étirement avant une poussée explosive sur le gros orteil.",
+                        orderGroup = "lower_b_finishers"
+                    ),
+                    ExerciseDefinition(
+                        muscle = "Sangle Abdominale",
+                        sets = "3 x 10-12",
+                        numSets = 3,
+                        repMin = 10,
+                        repMax = 12,
+                        rir = "RIR 0-1",
+                        rest = "2 min",
+                        restSec = 120,
+                        variants = listOf(
+                            reuseVariant("hanging_leg_raise"),
+                            reuseVariant("cable_crunch"),
+                            reuseVariant("crunch_machine")
+                        ),
+                        bio = "Enroule activement le bassin vers le sternum en haut du mouvement (flexion spinale pure, pas seulement lever les jambes) et retiens 2s la descente.",
+                        orderGroup = "lower_b_finishers"
+                    )
+                )
+            )
+        )
+    }
+
+    val allWorkouts: List<WorkoutPlan> by lazy { workouts + ululWorkouts }
+
     val volumeData: List<VolumeMetric> = listOf(
         VolumeMetric("Pectoraux (Moyen & Claviculaire)", 12, "10-14 séries (6 Push + 6 Upper)"),
         VolumeMetric("Dos (Grand Dorsal, Trapèzes, Rhomboïdes)", 15, "12-16 séries (9 Pull + 6 Upper)"),
@@ -989,6 +1503,54 @@ object PpluProgram {
         VolumeMetric("Quadriceps, Fessiers & Adducteurs", 9, "6 Quads + 3 Adducteurs (Haute intensité)"),
         VolumeMetric("Ischios, Mollets & Sangle Abdominale", 12, "6 Ischios/Fessiers + 3 Mollets + 3 Abdos")
     )
+
+    private val ululVolumeData: List<VolumeMetric> = listOf(
+        VolumeMetric("Pectoraux (Moyen & Claviculaire)", 9, "8-12 séries (6 Upper A + 3 Upper B)"),
+        VolumeMetric("Dos (Grand Dorsal, Trapèzes, Rhomboïdes)", 12, "12-16 séries (6 Upper A + 6 Upper B)"),
+        VolumeMetric("Épaules (Antérieur, Latéral, Postérieur)", 9, "8-12 séries (3 Upper A + 6 Upper B)"),
+        VolumeMetric("Biceps & Brachio-radial (Avant-bras)", 6, "6-9 séries (3 Upper A + 3 Upper B)"),
+        VolumeMetric("Triceps (Chef Long, Latéral & Médial)", 6, "6-9 séries (3 Upper A + 3 Upper B)"),
+        VolumeMetric("Quadriceps, Fessiers & Adducteurs", 12, "9 Lower A + 3 Lower B (Fréquence ×2)"),
+        VolumeMetric("Ischios, Mollets & Sangle Abdominale", 21, "9 Lower A + 12 Lower B (Fréquence ×2)")
+    )
+
+    private val PROGRAM_DEFINITIONS: Map<TrainingProgram, ProgramDefinition> = mapOf(
+        TrainingProgram.PPL_U to ProgramDefinition(
+            program = TrainingProgram.PPL_U,
+            workoutIndices = listOf(0, 1, 2, 3),
+            volumeData = volumeData
+        ),
+        TrainingProgram.UL_UL to ProgramDefinition(
+            program = TrainingProgram.UL_UL,
+            workoutIndices = listOf(4, 5, 6, 7),
+            volumeData = ululVolumeData
+        )
+    )
+
+    fun definitionFor(program: TrainingProgram): ProgramDefinition =
+        PROGRAM_DEFINITIONS.getValue(program)
+
+    fun workoutIndicesFor(program: TrainingProgram): List<Int> =
+        definitionFor(program).workoutIndices
+
+    fun workoutsFor(program: TrainingProgram): List<WorkoutPlan> =
+        workoutIndicesFor(program).map { allWorkouts[it] }
+
+    fun workoutAt(workoutIdx: Int): WorkoutPlan? =
+        allWorkouts.getOrNull(workoutIdx)
+
+    fun programForWorkoutIdx(workoutIdx: Int): TrainingProgram =
+        PROGRAM_DEFINITIONS.values.firstOrNull { workoutIdx in it.workoutIndices }?.program
+            ?: TrainingProgram.PPL_U
+
+    fun volumeDataFor(program: TrainingProgram): List<VolumeMetric> =
+        definitionFor(program).volumeData
+
+    fun nextWorkoutIdxInProgram(program: TrainingProgram, currentWorkoutIdx: Int): Int {
+        val indices = workoutIndicesFor(program)
+        val pos = indices.indexOf(currentWorkoutIdx)
+        return if (pos >= 0) indices[(pos + 1) % indices.size] else indices.first()
+    }
 
     val biomechanicsRules: List<BiomechanicsRule> = listOf(
         BiomechanicsRule(
@@ -1010,7 +1572,7 @@ object PpluProgram {
     )
 
     fun defaultOrder(workoutIdx: Int): List<Int> {
-        val count = workouts.getOrNull(workoutIdx)?.exercises?.size ?: return emptyList()
+        val count = allWorkouts.getOrNull(workoutIdx)?.exercises?.size ?: return emptyList()
         if (workoutIdx == 2 && count == 7) {
             return listOf(0, 1, 3, 2, 4, 5, 6)
         }
@@ -1021,7 +1583,7 @@ object PpluProgram {
         exerciseAt(workoutIdx, origIdx)?.orderGroup == null
 
     fun canSwapPositions(workoutIdx: Int, order: List<Int>, posIdx: Int, delta: Int): Boolean {
-        val exercises = workouts.getOrNull(workoutIdx)?.exercises ?: return false
+        val exercises = allWorkouts.getOrNull(workoutIdx)?.exercises ?: return false
         val target = posIdx + delta
         if (posIdx !in order.indices || target !in order.indices) return false
         val exA = exercises.getOrNull(order[posIdx]) ?: return false
@@ -1030,7 +1592,7 @@ object PpluProgram {
     }
 
     fun isValidWorkoutOrder(workoutIdx: Int, order: List<Int>?): Boolean {
-        val exercises = workouts.getOrNull(workoutIdx)?.exercises ?: return false
+        val exercises = allWorkouts.getOrNull(workoutIdx)?.exercises ?: return false
         if (order == null || order.size != exercises.size) return false
         val seen = HashSet<Int>(exercises.size)
         for (value in order) {
@@ -1052,12 +1614,13 @@ object PpluProgram {
     }
 
     fun exerciseAt(workoutIdx: Int, origIdx: Int): ExerciseDefinition? =
-        workouts.getOrNull(workoutIdx)?.exercises?.getOrNull(origIdx)
+        allWorkouts.getOrNull(workoutIdx)?.exercises?.getOrNull(origIdx)
 
     fun variantAt(workoutIdx: Int, origIdx: Int, variantIdx: Int): ExerciseVariant? =
         exerciseAt(workoutIdx, origIdx)?.variants?.getOrNull(variantIdx)
 
     private val VOLUME_GROUP_MAP: Map<Pair<Int, Int>, Int> = mapOf(
+        // PPL + U (0..3)
         (0 to 0) to 0, (0 to 2) to 0, // PUSH: Pectoraux
         (0 to 1) to 2, (0 to 3) to 2, // PUSH: Épaules
         (0 to 4) to 4, (0 to 5) to 4, // PUSH: Triceps
@@ -1070,18 +1633,33 @@ object PpluProgram {
         (3 to 1) to 1, (3 to 3) to 1, // UPPER: Dos
         (3 to 4) to 2,                // UPPER: Épaules
         (3 to 5) to 3,                // UPPER: Biceps
-        (3 to 6) to 4                 // UPPER: Triceps
+        (3 to 6) to 4,                // UPPER: Triceps
+        // UL + UL (4..7)
+        (4 to 0) to 0, (4 to 2) to 0, // UPPER A: Pectoraux
+        (4 to 1) to 1, (4 to 3) to 1, // UPPER A: Dos
+        (4 to 4) to 2,                // UPPER A: Épaules
+        (4 to 5) to 4,                // UPPER A: Triceps
+        (4 to 6) to 3,                // UPPER A: Biceps
+        (5 to 0) to 5, (5 to 2) to 5, (5 to 3) to 5, // LOWER A: Quads & Adducteurs
+        (5 to 1) to 6, (5 to 4) to 6, (5 to 5) to 6, // LOWER A: Ischios, Mollets & Abdos
+        (6 to 0) to 0,                // UPPER B: Pectoraux
+        (6 to 1) to 1, (6 to 3) to 1, // UPPER B: Dos
+        (6 to 2) to 2, (6 to 4) to 2, // UPPER B: Épaules
+        (6 to 5) to 3,                // UPPER B: Biceps
+        (6 to 6) to 4,                // UPPER B: Triceps
+        (7 to 0) to 6, (7 to 2) to 6, (7 to 3) to 6, (7 to 4) to 6, // LOWER B: Ischios, Mollets & Abdos
+        (7 to 1) to 5                 // LOWER B: Quadriceps & Fessiers
     )
 
     /**
-     * Associe chaque exercice du programme PPLU à son index dans [volumeData] (0..6).
+     * Associe chaque exercice (tous programmes confondus) à son index de volume musculaire (0..6).
      */
     fun volumeGroupIndexFor(workoutIdx: Int, origIdx: Int): Int? =
         VOLUME_GROUP_MAP[workoutIdx to origIdx]
 
     private val SLOTS_BY_EXERCISE_ID: Map<String, List<RecordKey>> by lazy {
         val map = linkedMapOf<String, MutableList<RecordKey>>()
-        workouts.forEachIndexed { wIdx, workout ->
+        allWorkouts.forEachIndexed { wIdx, workout ->
             workout.exercises.forEachIndexed { origIdx, ex ->
                 ex.variants.forEachIndexed { vIdx, variant ->
                     if (variant.id.isNotBlank()) {
@@ -1109,8 +1687,12 @@ object PpluProgram {
     fun canonicalExerciseIdOrFallback(key: RecordKey): String =
         canonicalExerciseId(key) ?: "legacy_${key.toStorageKey()}"
 
-    fun slotsForExerciseId(exerciseId: String): List<RecordKey> =
-        SLOTS_BY_EXERCISE_ID[exerciseId].orEmpty()
+    fun slotsForExerciseId(exerciseId: String, program: TrainingProgram? = null): List<RecordKey> {
+        val all = SLOTS_BY_EXERCISE_ID[exerciseId].orEmpty()
+        if (program == null) return all
+        val indices = workoutIndicesFor(program).toSet()
+        return all.filter { it.workoutIdx in indices }
+    }
 
     fun allCanonicalExerciseIds(): Set<String> =
         SLOTS_BY_EXERCISE_ID.keys

@@ -34,8 +34,8 @@ object WarmupCalculator {
 
     fun isColdMuscle(workoutIdx: Int, exerciseOrigIdx: Int, positionIdx: Int): Boolean {
         return positionIdx == 0 ||
-            (workoutIdx == 2 && exerciseOrigIdx == 1) ||
-            (workoutIdx == 3 && (exerciseOrigIdx == 0 || exerciseOrigIdx == 1))
+            ((workoutIdx == 2 || workoutIdx == 5 || workoutIdx == 7) && exerciseOrigIdx == 1) ||
+            ((workoutIdx == 3 || workoutIdx == 4 || workoutIdx == 6) && (exerciseOrigIdx == 0 || exerciseOrigIdx == 1))
     }
 
     private data class WarmupReference(

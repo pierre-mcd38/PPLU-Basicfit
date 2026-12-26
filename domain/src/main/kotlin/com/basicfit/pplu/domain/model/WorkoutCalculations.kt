@@ -278,5 +278,7 @@ data class WidgetDashboardSummary(
     val lastSessionDateLabel: String?,
     val volume7DaysKg: Double = 0.0,
     val trainedWeekdaysThisWeek: Set<Int> = emptySet(),
-    val todayDayOfWeekIso: Int = 1
+    val todayDayOfWeekIso: Int = 1,
+    val activeProgramId: String = TrainingProgram.PPL_U.id,
+    val weeklySessionsTarget: Int = 4
 )

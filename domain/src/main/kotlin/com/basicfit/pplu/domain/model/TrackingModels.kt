@@ -231,8 +231,11 @@ data class BackupSnapshot(
     val sessionDrafts: Map<String, WorkoutSlotDraft> = emptyMap(),
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val records: Map<String, ExerciseRecord> = emptyMap(),
-    val sessionLogs: List<WorkoutSessionLog> = emptyList()
+    val sessionLogs: List<WorkoutSessionLog> = emptyList(),
+    val activeProgram: String = TrainingProgram.PPL_U.id
 ) {
+    fun resolvedActiveProgram(): TrainingProgram = TrainingProgram.fromId(activeProgram)
+
     fun performanceFor(exerciseId: String): ExercisePerformance? =
         exercisePerformances[exerciseId]
 
@@ -280,7 +283,8 @@ data class ImportPreview(
     val totalHistoryEntries: Int,
     val activeSessionsCount: Int,
     val selectedVariantsCount: Int,
-    val sessionLogsCount: Int = 0
+    val sessionLogsCount: Int = 0,
+    val activeProgram: TrainingProgram = TrainingProgram.PPL_U
 )
 
 /**

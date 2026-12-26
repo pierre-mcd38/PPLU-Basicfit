@@ -330,7 +330,7 @@ object SetValidationEngine {
         nowMs: Long,
         deload: DeloadConfig = DeloadConfig()
     ): SessionStats {
-        val workout = PpluProgram.workouts.getOrNull(workoutIdx)
+        val workout = PpluProgram.workoutAt(workoutIdx)
             ?: return SessionStats(doneSets = 0, totalSets = 0, pct = 0, elapsedMin = null)
 
         var doneSets = 0
@@ -377,7 +377,7 @@ object SetValidationEngine {
         workoutIdx: Int,
         deload: DeloadConfig = DeloadConfig()
     ): ArchivePreview {
-        val workout = PpluProgram.workouts.getOrNull(workoutIdx)
+        val workout = PpluProgram.workoutAt(workoutIdx)
             ?: return ArchivePreview(0, 0, 0)
 
         var filledExercises = 0
@@ -420,7 +420,7 @@ object SetValidationEngine {
         nowMs: Long,
         deload: DeloadConfig = DeloadConfig()
     ): ArchiveSessionResult {
-        val workout = PpluProgram.workouts.getOrNull(workoutIdx)
+        val workout = PpluProgram.workoutAt(workoutIdx)
             ?: return ArchiveSessionResult(snapshot, 0)
 
         val base = if (snapshot.records.isNotEmpty()) BackupMigrator.normalize(snapshot) else snapshot

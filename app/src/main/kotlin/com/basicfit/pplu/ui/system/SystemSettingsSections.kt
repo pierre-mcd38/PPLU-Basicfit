@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Settings
@@ -46,10 +47,126 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WeeklyMuscleVolume
 import com.basicfit.pplu.domain.program.PpluProgram
 import com.basicfit.pplu.ui.theme.ObsidianColors
 import com.basicfit.pplu.ui.theme.TabularNumericStyle
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SystemTrainingProgramSection(
+    activeProgram: TrainingProgram,
+    onSelectProgram: (TrainingProgram) -> Unit
+) {
+    SystemSectionCard(
+        title = "Programme d'entraînement",
+        badge = activeProgram.shortBadge,
+        badgeColor = ObsidianColors.PrimaryLight,
+        badgeBg = ObsidianColors.PrimaryContainer
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TrainingProgram.entries.forEach { program ->
+                val selected = program == activeProgram
+                val workouts = PpluProgram.workoutsFor(program)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) ObsidianColors.PrimaryContainer else ObsidianColors.SurfaceVariant.copy(alpha = 0.65f),
+                    border = BorderStroke(
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color = if (selected) ObsidianColors.Primary else ObsidianColors.OutlineSubtle
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            if (!selected) onSelectProgram(program)
+                        }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = "Programme actif",
+                                        tint = ObsidianColors.PrimaryLight,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Text(
+                                    text = program.displayName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextPrimary
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (selected) ObsidianColors.Primary.copy(alpha = 0.25f) else ObsidianColors.Background.copy(alpha = 0.6f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) ObsidianColors.Primary.copy(alpha = 0.55f) else ObsidianColors.OutlineSubtle
+                                )
+                            ) {
+                                Text(
+                                    text = if (selected) "Actif • ${workouts.size} j" else "${workouts.size} jours",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) ObsidianColors.PrimaryLight else ObsidianColors.TextSecondary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            workouts.forEach { w ->
+                                Surface(
+                                    shape = RoundedCornerShape(7.dp),
+                                    color = if (selected) ObsidianColors.Background.copy(alpha = 0.5f) else ObsidianColors.Background.copy(alpha = 0.35f),
+                                    border = BorderStroke(1.dp, ObsidianColors.OutlineSubtle)
+                                ) {
+                                    Text(
+                                        text = w.shortTab,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selected) ObsidianColors.TextPrimary else ObsidianColors.TextSecondary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = program.balanceSummary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) ObsidianColors.TextPrimary.copy(alpha = 0.85f) else ObsidianColors.TextSecondary
+                        )
+                    }
+                }
+            }
+            Text(
+                text = "Les charges, historiques, notes et records sont partagés automatiquement sur les exercices communs.",
+                style = MaterialTheme.typography.labelSmall,
+                color = ObsidianColors.TextMuted
+            )
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

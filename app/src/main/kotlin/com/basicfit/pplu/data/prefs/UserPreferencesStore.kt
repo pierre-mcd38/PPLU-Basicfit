@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.basicfit.pplu.domain.logic.EquipmentBarCategory
 import com.basicfit.pplu.domain.model.DeloadConfig
 import com.basicfit.pplu.domain.model.DeloadMode
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.platform.timer.RestTimerService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -48,6 +49,7 @@ class UserPreferencesStore(private val context: Context) {
     private object Keys {
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val LAST_TAB_INDEX = intPreferencesKey("last_tab_index")
+        val ACTIVE_PROGRAM = stringPreferencesKey("active_program")
         val AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
         val AUTO_BACKUP_TREE_URI = stringPreferencesKey("auto_backup_tree_uri")
         val AUTO_BACKUP_FOLDER_LABEL = stringPreferencesKey("auto_backup_folder_label")
@@ -76,7 +78,11 @@ class UserPreferencesStore(private val context: Context) {
     }
 
     val lastTabIndex: Flow<Int> = context.ppluDataStore.data.map { prefs ->
-        (prefs[Keys.LAST_TAB_INDEX] ?: 0).coerceIn(0, 4)
+        (prefs[Keys.LAST_TAB_INDEX] ?: 0).coerceAtLeast(0)
+    }
+
+    val activeProgram: Flow<TrainingProgram> = context.ppluDataStore.data.map { prefs ->
+        TrainingProgram.fromId(prefs[Keys.ACTIVE_PROGRAM])
     }
 
     val autoBackupSettings: Flow<AutoBackupSettings> = context.ppluDataStore.data.map { prefs ->
@@ -140,7 +146,13 @@ class UserPreferencesStore(private val context: Context) {
 
     suspend fun setLastTabIndex(index: Int) {
         context.ppluDataStore.edit { prefs ->
-            prefs[Keys.LAST_TAB_INDEX] = index.coerceIn(0, 4)
+            prefs[Keys.LAST_TAB_INDEX] = index.coerceAtLeast(0)
+        }
+    }
+
+    suspend fun setActiveProgram(program: TrainingProgram) {
+        context.ppluDataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_PROGRAM] = program.id
         }
     }
 

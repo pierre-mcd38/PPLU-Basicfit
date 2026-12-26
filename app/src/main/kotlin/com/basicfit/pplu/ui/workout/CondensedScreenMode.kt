@@ -42,7 +42,7 @@ fun CondensedScreenMode(
     modifier: Modifier = Modifier,
     deloadConfig: DeloadConfig = DeloadConfig()
 ) {
-    val workout = PpluProgram.workouts[workoutIdx]
+    val workout = PpluProgram.workoutAt(workoutIdx) ?: return
     val order = snapshot.exerciseOrder[workoutIdx.toString()] ?: PpluProgram.defaultOrder(workoutIdx)
 
     LazyColumn(

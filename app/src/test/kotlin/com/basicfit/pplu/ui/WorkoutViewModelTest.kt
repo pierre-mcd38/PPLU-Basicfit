@@ -12,6 +12,7 @@ import com.basicfit.pplu.data.repository.WorkoutRepository
 import com.basicfit.pplu.domain.logic.BackupMigrator
 import com.basicfit.pplu.domain.model.DeloadMode
 import com.basicfit.pplu.domain.model.ImportMode
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WorkoutSessionLog
 import com.basicfit.pplu.platform.timer.RestTimerController
 import com.basicfit.pplu.platform.timer.RestTimerService
@@ -392,6 +393,27 @@ class WorkoutViewModelTest {
         } finally {
             reqJob.cancel()
             RestTimerService.resetStateForTest()
+        }
+    }
+
+    @Test
+    fun switchingActiveProgramUpdatesWorkoutStateAndResolveInitialTab() = runBlocking {
+        assertEquals(TrainingProgram.PPL_U, viewModel.uiState.value.activeProgram)
+        assertEquals(0, viewModel.uiState.value.activeWorkoutIdx)
+
+        preferencesStore.setActiveProgram(TrainingProgram.UL_UL)
+        awaitCondition {
+            viewModel.uiState.value.activeProgram == TrainingProgram.UL_UL &&
+                viewModel.uiState.value.activeWorkoutIdx == 4
+        }
+        viewModel.selectWorkout(6)
+        awaitCondition { viewModel.uiState.value.activeWorkoutIdx == 6 }
+        assertEquals(0, viewModel.resolveInitialTab())
+
+        preferencesStore.setActiveProgram(TrainingProgram.PPL_U)
+        awaitCondition {
+            viewModel.uiState.value.activeProgram == TrainingProgram.PPL_U &&
+                viewModel.uiState.value.activeWorkoutIdx == 0
         }
     }
 }

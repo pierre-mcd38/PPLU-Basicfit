@@ -28,6 +28,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.basicfit.pplu.MainActivity
 import com.basicfit.pplu.R
+import com.basicfit.pplu.domain.model.TrainingProgram
 import com.basicfit.pplu.domain.model.WidgetDashboardSummary
 import com.basicfit.pplu.domain.program.PpluProgram
 
@@ -95,7 +96,7 @@ internal fun StandardCardLayout(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "${summary.sessionsThisWeek}/4",
+                        text = "${summary.sessionsThisWeek}/${summary.weeklySessionsTarget.coerceAtLeast(1)}",
                         style = TextStyle(
                             color = ColorProvider(Color(0xFFF1F5F9)),
                             fontSize = 11.sp,
@@ -339,13 +340,16 @@ internal fun WorkoutPillsRow(
     context: Context,
     summary: WidgetDashboardSummary
 ) {
+    val activeProgram = TrainingProgram.fromId(summary.activeProgramId)
+    val programIndices = PpluProgram.workoutIndicesFor(activeProgram)
     Row(
         modifier = GlanceModifier.fillMaxWidth(),
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
-        PpluProgram.workouts.forEachIndexed { idx, workout ->
-            val isDone = idx in summary.completedWorkoutIndicesThisWeek
-            val isNext = idx == summary.nextWorkoutIdx
+        programIndices.forEachIndexed { pos, globalIdx ->
+            val workout = PpluProgram.workoutAt(globalIdx) ?: return@forEachIndexed
+            val isDone = globalIdx in summary.completedWorkoutIndicesThisWeek
+            val isNext = globalIdx == summary.nextWorkoutIdx
             val pillBg = when {
                 isDone -> R.drawable.widget_pill_done
                 isNext -> R.drawable.widget_pill_next
@@ -361,7 +365,7 @@ internal fun WorkoutPillsRow(
                 modifier = GlanceModifier
                     .defaultWeight()
                     .background(ImageProvider(pillBg))
-                    .clickable(actionStartActivity(MainActivity.createOpenWorkoutIntent(context, idx)))
+                    .clickable(actionStartActivity(MainActivity.createOpenWorkoutIntent(context, globalIdx)))
                     .padding(vertical = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -369,13 +373,13 @@ internal fun WorkoutPillsRow(
                     text = pillText,
                     style = TextStyle(
                         color = ColorProvider(pillColor),
-                        fontSize = 10.sp,
+                        fontSize = if (programIndices.size >= 5) 9.sp else 10.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     maxLines = 1
                 )
             }
-            if (idx < PpluProgram.workouts.lastIndex) {
+            if (pos < programIndices.lastIndex) {
                 Spacer(modifier = GlanceModifier.width(5.dp))
             }
         }

@@ -28,8 +28,8 @@ internal object PostSessionRecapRenderer {
     )
 
     fun render(log: WorkoutSessionLog, streakWeeks: Int): Bitmap {
-        val safeIdx = log.workoutIdx.coerceIn(PpluProgram.workouts.indices)
-        val workout = PpluProgram.workouts[safeIdx]
+        val safeIdx = log.workoutIdx.coerceIn(PpluProgram.allWorkouts.indices)
+        val workout = PpluProgram.workoutAt(safeIdx) ?: PpluProgram.allWorkouts.first()
 
         val bitmap = createBitmap(StoryCanvasColors.WIDTH, StoryCanvasColors.HEIGHT)
         val canvas = Canvas(bitmap)
@@ -70,7 +70,8 @@ internal object PostSessionRecapRenderer {
             letterSpacing = 0.14f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("PPLU • BASIC-FIT", 64f, 118f, eyebrowPaint)
+        val programBadge = PpluProgram.programForWorkoutIdx(log.workoutIdx).displayName
+        canvas.drawText("$programBadge • BASIC-FIT", 64f, 118f, eyebrowPaint)
 
         var rightBadgeX = StoryCanvasColors.WIDTH - 64f
         if (log.isDeload) {
